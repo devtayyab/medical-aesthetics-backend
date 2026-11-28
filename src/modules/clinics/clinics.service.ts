@@ -1129,7 +1129,14 @@ export class ClinicsService {
     }
 
     if (isAdminRequest && !adminPassword) {
-      await this.accountLinks.sendSetPasswordLink(savedUser, 'staff');
+      if (String(requestedRole).toLowerCase() === UserRole.CLIENT) {
+        // A customer gets the customer invitation (ACCOUNT_INVITATION template), never the staff email.
+        const result = await this.accountLinks.deliverClientInvitation(savedUser, { requestedBy: 'admin' });
+        (savedUser as any).invitationSent = result.sent;
+        (savedUser as any).invitationNotSentReason = result.reason || null;
+      } else {
+        await this.accountLinks.sendSetPasswordLink(savedUser, 'staff');
+      }
     }
 
     if (!isAdminRequest) {

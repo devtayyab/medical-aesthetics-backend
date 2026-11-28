@@ -1,6 +1,6 @@
 {
-  "name": "Beauty Doctor",
-  "short_name": "BeautyDoctor",
+  "name": "BeautyDoctors",
+  "short_name": "BeautyDoctors",
   "description": "Medical Aesthetics & CRM Mobile App",
   "start_url": "/",
   "display": "standalone",

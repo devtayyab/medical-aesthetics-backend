@@ -19,7 +19,7 @@ import { NotificationTrigger } from '../../common/enums/notification-trigger.enu
 import { NotificationType } from '../../common/enums/notification-type.enum';
 import { MailService } from '../notifications/services/mail.service';
 import { EmailSuppressionService } from '../notifications/services/email-suppression.service';
-import { isPlaceholderEmail } from '../notifications/utils/notification-format.util';
+import { athensDate, isPlaceholderEmail } from '../notifications/utils/notification-format.util';
 import { resolveJwtSecret } from '../../common/utils/jwt-secret.util';
 
 export type PasswordTokenPurpose = 'password_reset' | 'password_set';
@@ -40,7 +40,8 @@ export interface InvitationResult {
   reason?: string;
 }
 
-const CLIENT_SETUP_LINK_TTL = '30d';
+/** Used when the template text does not say how long the link is valid. */
+const DEFAULT_CLIENT_LINK_DAYS = 30;
 const INVITATION_COOLDOWN_MS = 2 * 60 * 1000;
 
 const DEFAULT_CLIENT_INVITATION_SUBJECT = 'Ο λογαριασμός σας στο Beauty Doctors';
@@ -307,10 +308,11 @@ export class AccountLinksService {
     const { allowed, template } = await this.loadEmailTemplate(NotificationTrigger.ACCOUNT_INVITATION);
     if (!allowed && !requestedBy) return { sent: false, reason: 'template_off' };
 
-    const url = this.setPasswordUrl(fresh, CLIENT_SETUP_LINK_TTL);
-    const ctx = this.invitationContext(fresh, url, options);
+    const content = template?.content || DEFAULT_CLIENT_INVITATION_CONTENT;
+    const url = this.setPasswordUrl(fresh, this.linkValidity(content));
+    const ctx = this.invitationContext(fresh, url, await this.withAppointmentDetails(fresh, options));
     const subject = this.renderTemplateText(template?.subject || DEFAULT_CLIENT_INVITATION_SUBJECT, ctx);
-    const text = this.renderTemplateText(this.prepareInvitationContent(template?.content, ctx), ctx);
+    const text = this.renderTemplateText(this.prepareInvitationContent(content, ctx), ctx);
     const html = this.mailService.renderLinkEmail(subject, text, { url, label: 'Ορισμός κωδικού' });
 
     if (!(await this.safeSend(fresh.email, subject, text, html))) return { sent: false, reason: 'send_failed' };
@@ -340,10 +342,52 @@ export class AccountLinksService {
     };
   }
 
+  /**
+   * The link lives exactly as long as the template says ("ισχύει για 7 ημέρες" / "valid for
+   * 7 days"), so admins control it by editing the template text.
+   */
+  private linkValidity(content: string): string {
+    const match = /ισχύει για\s*(\d{1,3})\s*(?:η?μέρες)|valid for\s*(\d{1,3})\s*days/i.exec(content || '');
+    const days = Number(match?.[1] || match?.[2]);
+    return `${days >= 1 && days <= 365 ? days : DEFAULT_CLIENT_LINK_DAYS}d`;
+  }
+
+  /**
+   * Fills the appointment date and clinic of the template when the caller has none: the
+   * customer's next appointment, otherwise the latest one.
+   */
+  private async withAppointmentDetails(user: User, options: AccountInvitationOptions): Promise<AccountInvitationOptions> {
+    if (options.appointmentDate && options.clinicName) return options;
+    try {
+      const rows = await this.usersRepository.manager.query(
+        `SELECT a."startTime" AS "startTime", c."name" AS "clinicName", c."phone" AS "clinicPhone"
+           FROM appointments a
+           LEFT JOIN clinics c ON c."id" = a."clinicId"
+          WHERE a."clientId" = $1 AND a."status"::text NOT IN ('CANCELLED', 'DELETED')
+          ORDER BY (a."startTime" >= NOW()) DESC,
+                   CASE WHEN a."startTime" >= NOW() THEN a."startTime" END ASC,
+                   a."startTime" DESC
+          LIMIT 1`,
+        [user.id],
+      );
+      const apt = rows?.[0];
+      if (!apt?.startTime || !apt.clinicName) return options;
+      return {
+        ...options,
+        appointmentDate: athensDate(apt.startTime),
+        clinicName: apt.clinicName,
+        clinicPhone: options.clinicPhone || apt.clinicPhone || undefined,
+      };
+    } catch (err: any) {
+      this.logger.warn(`Could not load the appointment of user ${user.id} for the invitation: ${err?.message || err}`);
+      return options;
+    }
+  }
+
+  /** The template text is used exactly as stored; only a customer without any appointment
+   *  gets the "Με αφορμή το ραντεβού σας στις ... στο ..., " opening removed. */
   private prepareInvitationContent(content: string | undefined, ctx: Record<string, string>): string {
-    // Templates already stored in the database still say 7 days.
-    let raw = (content || DEFAULT_CLIENT_INVITATION_CONTENT).replace(/ισχύει για 7 ημέρες/g, 'ισχύει για 30 ημέρες');
-    // Without an appointment, drop the "Με αφορμή το ραντεβού σας στις ... στο ..., " opening.
+    let raw = content || DEFAULT_CLIENT_INVITATION_CONTENT;
     if (!ctx.date || !ctx.clinic) {
       raw = raw.replace(
         /Με αφορμή το ραντεβού σας στις\s*\{\{date\}\}\s*στο\s*\{\{clinic\}\},?\s*(\S)/gi,
@@ -378,9 +422,10 @@ export class AccountLinksService {
     if (!user.email || isPlaceholderEmail(user.email)) return null;
     if (!(await this.isAutomaticInvitationAllowed(user.email))) return null;
     const { template } = await this.loadEmailTemplate(NotificationTrigger.ACCOUNT_INVITATION);
-    const url = this.setPasswordUrl(user, CLIENT_SETUP_LINK_TTL);
+    const content = template?.content || DEFAULT_CLIENT_INVITATION_CONTENT;
+    const url = this.setPasswordUrl(user, this.linkValidity(content));
     const ctx = this.invitationContext(user, url, options);
-    const body = invitationBodyForAppointmentEmail(this.prepareInvitationContent(template?.content, ctx));
+    const body = invitationBodyForAppointmentEmail(this.prepareInvitationContent(content, ctx));
     return { text: this.renderTemplateText(body, ctx), url };
   }
 
