@@ -1866,12 +1866,16 @@ export class CrmService implements OnModuleInit {
 
       // Fire-and-forget: sync HubSpot activities to local DB (non-blocking)
       // Next time this lead is opened, the synced activities will already be in DB
-      this.hubspotService.syncActivitiesToLocal(
-        lead.email,
-        lead.phone,
-        lead.id,
-        salespersonId,
-      ).catch(e => this.logger.warn(`[HubSpot BG Sync] ${e.message}`));
+      // Not for the manually created HubSpot contacts imported as leads: the team moves
+      // their notes over by hand.
+      if (lead.metadata?.importSource !== 'hubspot_manual_contacts') {
+        this.hubspotService.syncActivitiesToLocal(
+          lead.email,
+          lead.phone,
+          lead.id,
+          salespersonId,
+        ).catch(e => this.logger.warn(`[HubSpot BG Sync] ${e.message}`));
+      }
 
       const leadAppointments = await this.findCardAppointments(idMatchList, lead.email, lead.phone);
       const stats = this.computeCardStats(leadAppointments);

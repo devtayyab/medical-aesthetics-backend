@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { X, User, Phone, Mail, ChevronRight, CheckCircle, Calendar, Clock, Building2 } from 'lucide-react';
 import { useClinicBooking } from '@/hooks/useClinicBooking';
 import type { RootState } from '@/store';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface ClinicBookingModalProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
   prefillClient,
 }) => {
   const { myClinics } = useSelector((state: RootState) => state.clinic);
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const [activeClinicId, setActiveClinicId] = useState<string>(clinicId);
 
   useEffect(() => {
@@ -89,9 +92,9 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  {/* Header */}
  <div className="p-3 sm:p-6 border-b flex items-center justify-between bg-gray-50">
  <div>
- <h2 className="text-lg sm:text-xl font-bold text-gray-900 leading-tight">Direct Booking</h2>
+ <h2 className="text-lg sm:text-xl font-bold text-gray-900 leading-tight">{t('Απευθείας κράτηση', 'Direct Booking')}</h2>
  <p className="text-xs sm:text-sm text-gray-500">
-   Add a walk-in or phone appointment{currentClinicName ? ` · ${currentClinicName}` : ''}
+   {t('Προσθέστε ραντεβού για έκτακτο πελάτη ή τηλεφωνική κράτηση', 'Add a walk-in or phone appointment')}{currentClinicName ? ` · ${currentClinicName}` : ''}
  </p>
  </div>
  <button onClick={onClose} className="p-1.5 sm:p-2 hover:bg-gray-200 rounded-full transition-colors">
@@ -123,15 +126,15 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  {/* Step 1: Client Info */}
  {step === 1 && (
  <div className="space-y-4 animate-in fade-in duration-300">
- <h3 className="text-lg font-bold text-gray-800 border-b pb-2">Client Details</h3>
+ <h3 className="text-lg font-bold text-gray-800 border-b pb-2">{t('Στοιχεία πελάτη', 'Client Details')}</h3>
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
  <div className="space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Full Name *</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Ονοματεπώνυμο *', 'Full Name *')}</label>
  <div className="relative">
  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
  <input
  type="text"
- placeholder="e.g. John Doe"
+ placeholder={t('π.χ. Γιώργος Παπαδόπουλος', 'e.g. John Doe')}
  className="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
  value={clientData.fullName}
  onChange={(e) => setClientData({ ...clientData, fullName: e.target.value })}
@@ -139,7 +142,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  </div>
  </div>
  <div className="space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Mobile Number *</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Κινητό τηλέφωνο *', 'Mobile Number *')}</label>
  <div className="relative">
  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
  <input
@@ -152,7 +155,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  </div>
  </div>
  <div className="md:col-span-2 space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Email Address (Optional)</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Email (προαιρετικό)', 'Email Address (Optional)')}</label>
  <div className="relative">
  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
  <input
@@ -171,12 +174,12 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  {/* Step 2: Service & Staff */}
  {step === 2 && (
  <div className="space-y-4 animate-in fade-in duration-300">
- <h3 className="text-lg font-bold text-gray-800 border-b pb-2">Service & Selection</h3>
+ <h3 className="text-lg font-bold text-gray-800 border-b pb-2">{t('Υπηρεσία & Επιλογές', 'Service & Selection')}</h3>
  <div className="space-y-4">
  {sortedClinics.length > 1 && (
  <div className="space-y-1">
  <label className="text-xs font-bold text-gray-500 uppercase flex items-center gap-1.5">
-   <Building2 className="w-3.5 h-3.5 text-blue-600" /> Clinic *
+   <Building2 className="w-3.5 h-3.5 text-blue-600" /> {t('Κλινική *', 'Clinic *')}
  </label>
  <select
    className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white font-semibold"
@@ -192,41 +195,41 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  </div>
  )}
  <div className="space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Select Service *</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Επιλογή υπηρεσίας *', 'Select Service *')}</label>
  <select
  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
  value={selectedService}
  onChange={(e) => setSelectedService(e.target.value)}
  >
- <option value="">Choose a treatment...</option>
+ <option value="">{t('Επιλέξτε θεραπεία...', 'Choose a treatment...')}</option>
  {services.map(s => (
  <option key={s.id} value={s.id}>
- {s.treatment?.name || s.name || 'Unnamed Service'} - €{s.price}
+ {s.treatment?.name || s.name || t('Υπηρεσία χωρίς όνομα', 'Unnamed Service')} - €{s.price}
  </option>
  ))}
  </select>
  </div>
  <div className="space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Prefer Staff member (Optional)</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Προτιμώμενο μέλος προσωπικού (προαιρετικό)', 'Prefer Staff member (Optional)')}</label>
  <select
  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white"
  value={selectedProvider}
  onChange={(e) => setSelectedProvider(e.target.value)}
  >
- <option value="">Any Staff Member</option>
+ <option value="">{t('Οποιοδήποτε μέλος προσωπικού', 'Any Staff Member')}</option>
  {providers.map(p => (
  <option key={p.id} value={p.id}>
-   {p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || p.email || 'Staff Member'}
+   {p.fullName || `${p.firstName || ''} ${p.lastName || ''}`.trim() || p.email || t('Μέλος προσωπικού', 'Staff Member')}
  </option>
  ))}
  </select>
  </div>
  <div className="space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Appointment Notes</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Σημειώσεις ραντεβού', 'Appointment Notes')}</label>
  <textarea
  className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white resize-none"
  rows={3}
- placeholder="Any special requests or medical considerations..."
+ placeholder={t('Ειδικά αιτήματα ή ιατρικές επισημάνσεις...', 'Any special requests or medical considerations...')}
  value={notes}
  onChange={(e) => setNotes(e.target.value)}
  />
@@ -243,7 +246,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
      }}
      className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
    />
-   <span className="text-xs font-bold text-gray-700">Disable automatic notifications (Email &amp; Push)</span>
+   <span className="text-xs font-bold text-gray-700">{t('Απενεργοποίηση αυτόματων ειδοποιήσεων (Email & Push)', 'Disable automatic notifications (Email & Push)')}</span>
  </label>
  <label className={`flex items-center gap-2.5 p-3 bg-gray-50 border border-gray-200 rounded-lg select-none ${(disableNotifications || /^\s*(απ[όο]|from)\s+fresha\b/i.test(notes || '')) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
    <input
@@ -253,7 +256,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
      onChange={(e) => setSendInvitation(e.target.checked)}
      className="w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
    />
-   <span className="text-xs font-bold text-gray-700">Send Invitation to Customer (Set your password email)</span>
+   <span className="text-xs font-bold text-gray-700">{t('Αποστολή πρόσκλησης στον πελάτη (email ορισμού κωδικού πρόσβασης)', 'Send Invitation to Customer (Set your password email)')}</span>
  </label>
  </div>
  </div>
@@ -263,10 +266,10 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  {/* Step 3: Date & Time */}
  {step === 3 && (
  <div className="space-y-4 animate-in fade-in duration-300">
- <h3 className="text-lg font-bold text-gray-800 border-b pb-2">Schedule Time</h3>
+ <h3 className="text-lg font-bold text-gray-800 border-b pb-2">{t('Προγραμματισμός ώρας', 'Schedule Time')}</h3>
  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
  <div className="space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Select Date</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Επιλογή ημερομηνίας', 'Select Date')}</label>
  <div className="relative">
  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-600 pointer-events-none" />
  <input
@@ -278,7 +281,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  </div>
  </div>
  <div className="space-y-1">
- <label className="text-xs font-bold text-gray-500 uppercase">Select Slot</label>
+ <label className="text-xs font-bold text-gray-500 uppercase">{t('Επιλογή ώρας', 'Select Slot')}</label>
  <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-2">
   {availableSlots.map((slot, i) => {
     const slotLabel = formatSlotStart(slot.startTime);
@@ -305,7 +308,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  {availableSlots.length === 0 && (
  <div className="col-span-2 flex flex-col items-center justify-center p-6 bg-gray-50 rounded-xl border border-dashed border-gray-200">
  <Clock className="w-7 h-7 text-gray-300 mb-2" />
- <p className="text-gray-500 font-bold text-xs text-center">No predefined slots available</p>
+ <p className="text-gray-500 font-bold text-xs text-center">{t('Δεν υπάρχουν προκαθορισμένες διαθέσιμες ώρες', 'No predefined slots available')}</p>
  {slotReason && (
  <p className="text-red-500 text-[10px] mt-1 text-center font-medium max-w-[200px]">
  {slotReason}
@@ -319,15 +322,15 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  <div className="pt-3 border-t border-gray-100 space-y-2">
    <div className="flex items-center justify-between">
      <label className="text-xs font-bold text-gray-700 uppercase flex items-center gap-1.5">
-       <Clock className="w-3.5 h-3.5 text-blue-600" /> Custom Start &amp; End Time
+       <Clock className="w-3.5 h-3.5 text-blue-600" /> {t('Προσαρμοσμένη ώρα έναρξης & λήξης', 'Custom Start & End Time')}
      </label>
    </div>
    <p className="text-[11px] text-gray-500">
-     Select a slot above or enter any custom start and end time (e.g. 17:45 – 18:00).
+     {t('Επιλέξτε μία ώρα παραπάνω ή εισαγάγετε προσαρμοσμένη ώρα έναρξης και λήξης (π.χ. 17:45 – 18:00).', 'Select a slot above or enter any custom start and end time (e.g. 17:45 – 18:00).')}
    </p>
    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
      <div className="space-y-1">
-       <label className="text-[11px] font-bold text-gray-500 uppercase block">Start Time *</label>
+       <label className="text-[11px] font-bold text-gray-500 uppercase block">{t('Ώρα έναρξης *', 'Start Time *')}</label>
        <input
          type="time"
          value={customStartTime}
@@ -336,7 +339,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
        />
      </div>
      <div className="space-y-1">
-       <label className="text-[11px] font-bold text-gray-500 uppercase block">End Time *</label>
+       <label className="text-[11px] font-bold text-gray-500 uppercase block">{t('Ώρα λήξης *', 'End Time *')}</label>
        <input
          type="time"
          value={customEndTime}
@@ -356,18 +359,18 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  onClick={() => step > 1 ? setStep(step - 1) : onClose()}
  className="px-6 py-2 text-sm font-bold text-gray-600 hover:text-gray-900 transition-colors"
  >
- {step === 1 ? 'Cancel' : 'Back'}
+ {step === 1 ? t('Ακύρωση', 'Cancel') : t('Πίσω', 'Back')}
  </button>
 
  <button
  onClick={() => {
  if (step < 3) {
  if (step === 1 && (!clientData.fullName || !clientData.phone)) {
- setError('Please provide Name and Phone number');
+ setError(t('Συμπληρώστε ονοματεπώνυμο και τηλέφωνο', 'Please provide Name and Phone number'));
  return;
  }
  if (step === 2 && !selectedService) {
- setError('Please select a service');
+ setError(t('Επιλέξτε υπηρεσία', 'Please select a service'));
  return;
  }
  setStep(step + 1);
@@ -379,7 +382,7 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  disabled={isLoading}
  className="px-8 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2 hover:bg-blue-700 disabled:opacity-50 transition-colors text-sm font-bold"
  >
- {isLoading ? 'Processing...' : step === 3 ? 'Confirm Booking' : 'Continue'}
+ {isLoading ? t('Επεξεργασία...', 'Processing...') : step === 3 ? t('Επιβεβαίωση κράτησης', 'Confirm Booking') : t('Συνέχεια', 'Continue')}
  {step < 3 && <ChevronRight className="w-4 h-4" />}
  </button>
  </div>

@@ -41,6 +41,22 @@ const athensDay = (value: string | Date): string => {
  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 };
 
+// Greek labels for appointment statuses (display only; the codes are unchanged).
+const APPOINTMENT_STATUS_LABELS_EL: Record<string, string> = {
+ pending: 'Σε αναμονή',
+ pending_payment: 'Σε αναμονή πληρωμής',
+ confirmed: 'Επιβεβαιωμένο',
+ in_progress: 'Σε εξέλιξη',
+ completed: 'Ολοκληρωμένο',
+ cancelled: 'Ακυρωμένο',
+ arrived: 'Προσήλθε',
+ no_show: 'Μη προσέλευση',
+ executed: 'Εκτελεσμένο',
+ rescheduled: 'Επαναπρογραμματισμένο',
+};
+const appointmentStatusLabel = (status: any, isGreek: boolean) =>
+ (isGreek && APPOINTMENT_STATUS_LABELS_EL[String(status || '').toLowerCase()]) || status;
+
 const ClinicDashboard: React.FC = () => {
  const dispatch = useDispatch<AppDispatch>();
  const navigate = useNavigate();
@@ -149,7 +165,7 @@ const ClinicDashboard: React.FC = () => {
  return (
  <div className="min-h-screen bg-[#1A1A1A] flex flex-col items-center justify-center gap-4">
  <div className="size-10 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
- <p className="text-gray-400 font-black text-[10px] uppercase tracking-widest">Syncing clinical data...</p>
+ <p className="text-gray-400 font-black text-[10px] uppercase tracking-widest">{isGreek ? "Φόρτωση δεδομένων κλινικής..." : "Syncing clinical data..."}</p>
  </div>
  );
  }
@@ -177,7 +193,7 @@ const ClinicDashboard: React.FC = () => {
  transition={{ delay: 0.1 }}
  className="text-3xl md:text-5xl font-black text-gray-900 uppercase tracking-tighter leading-none"
  >
- {profile?.name ||"Clinic Executive"}
+ {profile?.name || (isGreek ? "Η κλινική σας" : "Clinic Executive")}
  </motion.h1>
  <motion.p
  initial={{ opacity: 0 }}
@@ -237,7 +253,7 @@ const ClinicDashboard: React.FC = () => {
  <StatCard
  title={isGreek ? "Εκκρεμείς Επιβεβαιώσεις" : "Pending Confirmations"}
  value={stats.pending}
- percentage="Needs Action"
+ percentage={isGreek ? "Απαιτείται ενέργεια" : "Needs Action"}
  trend="neutral"
  icon={<Clock size={24} />}
  delay={0.1}
@@ -281,13 +297,13 @@ const ClinicDashboard: React.FC = () => {
  onClick={() => setQueueType('today')}
  className={`px-4 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all ${queueType === 'today' ? 'bg-white text-black shadow-sm' : 'text-gray-400 hover:text-black'}`}
  >
- Today
+ {isGreek ? "Σήμερα" : "Today"}
  </button>
  <button 
  onClick={() => setQueueType('pending')}
  className={`px-4 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all ${queueType === 'pending' ? 'bg-white text-black shadow-sm' : 'text-gray-400 hover:text-black'}`}
  >
- Pending
+ {isGreek ? "Σε αναμονή" : "Pending"}
  </button>
  </div>
  </div>
@@ -307,6 +323,7 @@ const ClinicDashboard: React.FC = () => {
  key={apt.id}
  appointment={apt}
  index={index}
+ isGreek={isGreek}
  onClick={() => setSelectedApt(apt)}
  />
  ))}
@@ -500,7 +517,7 @@ const StatCard = React.forwardRef(({ title, value, percentage, trend, icon, dela
  </motion.div>
 ));
 
-const AppointmentPremiumRow = React.forwardRef(({ appointment, index, onClick }: any, ref: any) => {
+const AppointmentPremiumRow = React.forwardRef(({ appointment, index, onClick, isGreek }: any, ref: any) => {
  const isBeautyDoctors = appointment.isBeautyDoctorsClient;
  const isPending = appointment.status === AppointmentStatus.PENDING;
 
@@ -531,7 +548,7 @@ const AppointmentPremiumRow = React.forwardRef(({ appointment, index, onClick }:
  )}
  </div>
  <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">
- {appointment.service?.name || appointment.serviceName ||"Premium Clinical Procedure"}
+ {appointment.service?.name || appointment.serviceName || (isGreek ? "Θεραπεία κλινικής" : "Premium Clinical Procedure")}
  </p>
  </div>
  </div>
@@ -539,7 +556,7 @@ const AppointmentPremiumRow = React.forwardRef(({ appointment, index, onClick }:
  <div className="flex items-center gap-4">
  <div className="text-right hidden sm:block">
  <div className={`text-[8px] font-black uppercase tracking-widest mb-0.5 ${isPending ? 'text-orange-500' : 'text-gray-400'}`}>
- {appointment.status}
+ {appointmentStatusLabel(appointment.status, isGreek)}
  </div>
  <div className="text-xs font-black text-gray-900">
  <span className="font-sans mr-0.5">€</span>{appointment.totalAmount ||"0"}

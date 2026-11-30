@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { UsersService } from './users.service';
+import { AccountDeletionService } from './account-deletion.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -24,7 +25,10 @@ import { UserRole } from '../../common/enums/user-role.enum';
 @ApiTags('Users')
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly accountDeletion: AccountDeletionService,
+  ) { }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
@@ -118,7 +122,9 @@ export class UsersController {
     if (updateProfileDto.profile && typeof updateProfileDto.profile === 'object') {
       const current = req.user?.profile || {};
       const profile = { ...updateProfileDto.profile };
-      for (const key of ['staffRequest', 'ownerClinicIds', 'clinicPatientOf']) {
+      // The account-deletion state belongs here too: the web app saves the whole profile on every
+      // settings change, which must neither wipe a scheduled deletion nor let a user set one up.
+      for (const key of ['staffRequest', 'ownerClinicIds', 'clinicPatientOf', 'deletionStatus', 'deletionRequestedAt', 'deletionScheduledFor', 'anonymizedAt']) {
         if (current[key] !== undefined) profile[key] = current[key];
         else delete profile[key];
       }
@@ -173,7 +179,7 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Deactivate user account' })
   deactivateData(@Request() req) {
-    return this.usersService.deactivateUserData(req.user.id);
+    return this.accountDeletion.request(req.user.id);
   }
 
   @Post('me/cancel-deletion')
@@ -181,7 +187,7 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Cancel pending account deletion' })
   cancelDeletion(@Request() req) {
-    return this.usersService.cancelAccountDeletion(req.user.id);
+    return this.accountDeletion.cancel(req.user.id);
   }
 
   @Post('me/permanent-delete')
@@ -189,7 +195,7 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Permanently delete and anonymize user account' })
   permanentDelete(@Request() req) {
-    return this.usersService.executePermanentDeletion(req.user.id);
+    return this.accountDeletion.deleteNow(req.user.id);
   }
 
   @Post('me/change-password')

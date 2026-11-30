@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { PageLoader } from '@/components/atoms/PageLoader';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState, AppDispatch } from '../../store';
@@ -43,6 +44,15 @@ const iconMap: Record<string, React.ReactNode> = {
   UserCog: <UserCog className="w-5 h-5" />,
   FileText: <FileText className="w-5 h-5" />,
   Phone: <Phone className="w-5 h-5" />,
+};
+
+// Greek labels for the role shown under the user's name (display only).
+const ROLE_LABELS_EL: Record<string, string> = {
+  clinic_owner: 'Ιδιοκτήτης κλινικής',
+  doctor: 'Ιατρός',
+  secretariat: 'Γραμματεία',
+  admin: 'Διαχειριστής',
+  salesperson: 'Πωλητής',
 };
 
 const ClinicLayout: React.FC = () => {
@@ -136,6 +146,10 @@ const ClinicLayout: React.FC = () => {
     (localStorage.getItem('preferredLang') as 'en' | 'el') || 'en'
   );
 
+  const isGreek = currentLang === 'el';
+  const roleLabel =
+    (isGreek && ROLE_LABELS_EL[String(user?.role || '').toLowerCase()]) || user?.role?.replace('_', ' ');
+
   const handleLanguageSwitch = (lang: 'en' | 'el') => {
     setCurrentLang(lang);
     localStorage.setItem('preferredLang', lang);
@@ -148,7 +162,7 @@ const ClinicLayout: React.FC = () => {
       {/* Mobile sidebar toggle */}
       <button
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-        aria-label={isSidebarOpen ? 'Close menu' : 'Open menu'}
+        aria-label={isSidebarOpen ? (isGreek ? 'Κλείσιμο μενού' : 'Close menu') : (isGreek ? 'Άνοιγμα μενού' : 'Open menu')}
         className="lg:hidden fixed bottom-5 right-5 z-[1002] size-12 bg-black text-[#CBFF38] rounded-2xl shadow-2xl flex items-center justify-center active:scale-95 transition-all"
       >
         {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -176,18 +190,18 @@ const ClinicLayout: React.FC = () => {
               <div
                 className="size-8 bg-black rounded-lg flex items-center justify-center text-[#CBFF38] shrink-0 cursor-pointer shadow-xs"
                 onClick={() => isCollapsed && toggleCollapse()}
-                title={profile?.name || 'Clinic Portal'}
+                title={profile?.name || (isGreek ? 'Πύλη κλινικής' : 'Clinic Portal')}
               >
                 <LayoutDashboard size={17} />
               </div>
               {!isCollapsed && (
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-sm font-black uppercase tracking-tight text-gray-900 truncate notranslate" title={profile?.name || 'Clinic Portal'}>
-                    {profile?.name || 'Clinic Portal'}
+                  <h1 className="text-sm font-black uppercase tracking-tight text-gray-900 truncate notranslate" title={profile?.name || (isGreek ? 'Πύλη κλινικής' : 'Clinic Portal')}>
+                    {profile?.name || (isGreek ? 'Πύλη κλινικής' : 'Clinic Portal')}
                   </h1>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <div className="size-1.5 rounded-full bg-green-500 shrink-0" />
-                    <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">System Online</span>
+                    <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? 'Σύστημα σε λειτουργία' : 'System Online'}</span>
                   </div>
                 </div>
               )}
@@ -197,7 +211,7 @@ const ClinicLayout: React.FC = () => {
             <button
               onClick={toggleCollapse}
               className="hidden lg:flex size-7 rounded-lg bg-gray-50 hover:bg-black hover:text-[#CBFF38] text-gray-400 items-center justify-center transition-colors shrink-0 shadow-xs"
-              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={isCollapsed ? (isGreek ? 'Ανάπτυξη μενού' : 'Expand sidebar') : (isGreek ? 'Σύμπτυξη μενού' : 'Collapse sidebar')}
             >
               {isCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
             </button>
@@ -210,7 +224,9 @@ const ClinicLayout: React.FC = () => {
                 <button
                   onClick={toggleCollapse}
                   className="size-7 rounded-lg bg-gray-50 hover:bg-gray-100 border border-gray-200 flex items-center justify-center text-gray-600 transition-colors shadow-xs"
-                  title={`Active Clinic: ${profile?.name || myClinics?.[0]?.name || 'Clinic'} (Click to switch)`}
+                  title={isGreek
+                    ? `Ενεργή κλινική: ${profile?.name || myClinics?.[0]?.name || 'Κλινική'} (πατήστε για αλλαγή)`
+                    : `Active Clinic: ${profile?.name || myClinics?.[0]?.name || 'Clinic'} (Click to switch)`}
                 >
                   <Building2 className="w-3.5 h-3.5 text-[#CBFF38]" />
                 </button>
@@ -220,7 +236,9 @@ const ClinicLayout: React.FC = () => {
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[9px] font-black uppercase tracking-wider text-gray-400 flex items-center gap-1">
                     <Building2 className="w-3 h-3 text-[#CBFF38]" />
-                    {myClinics && myClinics.length > 1 ? 'Switch Clinic' : 'Active Clinic'}
+                    {myClinics && myClinics.length > 1
+                      ? (isGreek ? 'Αλλαγή κλινικής' : 'Switch Clinic')
+                      : (isGreek ? 'Ενεργή κλινική' : 'Active Clinic')}
                   </label>
                   {myClinics && myClinics.length > 1 && (
                     <span className="text-[8px] font-bold bg-[#CBFF38]/20 text-[#0B1120] px-1.5 py-0.2 rounded">
@@ -312,7 +330,9 @@ const ClinicLayout: React.FC = () => {
               <button
                 onClick={() => handleLanguageSwitch(currentLang === 'en' ? 'el' : 'en')}
                 className="size-7 rounded-lg bg-white border border-gray-200 text-[9px] font-black uppercase text-gray-700 hover:bg-[#CBFF38] hover:text-black transition-all flex items-center justify-center shadow-xs"
-                title={`Language: ${currentLang.toUpperCase()} (Click to toggle)`}
+                title={isGreek
+                  ? `Γλώσσα: ${currentLang.toUpperCase()} (πατήστε για αλλαγή)`
+                  : `Language: ${currentLang.toUpperCase()} (Click to toggle)`}
               >
                 {currentLang.toUpperCase()}
               </button>
@@ -320,7 +340,7 @@ const ClinicLayout: React.FC = () => {
               {/* Mini Avatar */}
               <div
                 className="size-7 bg-white shadow-xs rounded-lg border border-gray-100 flex items-center justify-center notranslate cursor-pointer"
-                title={`${user?.firstName} ${user?.lastName} (${user?.role?.replace('_', ' ')})`}
+                title={`${user?.firstName} ${user?.lastName} (${roleLabel})`}
               >
                 <span className="text-black font-black text-[10px]">
                   {user?.firstName?.[0]}{user?.lastName?.[0]}
@@ -330,7 +350,7 @@ const ClinicLayout: React.FC = () => {
               {/* Mini Logout */}
               <button
                 onClick={handleLogout}
-                title="Sign Out"
+                title={isGreek ? 'Αποσύνδεση' : 'Sign Out'}
                 className="size-7 flex items-center justify-center bg-white hover:bg-red-50 text-gray-400 hover:text-red-600 rounded-lg border border-gray-100 transition-all shadow-xs"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -340,7 +360,7 @@ const ClinicLayout: React.FC = () => {
             <>
               {/* Language Switcher */}
               <div className="flex items-center justify-between px-2.5 py-1 bg-white rounded-lg border border-gray-100">
-                <span className="text-[9px] font-black uppercase tracking-widest text-gray-500">Language</span>
+                <span className="text-[9px] font-black uppercase tracking-widest text-gray-500">{isGreek ? 'Γλώσσα' : 'Language'}</span>
                 <div className="flex items-center rounded-md overflow-hidden border border-gray-200 bg-white">
                   <button
                     onClick={() => handleLanguageSwitch('en')}
@@ -348,7 +368,7 @@ const ClinicLayout: React.FC = () => {
                       ? 'bg-[#CBFF38] text-black shadow-xs'
                       : 'text-gray-500 hover:text-black'
                       }`}
-                    title="Switch to English"
+                    title={isGreek ? 'Αλλαγή σε Αγγλικά' : 'Switch to English'}
                   >
                     EN
                   </button>
@@ -359,7 +379,7 @@ const ClinicLayout: React.FC = () => {
                       ? 'bg-[#CBFF38] text-black shadow-xs'
                       : 'text-gray-500 hover:text-black'
                       }`}
-                    title="Switch to Greek"
+                    title={isGreek ? 'Αλλαγή σε Ελληνικά' : 'Switch to Greek'}
                   >
                     ΕΛ
                   </button>
@@ -379,13 +399,13 @@ const ClinicLayout: React.FC = () => {
                       {user?.firstName} {user?.lastName}
                     </p>
                     <p className="text-[8px] font-bold text-gray-400 uppercase tracking-tight truncate leading-none notranslate">
-                      {user?.role?.replace('_', ' ')}
+                      {roleLabel}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={handleLogout}
-                  title="Sign Out"
+                  title={isGreek ? 'Αποσύνδεση' : 'Sign Out'}
                   className="size-7 flex items-center justify-center bg-white hover:bg-red-50 text-gray-400 hover:text-red-600 rounded-lg border border-gray-100 transition-all shadow-xs shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
@@ -451,7 +471,7 @@ const ClinicLayout: React.FC = () => {
           </div>
         )}
         <div className={`flex-1 flex flex-col min-h-0 min-w-0 h-full ${isDiaryOrCalendar ? 'overflow-y-hidden overflow-x-auto' : 'overflow-y-auto overflow-x-auto no-scrollbar'}`}>
-          <Outlet />
+          <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
         </div>
       </main>
     </div>

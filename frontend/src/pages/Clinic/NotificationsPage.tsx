@@ -109,18 +109,18 @@ const NotificationsPage: React.FC = () => {
  <div className="space-y-3">
  <div className="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-full border border-gray-100">
  <div className="size-1.5 rounded-full bg-green-500" />
- <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">Communication Hub</span>
+ <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">{isGreek ? "Κέντρο επικοινωνίας" : "Communication Hub"}</span>
  </div>
  <div className="space-y-1">
  <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none text-gray-900">{isGreek ? "Ενημέρωση ασθενών" : "Patient Communications"}</h1>
- <p className="text-gray-500 font-medium max-w-md text-sm">Broadcast treatment updates and clinical protocols to your patient base.</p>
+ <p className="text-gray-500 font-medium max-w-md text-sm">{isGreek ? "Στείλτε ενημερώσεις για θεραπείες και οδηγίες της κλινικής στους ασθενείς σας." : "Broadcast treatment updates and clinical protocols to your patient base."}</p>
  </div>
  </div>
  
  <div className="flex items-center gap-4">
  <div className="px-5 py-2.5 bg-gray-50 border border-gray-100 rounded-xl flex items-center gap-3">
  <div className="size-2 bg-[#CBFF38] rounded-full animate-pulse" />
- <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">Antenna Uplink Live</span>
+ <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Υπηρεσία αποστολής ενεργή" : "Antenna Uplink Live"}</span>
  </div>
  </div>
  </div>
@@ -136,13 +136,13 @@ const NotificationsPage: React.FC = () => {
  <div className="size-10 bg-black rounded-xl flex items-center justify-center text-[#CBFF38]">
  <MessageSquare size={20} />
  </div>
- <h2 className="text-lg font-black uppercase tracking-tighter text-gray-900">Message Architect</h2>
+ <h2 className="text-lg font-black uppercase tracking-tighter text-gray-900">{isGreek ? "Σύνταξη μηνύματος" : "Message Architect"}</h2>
  </div>
 
  <div className="space-y-8">
  {/* Method Selection */}
  <div>
- <p className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400 mb-4 ml-1">Delivery Vector</p>
+ <p className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400 mb-4 ml-1">{isGreek ? "Τρόπος αποστολής" : "Delivery Vector"}</p>
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
  <button
  onClick={() => setNotificationType(NotificationType.PUSH)}
@@ -156,8 +156,8 @@ const NotificationsPage: React.FC = () => {
  <Bell size={16} />
  </div>
  <div className="text-left">
- <p className="text-[10px] font-black uppercase leading-none mb-1">Push System</p>
- <p className={`text-[7px] font-black uppercase tracking-widest ${notificationType === NotificationType.PUSH ? 'text-gray-500' : 'text-gray-300'}`}>Direct App Alert</p>
+ <p className="text-[10px] font-black uppercase leading-none mb-1">{isGreek ? "Ειδοποίηση push" : "Push System"}</p>
+ <p className={`text-[7px] font-black uppercase tracking-widest ${notificationType === NotificationType.PUSH ? 'text-gray-500' : 'text-gray-300'}`}>{isGreek ? "Άμεση ειδοποίηση στην εφαρμογή" : "Direct App Alert"}</p>
  </div>
  </button>
 
@@ -173,8 +173,8 @@ const NotificationsPage: React.FC = () => {
  <Mail size={16} />
  </div>
  <div className="text-left">
- <p className="text-[10px] font-black uppercase leading-none mb-1">Email Vector</p>
- <p className={`text-[7px] font-black uppercase tracking-widest ${notificationType === NotificationType.EMAIL ? 'text-gray-500' : 'text-gray-300'}`}>Legacy Transmission</p>
+ <p className="text-[10px] font-black uppercase leading-none mb-1">{isGreek ? "Αποστολή με email" : "Email Vector"}</p>
+ <p className={`text-[7px] font-black uppercase tracking-widest ${notificationType === NotificationType.EMAIL ? 'text-gray-500' : 'text-gray-300'}`}>{isGreek ? "Μήνυμα ηλεκτρονικού ταχυδρομείου" : "Legacy Transmission"}</p>
  </div>
  </button>
  </div>
@@ -186,7 +186,7 @@ const NotificationsPage: React.FC = () => {
  type="text"
  value={title}
  onChange={(e) => setTitle(e.target.value)}
- placeholder="Protocol Subject / Campaign Title"
+ placeholder={isGreek ? "Θέμα / Τίτλος μηνύματος" : "Protocol Subject / Campaign Title"}
  className="w-full h-14 px-5 bg-gray-50 border border-gray-100 rounded-xl font-bold text-sm text-gray-900 placeholder:text-gray-300 focus:bg-white focus:border-black transition-all outline-none"
  />
 
@@ -194,12 +194,12 @@ const NotificationsPage: React.FC = () => {
  <textarea
  value={message}
  onChange={(e) => setMessage(e.target.value)}
- placeholder="Enter transmission payload here..."
+ placeholder={isGreek ? "Γράψτε εδώ το μήνυμά σας..." : "Enter transmission payload here..."}
  rows={8}
  className="w-full p-5 bg-gray-50 border border-gray-100 rounded-2xl font-bold text-sm text-gray-900 placeholder:text-gray-300 focus:bg-white focus:border-black transition-all outline-none resize-none"
  />
  <div className="absolute bottom-4 right-5">
- <p className="text-[8px] font-black text-gray-300 uppercase tracking-widest">{message.length} Characters</p>
+ <p className="text-[8px] font-black text-gray-300 uppercase tracking-widest">{message.length} {isGreek ? "χαρακτήρες" : "Characters"}</p>
  </div>
  </div>
  </div>
@@ -211,7 +211,9 @@ const NotificationsPage: React.FC = () => {
  className="w-full h-14 bg-[#CBFF38] text-black rounded-xl font-black uppercase text-[10px] tracking-[0.2em] shadow-lg shadow-lime-500/10 hover:bg-black hover:text-[#CBFF38] transition-all flex items-center justify-center gap-4 disabled:opacity-20 disabled:cursor-not-allowed group"
  >
  <Send size={16} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
- {isSending ? 'Initiating Broadcast...' : `Transmit to ${selectedClients.length} Recipient(s)`}
+ {isSending
+ ? (isGreek ? 'Αποστολή σε εξέλιξη...' : 'Initiating Broadcast...')
+ : (isGreek ? `Αποστολή σε ${selectedClients.length} παραλήπτη(-ες)` : `Transmit to ${selectedClients.length} Recipient(s)`)}
  </button>
  </div>
  </div>
@@ -224,11 +226,11 @@ const NotificationsPage: React.FC = () => {
  <div className="flex items-center justify-between mb-6">
  <div className="flex items-center gap-3">
  <Users size={16} className="text-gray-400" />
- <h3 className="text-sm font-black uppercase tracking-tighter text-gray-900">Patient Database</h3>
+ <h3 className="text-sm font-black uppercase tracking-tighter text-gray-900">{isGreek ? "Λίστα ασθενών" : "Patient Database"}</h3>
  </div>
  <div className="flex items-center gap-3">
- <button onClick={selectAll} className="text-[7px] font-black text-blue-500 uppercase tracking-widest hover:underline">All</button>
- <button onClick={deselectAll} className="text-[7px] font-black text-gray-400 uppercase tracking-widest hover:underline">None</button>
+ <button onClick={selectAll} className="text-[7px] font-black text-blue-500 uppercase tracking-widest hover:underline">{isGreek ? "Όλοι" : "All"}</button>
+ <button onClick={deselectAll} className="text-[7px] font-black text-gray-400 uppercase tracking-widest hover:underline">{isGreek ? "Κανένας" : "None"}</button>
  </div>
  </div>
  
@@ -236,7 +238,7 @@ const NotificationsPage: React.FC = () => {
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={12} />
  <input
  type="text"
- placeholder="Search Registry..."
+ placeholder={isGreek ? "Αναζήτηση ασθενή..." : "Search Registry..."}
  value={searchTerm}
  onChange={(e) => setSearchTerm(e.target.value)}
  className="w-full h-10 pl-9 pr-4 bg-gray-50 border border-gray-100 rounded-lg text-[10px] font-bold text-gray-900 placeholder:text-gray-300 focus:bg-white focus:border-black outline-none transition-all"
@@ -280,7 +282,7 @@ const NotificationsPage: React.FC = () => {
 
  <div className="p-5 bg-gray-50 shrink-0 border-t border-gray-100">
  <div className="flex items-center justify-between">
- <p className="text-[9px] font-black uppercase text-gray-400">Queue Capacity</p>
+ <p className="text-[9px] font-black uppercase text-gray-400">{isGreek ? "Επιλεγμένοι παραλήπτες" : "Queue Capacity"}</p>
  <p className="text-base font-black tracking-tighter text-black">
  {selectedClients.length} <span className="opacity-20">/</span> {clients.length}
  </p>
@@ -289,9 +291,11 @@ const NotificationsPage: React.FC = () => {
  </div>
 
  <div className="bg-[#CBFF38] p-6 rounded-3xl shadow-lg shadow-lime-500/10 border border-lime-400/20">
- <h4 className="text-[8px] font-black uppercase tracking-widest text-black mb-1.5">Safety Protocol</h4>
+ <h4 className="text-[8px] font-black uppercase tracking-widest text-black mb-1.5">{isGreek ? "Προσοχή" : "Safety Protocol"}</h4>
  <p className="text-[10px] font-bold text-black leading-tight opacity-70">
- Broadcast operations are final. Verify clinical payload integrity before execution.
+ {isGreek
+ ? "Η αποστολή δεν μπορεί να αναιρεθεί. Ελέγξτε το περιεχόμενο του μηνύματος πριν το στείλετε."
+ : "Broadcast operations are final. Verify clinical payload integrity before execution."}
  </p>
  </div>
  </div>

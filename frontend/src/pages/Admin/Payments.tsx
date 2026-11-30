@@ -54,6 +54,7 @@ export const Payments: React.FC = () => {
     };
   }, []);
   const isEl = currentLang === 'el';
+  const tr = (el: string, en: string) => (isEl ? el : en);
 
  useEffect(() => {
  dispatch(fetchAdminClinics());
@@ -121,7 +122,7 @@ export const Payments: React.FC = () => {
  const handleExportCSV = () => {
  const transactions = (paymentsLedger as any)?.items || [];
  if (transactions.length === 0) {
- toast.error('No transactions to export');
+ toast.error(tr('Δεν υπάρχουν συναλλαγές για εξαγωγή', 'No transactions to export'));
  return;
  }
  const headers = ['Date', 'Client', 'Provider', 'Type', 'Description', 'Method', 'Status', 'Amount'];
@@ -143,7 +144,7 @@ export const Payments: React.FC = () => {
  link.download = `payments_${format(new Date(), 'yyyy-MM-dd')}.csv`;
  link.click();
  URL.revokeObjectURL(url);
- toast.success('CSV exported successfully');
+ toast.success(tr('Η εξαγωγή CSV ολοκληρώθηκε επιτυχώς', 'CSV exported successfully'));
  };
 
  const handleManualSubmit = async (e: React.FormEvent) => {
@@ -164,33 +165,33 @@ export const Payments: React.FC = () => {
  providerId: manualForm.providerId || undefined,
  salespersonId: manualForm.salespersonId || undefined,
  });
- toast.success('Manual record created successfully');
+ toast.success(tr('Η χειροκίνητη εγγραφή δημιουργήθηκε επιτυχώς', 'Manual record created successfully'));
  setShowManualModal(false);
  resetManualForm();
  dispatch(fetchPaymentsLedger(filters));
  } catch (err: any) {
- toast.error(err.response?.data?.message || 'Failed to create record');
+ toast.error(err.response?.data?.message || tr('Αποτυχία δημιουργίας της εγγραφής', 'Failed to create record'));
  } finally {
  setIsSubmitting(false);
  }
  };
 
  const handleAction = async (id: string, action: 'refund' | 'void') => {
- const notes = await promptDialog({ message: `Enter reason for ${action}:`, danger: action === 'void' });
+ const notes = await promptDialog({ message: isEl ? (action === 'refund' ? 'Εισαγάγετε τον λόγο της επιστροφής χρημάτων:' : 'Εισαγάγετε τον λόγο της ακύρωσης της συναλλαγής:') : `Enter reason for ${action}:`, danger: action === 'void' });
  if (notes === null) return;
 
  setIsActioning(id);
  try {
  if (action === 'refund') {
  await adminAPI.refundPayment(id, notes);
- toast.success('Refund processed successfully');
+ toast.success(tr('Η επιστροφή χρημάτων ολοκληρώθηκε επιτυχώς', 'Refund processed successfully'));
  } else {
  await adminAPI.voidPayment(id, notes);
- toast.success('Payment voided successfully');
+ toast.success(tr('Η πληρωμή ακυρώθηκε επιτυχώς', 'Payment voided successfully'));
  }
  dispatch(fetchPaymentsLedger(filters));
  } catch (err: any) {
- toast.error(err.response?.data?.message || `Failed to ${action}`);
+ toast.error(err.response?.data?.message || (isEl ? (action === 'refund' ? 'Αποτυχία επιστροφής χρημάτων' : 'Αποτυχία ακύρωσης της συναλλαγής') : `Failed to ${action}`));
  } finally {
  setIsActioning(null);
  }
@@ -247,7 +248,7 @@ export const Payments: React.FC = () => {
  : (isEl ? `Επιλέξτε Πελάτη (${clientOptions.length})` : `Select Client (${clientOptions.length})`)}
  </option>
  {clientOptions.map(u => (
- <option key={u.id} value={u.id}>{u.firstName} {u.lastName} ({u.email || u.phone || 'No Contact'})</option>
+ <option key={u.id} value={u.id}>{u.firstName} {u.lastName} ({u.email || u.phone || tr('Χωρίς στοιχεία επικοινωνίας', 'No Contact')})</option>
  ))}
  </select>
  </div>
@@ -301,54 +302,54 @@ export const Payments: React.FC = () => {
  onChange={e => setManualForm(p => ({ ...p, method: e.target.value }))}
  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none"
  >
- <option value="cash">Cash</option>
- <option value="pos">POS / Card</option>
+ <option value="cash">{tr('Μετρητά', 'Cash')}</option>
+ <option value="pos">{tr('POS / Κάρτα', 'POS / Card')}</option>
  <option value="bank_transfer">{isEl ? 'Τραπεζική μεταφορά' : 'Bank Transfer'}</option>
  <option value="viva_wallet">Viva Wallet</option>
- <option value="online_deposit">Online Deposit</option>
+ <option value="online_deposit">{tr('Ηλεκτρονική προκαταβολή', 'Online Deposit')}</option>
  </select>
  </div>
  </div>
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
- <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Doctor / Provider</label>
+ <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">{tr('Ιατρός / Πάροχος', 'Doctor / Provider')}</label>
  <select
  value={manualForm.providerId}
  onChange={e => setManualForm(p => ({ ...p, providerId: e.target.value }))}
  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none"
  >
- <option value="">None</option>
+ <option value="">{tr('Κανένας', 'None')}</option>
  {doctors.map(d => <option key={d.id} value={d.id}>{d.firstName} {d.lastName}</option>)}
  </select>
  </div>
  <div>
- <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Salesperson</label>
+ <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">{tr('Πωλητής', 'Salesperson')}</label>
  <select
  value={manualForm.salespersonId}
  onChange={e => setManualForm(p => ({ ...p, salespersonId: e.target.value }))}
  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none"
  >
- <option value="">None</option>
+ <option value="">{tr('Κανένας', 'None')}</option>
  {salespeople.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}
  </select>
  </div>
  </div>
  <div>
- <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Notes / Description</label>
+ <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">{tr('Σημειώσεις / Περιγραφή', 'Notes / Description')}</label>
  <textarea
  value={manualForm.notes}
  onChange={e => setManualForm(p => ({ ...p, notes: e.target.value }))}
  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none resize-none"
  rows={3}
- placeholder="Enter description or reason..."
+ placeholder={tr('Εισαγάγετε περιγραφή ή αιτιολογία...', 'Enter description or reason...')}
  />
  </div>
  <div className="flex gap-3 pt-2">
  <button type="button" onClick={() => { setShowManualModal(false); resetManualForm(); }} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50">
- Cancel
+ {tr('Ακύρωση', 'Cancel')}
  </button>
  <button type="submit" disabled={isSubmitting} className="flex-1 py-2.5 bg-[#405C0B] text-white rounded-xl text-sm font-semibold hover:bg-[#304608] disabled:opacity-60">
- {isSubmitting ? 'Saving...' : 'Save Record'}
+ {isSubmitting ? tr('Αποθήκευση...', 'Saving...') : tr('Αποθήκευση εγγραφής', 'Save Record')}
  </button>
  </div>
  </form>
@@ -360,7 +361,7 @@ export const Payments: React.FC = () => {
  {/* Filters Bar */}
  <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6 flex flex-wrap gap-4 items-end">
  <div className="flex-1 min-w-[200px]">
- <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Clinic</label>
+ <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">{tr('Κλινική', 'Clinic')}</label>
  <select
  value={filters.clinicId}
  onChange={(e) => handleFilterChange('clinicId', e.target.value)}
@@ -371,44 +372,44 @@ export const Payments: React.FC = () => {
  </select>
  </div>
  <div className="flex-1 min-w-[200px]">
- <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Doctor / Provider</label>
+ <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">{tr('Ιατρός / Πάροχος', 'Doctor / Provider')}</label>
  <select
  value={filters.providerId}
  onChange={(e) => handleFilterChange('providerId', e.target.value)}
  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#405C0B] transition-all"
  >
- <option value="">All Providers</option>
+ <option value="">{tr('Όλοι οι Πάροχοι', 'All Providers')}</option>
  {doctors.map(d => <option key={d.id} value={d.id}>{d.firstName} {d.lastName}</option>)}
  </select>
  </div>
  <div className="flex-1 min-w-[200px]">
- <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Salesperson</label>
+ <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">{tr('Πωλητής', 'Salesperson')}</label>
  <select
  value={filters.salespersonId}
  onChange={(e) => handleFilterChange('salespersonId', e.target.value)}
  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#405C0B] transition-all"
  >
- <option value="">All Salespersons</option>
+ <option value="">{tr('Όλοι οι Πωλητές', 'All Salespersons')}</option>
  {salespeople.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>)}
  </select>
  </div>
  <div className="flex-1 min-w-[150px]">
- <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Method</label>
+ <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">{tr('Μέθοδος', 'Method')}</label>
  <select
  value={filters.method}
  onChange={(e) => handleFilterChange('method', e.target.value)}
  className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#405C0B] transition-all"
  >
  <option value="">{isEl ? 'Όλες οι Μέθοδοι' : 'All Methods'}</option>
- <option value="cash">Cash</option>
- <option value="pos">POS / Card</option>
+ <option value="cash">{tr('Μετρητά', 'Cash')}</option>
+ <option value="pos">{tr('POS / Κάρτα', 'POS / Card')}</option>
  <option value="bank_transfer">{isEl ? 'Τραπεζική μεταφορά' : 'Bank Transfer'}</option>
  <option value="viva_wallet">Viva Wallet</option>
- <option value="online_deposit">Online Deposit</option>
+ <option value="online_deposit">{tr('Ηλεκτρονική προκαταβολή', 'Online Deposit')}</option>
  </select>
  </div>
  <div className="flex-1 min-w-[150px]">
- <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">Date</label>
+ <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 ml-1">{tr('Ημερομηνία', 'Date')}</label>
  <input
  type="date"
  value={filters.date}
@@ -420,7 +421,7 @@ export const Payments: React.FC = () => {
  onClick={() => setFilters({ clinicId: '', providerId: '', salespersonId: '', date: '', method: '', limit: 50, offset: 0 })}
  className="h-[42px] px-4 bg-gray-100 text-gray-500 rounded-xl hover:bg-gray-200 transition-all text-sm font-medium"
  >
- Reset
+ {tr('Επαναφορά', 'Reset')}
  </button>
  </div>
 
@@ -429,13 +430,13 @@ export const Payments: React.FC = () => {
  <table className="min-w-full divide-y divide-gray-100">
  <thead className="bg-gray-50/50">
  <tr>
- <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">Transaction Date</th>
- <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">Client & Provider</th>
- <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">Type / Description</th>
- <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">Method</th>
- <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">Status</th>
- <th className="px-6 py-4 text-right text-[11px] font-bold text-gray-400 uppercase tracking-wider">Amount</th>
- <th className="px-6 py-4 text-center text-[11px] font-bold text-gray-400 uppercase tracking-wider">Actions</th>
+ <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">{tr('Ημερομηνία συναλλαγής', 'Transaction Date')}</th>
+ <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">{tr('Πελάτης & Πάροχος', 'Client & Provider')}</th>
+ <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">{tr('Τύπος / Περιγραφή', 'Type / Description')}</th>
+ <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">{tr('Μέθοδος', 'Method')}</th>
+ <th className="px-6 py-4 text-left text-[11px] font-bold text-gray-400 uppercase tracking-wider">{tr('Κατάσταση', 'Status')}</th>
+ <th className="px-6 py-4 text-right text-[11px] font-bold text-gray-400 uppercase tracking-wider">{tr('Ποσό', 'Amount')}</th>
+ <th className="px-6 py-4 text-center text-[11px] font-bold text-gray-400 uppercase tracking-wider">{tr('Ενέργειες', 'Actions')}</th>
  </tr>
  </thead>
  <tbody className="bg-white divide-y divide-gray-50">
@@ -444,7 +445,7 @@ export const Payments: React.FC = () => {
  <td colSpan={7} className="px-6 py-20 text-center">
  <div className="flex flex-col items-center justify-center gap-3">
  <Loader2 className="w-8 h-8 text-[#405C0B] animate-spin" />
- <p className="text-gray-400 font-medium">Loading ledger records...</p>
+ <p className="text-gray-400 font-medium">{tr('Φόρτωση εγγραφών...', 'Loading ledger records...')}</p>
  </div>
  </td>
  </tr>
@@ -457,10 +458,10 @@ export const Payments: React.FC = () => {
  </td>
  <td className="px-6 py-5">
  <div className="text-sm font-bold text-gray-900">
- {txn.client ? `${txn.client.firstName} ${txn.client.lastName}` : 'Guest'}
+ {txn.client ? `${txn.client.firstName} ${txn.client.lastName}` : tr('Επισκέπτης', 'Guest')}
  </div>
  <div className="text-xs text-gray-500 font-medium">
- By: {txn.provider ? `${txn.provider.firstName} ${txn.provider.lastName}` : 'N/A'}
+ {tr('Από', 'By')}: {txn.provider ? `${txn.provider.firstName} ${txn.provider.lastName}` : tr('Δ/Υ', 'N/A')}
  </div>
  </td>
  <td className="px-6 py-5">
@@ -469,7 +470,7 @@ export const Payments: React.FC = () => {
  {txn.type}
  </div>
  <div className="text-xs text-gray-600 font-medium max-w-[200px] truncate" title={txn.notes}>
- {txn.appointment?.service?.treatment?.name || txn.notes || 'No description'}
+ {txn.appointment?.service?.treatment?.name || txn.notes || tr('Χωρίς περιγραφή', 'No description')}
  </div>
  </td>
  <td className="px-6 py-5 whitespace-nowrap">
@@ -503,7 +504,7 @@ export const Payments: React.FC = () => {
  onClick={() => handleAction(txn.id, 'refund')}
  disabled={isActioning === txn.id}
  className="p-1.5 text-orange-600 hover:bg-orange-50 rounded-lg transition-all"
- title="Refund Transaction"
+ title={tr('Επιστροφή χρημάτων συναλλαγής', 'Refund Transaction')}
  >
  {isActioning === txn.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
  </button>
@@ -511,7 +512,7 @@ export const Payments: React.FC = () => {
  onClick={() => handleAction(txn.id, 'void')}
  disabled={isActioning === txn.id}
  className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-all"
- title="Void Transaction"
+ title={tr('Ακύρωση συναλλαγής', 'Void Transaction')}
  >
  {isActioning === txn.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
  </button>
@@ -526,7 +527,7 @@ export const Payments: React.FC = () => {
  <td colSpan={7} className="px-6 py-20 text-center text-sm text-gray-500 border-none">
  <div className="flex flex-col items-center justify-center text-gray-400 font-medium h-full">
  <Euro className="w-12 h-12 mb-3 opacity-20 text-gray-400" />
- No financial records found matching these filters.
+ {tr('Δεν βρέθηκαν οικονομικές εγγραφές με αυτά τα φίλτρα.', 'No financial records found matching these filters.')}
  </div>
  </td>
  </tr>
@@ -538,7 +539,7 @@ export const Payments: React.FC = () => {
  {/* Pagination Placeholder */}
  {totalCount > filters.limit && (
  <div className="px-4 md:px-6 py-4 bg-gray-50/50 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
- <p className="text-xs text-gray-500 font-medium">Showing {filters.offset + 1} to {Math.min(filters.offset + filters.limit, totalCount)} of {totalCount} transactions</p>
+ <p className="text-xs text-gray-500 font-medium">{tr('Εμφάνιση', 'Showing')} {filters.offset + 1} {tr('έως', 'to')} {Math.min(filters.offset + filters.limit, totalCount)} {tr('από', 'of')} {totalCount} {tr('συναλλαγές', 'transactions')}</p>
  <div className="flex gap-2">
  <button
  onClick={() => handleFilterChange('offset', (filters.offset - filters.limit).toString())}

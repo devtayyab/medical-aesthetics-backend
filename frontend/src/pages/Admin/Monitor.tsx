@@ -13,8 +13,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from"@/components/molecules/Card/Card";
 import { Badge } from"@/components/atoms/Badge";
 import { Activity, User as UserIcon, Clock } from"lucide-react";
+import { useLanguage } from "@/hooks/useLanguage";
 
 export const Monitor: React.FC = () => {
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
  const dispatch = useDispatch<AppDispatch>();
  const { logs, isLoading, error } = useSelector(
  (state: RootState) => state.admin
@@ -38,9 +41,9 @@ export const Monitor: React.FC = () => {
  <div className="space-y-6">
  <div className="flex justify-between items-center">
  <div>
- <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">System Monitor</h1>
+ <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">{t('Παρακολούθηση συστήματος', 'System Monitor')}</h1>
  <p className="text-muted-foreground mt-2 text-gray-500">
- View real-time system activity and audit logs.
+ {t('Δείτε τη δραστηριότητα του συστήματος σε πραγματικό χρόνο και τα αρχεία ελέγχου.', 'View real-time system activity and audit logs.')}
  </p>
  </div>
  </div>
@@ -48,12 +51,12 @@ export const Monitor: React.FC = () => {
  <div className="grid gap-4 md:grid-cols-3">
  <Card>
  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
- <CardTitle className="text-sm font-medium">Total Activities</CardTitle>
+ <CardTitle className="text-sm font-medium">{t('Σύνολο ενεργειών', 'Total Activities')}</CardTitle>
  <Activity className="h-4 w-4 text-muted-foreground" />
  </CardHeader>
  <CardContent>
  <div className="text-2xl font-bold">{logs.length}</div>
- <p className="text-xs text-muted-foreground text-gray-500">Recorded events</p>
+ <p className="text-xs text-muted-foreground text-gray-500">{t('Καταγεγραμμένα συμβάντα', 'Recorded events')}</p>
  </CardContent>
  </Card>
  {/* Add more summary cards if needed */}
@@ -61,21 +64,21 @@ export const Monitor: React.FC = () => {
 
  <Card>
  <CardHeader>
- <CardTitle>Activity Log</CardTitle>
+ <CardTitle>{t('Αρχείο δραστηριότητας', 'Activity Log')}</CardTitle>
  </CardHeader>
  <CardContent>
  {isLoading ? (
- <div className="text-center py-8">Loading logs...</div>
+ <div className="text-center py-8">{t('Φόρτωση αρχείων καταγραφής...', 'Loading logs...')}</div>
  ) : error ? (
- <div className="text-center py-8 text-red-500">Error: {error}</div>
+ <div className="text-center py-8 text-red-500">{t('Σφάλμα', 'Error')}: {error}</div>
  ) : (
  <Table>
  <TableHeader>
  <TableRow>
- <TableHead>Timestamp</TableHead>
- <TableHead>User</TableHead>
- <TableHead>Action</TableHead>
- <TableHead>Event ID</TableHead>
+ <TableHead>{t('Ημερομηνία & ώρα', 'Timestamp')}</TableHead>
+ <TableHead>{t('Χρήστης', 'User')}</TableHead>
+ <TableHead>{t('Ενέργεια', 'Action')}</TableHead>
+ <TableHead>{t('Αναγνωριστικό συμβάντος', 'Event ID')}</TableHead>
  </TableRow>
  </TableHeader>
  <TableBody>
@@ -106,7 +109,7 @@ export const Monitor: React.FC = () => {
  {logs.length === 0 && (
  <TableRow>
  <TableCell colSpan={4} className="text-center py-8 text-gray-500">
- No logs found.
+ {t('Δεν βρέθηκαν αρχεία καταγραφής.', 'No logs found.')}
  </TableCell>
  </TableRow>
  )}

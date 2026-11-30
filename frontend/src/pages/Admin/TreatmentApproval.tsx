@@ -6,8 +6,11 @@ import { Card } from"@/components/atoms/Card/Card";
 import { Check, X, Tag, Info, AlertCircle } from"lucide-react";
 import { format } from"date-fns";
 import { TreatmentStatus } from"@/types/clinic.types";
+import { useLanguage } from "@/hooks/useLanguage";
 
 export const TreatmentApproval: React.FC = () => {
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
  const [treatments, setTreatments] = useState<any[]>([]);
  const [isLoading, setIsLoading] = useState(true);
  const [error, setError] = useState<string | null>(null);
@@ -19,7 +22,7 @@ export const TreatmentApproval: React.FC = () => {
  const response = await clinicApi.services.getPendingTreatments();
  setTreatments(response || []);
  } catch (err: any) {
- setError(err.response?.data?.message ||"Failed to fetch pending treatments");
+ setError(err.response?.data?.message || t('Αποτυχία φόρτωσης των θεραπειών σε αναμονή', "Failed to fetch pending treatments"));
  } finally {
  setIsLoading(false);
  }
@@ -34,7 +37,7 @@ export const TreatmentApproval: React.FC = () => {
  await clinicApi.services.setTreatmentStatus(treatmentId, status);
  setTreatments(treatments.filter(t => t.id !== treatmentId));
  } catch (err: any) {
- toast.error(err.response?.data?.message || `Failed to ${status.toLowerCase()} treatment`);
+ toast.error(err.response?.data?.message || (isGreek ? 'Αποτυχία ενημέρωσης της κατάστασης της θεραπείας' : `Failed to ${status.toLowerCase()} treatment`));
  }
  };
 
@@ -51,15 +54,15 @@ export const TreatmentApproval: React.FC = () => {
  <div className="mb-8 flex flex-col gap-4 md:flex-row md:justify-between md:items-end">
  <div>
  <h1 className="text-2xl md:text-3xl font-black text-gray-900 uppercase tracking-tight">
- Therapy Approvals
+ {t('Εγκρίσεις θεραπειών', 'Therapy Approvals')}
  </h1>
  <p className="text-gray-500 uppercase text-xs font-bold tracking-widest mt-1">
- Review and approve new medical treatments proposed by doctors
+ {t('Έλεγχος και έγκριση νέων ιατρικών θεραπειών που προτείνονται από ιατρούς', 'Review and approve new medical treatments proposed by doctors')}
  </p>
  </div>
  <div className="bg-blue-50 px-4 py-2 rounded-lg border border-blue-100 flex items-center gap-2 text-blue-700 self-start md:self-auto">
  <AlertCircle size={16} />
- <span className="text-xs font-bold uppercase tracking-wider">{treatments.length} Pending Requests</span>
+ <span className="text-xs font-bold uppercase tracking-wider">{treatments.length} {t('αιτήματα σε αναμονή', 'Pending Requests')}</span>
  </div>
  </div>
 
@@ -72,8 +75,8 @@ export const TreatmentApproval: React.FC = () => {
  {treatments.length === 0 ? (
  <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
  <Check className="mx-auto h-12 w-12 text-lime-500 mb-4" />
- <h3 className="text-xl font-black text-gray-900 uppercase">Clear Sky!</h3>
- <p className="text-gray-500 mt-2 uppercase text-xs font-bold tracking-widest">All treatment proposals have been processed.</p>
+ <h3 className="text-xl font-black text-gray-900 uppercase">{t('Καμία εκκρεμότητα!', 'Clear Sky!')}</h3>
+ <p className="text-gray-500 mt-2 uppercase text-xs font-bold tracking-widest">{t('Όλες οι προτάσεις θεραπειών έχουν διεκπεραιωθεί.', 'All treatment proposals have been processed.')}</p>
  </div>
  ) : (
  <div className="grid gap-6">
@@ -88,9 +91,9 @@ export const TreatmentApproval: React.FC = () => {
  <Tag size={18} />
  </div>
  <div className="min-w-0">
- <p className="text-[10px] font-black uppercase text-gray-400">Category</p>
+ <p className="text-[10px] font-black uppercase text-gray-400">{t('Κατηγορία', 'Category')}</p>
  <p className="text-sm font-black text-gray-900 truncate uppercase tracking-tight">
- {treatment.categoryRef?.name || treatment.category || 'Uncategorized'}
+ {treatment.categoryRef?.name || treatment.category || t('Χωρίς κατηγορία', 'Uncategorized')}
  </p>
  </div>
  </div>
@@ -100,9 +103,9 @@ export const TreatmentApproval: React.FC = () => {
  <Info size={18} />
  </div>
  <div className="min-w-0">
- <p className="text-[10px] font-black uppercase text-gray-400">Proposed On</p>
+ <p className="text-[10px] font-black uppercase text-gray-400">{t('Ημερομηνία πρότασης', 'Proposed On')}</p>
  <p className="text-xs font-bold text-gray-600 uppercase tracking-widest">
- {format(new Date(treatment.createdAt),"MMMM d, yyyy")}
+ {format(new Date(treatment.createdAt), isGreek ? "dd/MM/yyyy" : "MMMM d, yyyy")}
  </p>
  </div>
  </div>
@@ -111,7 +114,7 @@ export const TreatmentApproval: React.FC = () => {
  <div className="mt-8 pt-6 border-t border-gray-200">
  <div className="flex items-center gap-2 text-amber-600 bg-amber-50 px-3 py-2 rounded-lg border border-amber-100">
  <AlertCircle size={14} />
- <span className="text-[10px] font-black uppercase">Status: Pending Approval</span>
+ <span className="text-[10px] font-black uppercase">{t('Κατάσταση: Σε αναμονή έγκρισης', 'Status: Pending Approval')}</span>
  </div>
  </div>
  </div>
@@ -123,15 +126,15 @@ export const TreatmentApproval: React.FC = () => {
  {treatment.name}
  </h3>
  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
- <p className="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">Short Description</p>
- <p className="text-gray-700 font-medium">{treatment.shortDescription || 'No short description provided.'}</p>
+ <p className="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">{t('Σύντομη περιγραφή', 'Short Description')}</p>
+ <p className="text-gray-700 font-medium">{treatment.shortDescription || t('Δεν έχει δοθεί σύντομη περιγραφή.', 'No short description provided.')}</p>
  </div>
  </div>
 
  <div className="mb-8">
- <p className="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">Full Details</p>
+ <p className="text-sm font-black text-gray-400 uppercase tracking-widest mb-1">{t('Πλήρη στοιχεία', 'Full Details')}</p>
  <p className="text-gray-600 leading-relaxed bg-white border-l-4 border-blue-500 pl-4 py-2">
- {treatment.fullDescription || 'No full description provided.'}
+ {treatment.fullDescription || t('Δεν έχει δοθεί πλήρης περιγραφή.', 'No full description provided.')}
  </p>
  </div>
 
@@ -141,7 +144,7 @@ export const TreatmentApproval: React.FC = () => {
  className="flex-1 h-12 rounded-xl bg-[#CBFF38] text-black hover:bg-lime-400 font-black uppercase text-xs tracking-widest shadow-lg shadow-lime-100 border-none"
  >
  <Check className="mr-2" size={16} />
- Confirm & Publish
+ {t('Επιβεβαίωση & Δημοσίευση', 'Confirm & Publish')}
  </Button>
  <Button
  onClick={() => handleSetStatus(treatment.id, TreatmentStatus.REJECTED)}
@@ -149,7 +152,7 @@ export const TreatmentApproval: React.FC = () => {
  className="flex-1 h-12 rounded-xl border-2 border-gray-100 text-gray-400 hover:border-red-500 hover:text-red-500 hover:bg-red-50 transition-all font-black uppercase text-xs tracking-widest"
  >
  <X className="mr-2" size={16} />
- Reject Therapy
+ {t('Απόρριψη θεραπείας', 'Reject Therapy')}
  </Button>
  </div>
  </div>

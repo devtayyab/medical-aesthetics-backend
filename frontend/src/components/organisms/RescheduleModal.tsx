@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { format } from "date-fns";
+import { el } from "date-fns/locale";
 import { X, Calendar, Clock, ArrowRight, CheckCircle2 } from "lucide-react";
 import { AppDispatch, RootState } from "@/store";
 import { fetchAvailability, rescheduleAppointment, fetchUserAppointments } from "@/store/slices/bookingSlice";
 import { fetchNotifications, fetchUnreadCount } from "@/store/slices/notificationsSlice";
 import toast from "react-hot-toast";
 import { Appointment } from "@/types";
+import { useLanguage } from "@/hooks/useLanguage";
 
 interface RescheduleModalProps {
   isOpen: boolean;
@@ -20,6 +22,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
   appointment,
 }) => {
   const dispatch = useDispatch<AppDispatch>();
+  const { isGreek } = useLanguage();
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedSlot, setSelectedSlot] = useState<{ startTime: string; endTime: string } | null>(null);
   const [rescheduleNotes, setRescheduleNotes] = useState<string>("");
@@ -64,10 +67,10 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
       dispatch(fetchUserAppointments());
       dispatch(fetchNotifications(10));
       dispatch(fetchUnreadCount());
-      toast.success("Appointment rescheduled successfully!");
+      toast.success(isGreek ? "Η ώρα του ραντεβού άλλαξε." : "Appointment rescheduled successfully!");
       onClose();
     } catch (error: any) {
-      toast.error(error?.message || "Failed to reschedule appointment. Please try again.");
+      toast.error(error?.message || (isGreek ? "Η αλλαγή ώρας δεν ολοκληρώθηκε. Δοκιμάστε ξανά." : "Failed to reschedule appointment. Please try again."));
       console.error("Reschedule Error:", error);
     } finally {
       setIsSubmitting(false);
@@ -118,14 +121,14 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
               <div className="flex items-center gap-2 mb-1">
                 <Calendar size={14} color="#CBFF38" />
                 <span style={{ fontSize: 10, fontWeight: 900, color: "#CBFF38", letterSpacing: "0.2em", textTransform: "uppercase" }}>
-                  Appointment
+                  {isGreek ? "Ραντεβού" : "Appointment"}
                 </span>
               </div>
               <h3 style={{ fontSize: 22, fontWeight: 900, color: "#fff", textTransform: "uppercase", letterSpacing: "-0.5px", margin: 0 }}>
-                Reschedule
+                {isGreek ? "Αλλαγή ώρας" : "Reschedule"}
               </h3>
               <p style={{ fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.2em", marginTop: 4 }}>
-                Select a new date & time slot
+                {isGreek ? "Επιλέξτε νέα ημερομηνία και ώρα" : "Select a new date & time slot"}
               </p>
             </div>
             <button
@@ -163,10 +166,10 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
           >
             <div>
               <p style={{ fontSize: 9, fontWeight: 900, color: "rgba(255,255,255,0.4)", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 4 }}>
-                Current Slot
+                {isGreek ? "Τρέχουσα ώρα" : "Current Slot"}
               </p>
               <p style={{ fontSize: 13, fontWeight: 900, color: "#fff", textTransform: "uppercase", margin: 0 }}>
-                {format(new Date(appointment.startTime), "PPP")}
+                {format(new Date(appointment.startTime), "PPP", isGreek ? { locale: el } : undefined)}
               </p>
             </div>
             <div
@@ -193,7 +196,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
           {/* Date picker */}
           <div>
             <label style={{ display: "block", fontSize: 9, fontWeight: 900, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 8 }}>
-              Select New Date
+              {isGreek ? "Νέα ημερομηνία" : "Select New Date"}
             </label>
             <div style={{ position: "relative" }}>
               <Calendar
@@ -231,7 +234,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
           {selectedDate && (
             <div>
               <label style={{ display: "block", fontSize: 9, fontWeight: 900, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 8 }}>
-                Available Slots
+                {isGreek ? "Διαθέσιμες ώρες" : "Available Slots"}
               </label>
 
               {isLoading ? (
@@ -246,7 +249,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
                     }}
                   />
                   <span style={{ fontSize: 10, fontWeight: 900, color: "#d1d5db", textTransform: "uppercase", letterSpacing: "0.2em" }}>
-                    Checking Availability
+                    {isGreek ? "Έλεγχος διαθεσιμότητας" : "Checking Availability"}
                   </span>
                 </div>
               ) : availableSlots.length > 0 ? (
@@ -288,7 +291,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
               ) : (
                 <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 14, padding: "16px", textAlign: "center" }}>
                   <p style={{ fontSize: 10, fontWeight: 900, color: "#dc2626", textTransform: "uppercase", letterSpacing: "0.15em", margin: 0 }}>
-                    {bookingError || "No slots available for this date."}
+                    {bookingError || (isGreek ? "Δεν υπάρχουν διαθέσιμες ώρες αυτή την ημέρα." : "No slots available for this date.")}
                   </p>
                 </div>
               )}
@@ -298,12 +301,12 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
           {/* Notes */}
           <div>
             <label style={{ display: "block", fontSize: 9, fontWeight: 900, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 8 }}>
-              Reason for Rescheduling <span style={{ fontWeight: 600, textTransform: "none", color: "#d1d5db" }}>(optional)</span>
+              {isGreek ? "Λόγος αλλαγής" : "Reason for Rescheduling"} <span style={{ fontWeight: 600, textTransform: "none", color: "#d1d5db" }}>{isGreek ? "(προαιρετικό)" : "(optional)"}</span>
             </label>
             <textarea
               value={rescheduleNotes}
               onChange={(e) => setRescheduleNotes(e.target.value)}
-              placeholder="Please explain why you need to reschedule..."
+              placeholder={isGreek ? "Γράψτε μας γιατί χρειάζεται να αλλάξετε την ώρα..." : "Please explain why you need to reschedule..."}
               rows={3}
               style={{
                 width: "100%",
@@ -329,7 +332,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
           {(!appointment.clinicId && !appointment.clinic?.id) && (
             <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 12, padding: "12px 16px" }}>
               <p style={{ fontSize: 10, fontWeight: 900, color: "#dc2626", textTransform: "uppercase", letterSpacing: "0.1em", margin: 0 }}>
-                Error: Clinic context missing.
+                {isGreek ? "Σφάλμα: λείπουν τα στοιχεία της κλινικής." : "Error: Clinic context missing."}
               </p>
             </div>
           )}
@@ -365,7 +368,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
             onMouseEnter={e => { e.currentTarget.style.background = "#f1f5f9"; e.currentTarget.style.color = "#111"; }}
             onMouseLeave={e => { e.currentTarget.style.background = "#f9fafb"; e.currentTarget.style.color = "#6b7280"; }}
           >
-            Discard
+            {isGreek ? "Άκυρο" : "Discard"}
           </button>
 
           <button
@@ -391,7 +394,7 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
               boxShadow: !selectedSlot || isLoading || isSubmitting ? "none" : "0 8px 24px rgba(203,255,56,0.35)",
             }}
           >
-            {isSubmitting ? "Rescheduling…" : "Confirm Slot"}
+            {isSubmitting ? (isGreek ? "Αλλαγή…" : "Rescheduling…") : (isGreek ? "Επιβεβαίωση ώρας" : "Confirm Slot")}
             {selectedSlot && !isLoading && !isSubmitting && <ArrowRight size={14} />}
           </button>
         </div>

@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState, AppDispatch } from "@/store";
-import { updateProfile, logout } from "@/store/slices/authSlice";
+import { updateProfile, logout, clearSessionLocally } from "@/store/slices/authSlice";
 import { userAPI } from "@/services/api";
 import { css } from "@emotion/css";
 import { ChevronRight, Bell, Trash2, CheckCircle2, Mail, Sparkles, AlertCircle, ShieldCheck, X } from "lucide-react";
@@ -84,6 +84,10 @@ const toggleSwitch = (active: boolean) => css`
   }
 `;
 
+// Days between a deletion request and the automatic deletion. Must match the backend default
+// (DEFAULT_GRACE_DAYS in src/modules/users/account-deletion.service.ts, env ACCOUNT_DELETION_GRACE_DAYS).
+const ACCOUNT_DELETION_GRACE_DAYS = 30;
+
 export const Settings: React.FC = () => {
   const [isGreek, setIsGreek] = useState(
     () => typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el'
@@ -152,19 +156,23 @@ export const Settings: React.FC = () => {
   const handleConfirmDeletionRequest = async () => {
     setIsDeactivating(true);
     try {
-      await userAPI.deactivateData();
+      const res = await userAPI.deactivateData();
+      const graceDays = Number(res?.data?.graceDays) || ACCOUNT_DELETION_GRACE_DAYS;
       // Update local profile state
       const updatedProfile = {
         ...(user?.profile || {}),
         deletionRequestedAt: new Date().toISOString(),
         deletionStatus: 'pending' as const,
+        // The profile is saved as a whole below: keep the date the API scheduled, or the
+        // automatic deletion at the end of the grace period would never run.
+        ...(res?.data?.deletionScheduledFor ? { deletionScheduledFor: res.data.deletionScheduledFor } : {}),
       };
       await dispatch(updateProfile({ profile: updatedProfile })).unwrap();
       setShowDeleteModal(false);
       setDeletionSuccessMsg(
         isGreek
-          ? "Το αίτημα διαγραφής υποβλήθηκε. Ο λογαριασμός σας βρίσκεται σε περίοδο χάριτος."
-          : "Your account deletion request has been submitted. Your account is now in a grace period."
+          ? `Το αίτημα διαγραφής υποβλήθηκε. Ο λογαριασμός σας θα διαγραφεί οριστικά σε ${graceDays} ημέρες· μέχρι τότε μπορείτε να ακυρώσετε το αίτημα.`
+          : `Your account deletion request has been submitted. Your account will be permanently deleted in ${graceDays} days; until then you can cancel the request.`
       );
       setTimeout(() => setDeletionSuccessMsg(null), 5000);
     } catch (err: any) {
@@ -183,6 +191,7 @@ export const Settings: React.FC = () => {
         ...(user?.profile || {}),
         deletionRequestedAt: null,
         deletionStatus: 'active' as const,
+        deletionScheduledFor: null,
       };
       await dispatch(updateProfile({ profile: updatedProfile })).unwrap();
       setDeletionSuccessMsg(
@@ -203,8 +212,13 @@ export const Settings: React.FC = () => {
     setIsDeactivating(true);
     try {
       await userAPI.permanentDelete();
+      // The account no longer exists, so any further authenticated call would get a 401 and
+      // the API client would show "session expired". Clear the session locally first (no
+      // API call), then let logout() clear the cookies and tell the other tabs.
+      await dispatch(clearSessionLocally());
       dispatch(logout());
-      navigate("/login", { replace: true });
+      toast.success(isGreek ? "Ο λογαριασμός σας διαγράφηκε" : "Your account has been deleted");
+      navigate("/", { replace: true });
     } catch (err: any) {
       console.error("Failed to permanently delete account:", err);
       toast.error(err.response?.data?.message || (isGreek ? "Η οριστική διαγραφή του λογαριασμού απέτυχε." : "Failed to permanently delete account."));
@@ -251,7 +265,7 @@ export const Settings: React.FC = () => {
       <div className={sectionStyles}>
         <div className="flex flex-col items-center justify-center py-40 gap-4">
           <div className="size-10 border-4 border-gray-200 border-t-black rounded-full animate-spin" />
-          <p className="text-[11px] font-black uppercase tracking-widest text-gray-400">Loading settings...</p>
+          <p className="text-[11px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Φόρτωση ρυθμίσεων..." : "Loading settings..."}</p>
         </div>
       </div>
     );
@@ -452,7 +466,7 @@ export const Settings: React.FC = () => {
                     </h3>
                     <p className="text-[10px] sm:text-[11px] font-bold text-gray-500 uppercase tracking-widest mt-1">
                       {isPendingDeletion
-                        ? (isGreek ? "ΕΚΚΡΕΜΕΙ ΑΙΤΗΜΑ ΔΙΑΓΡΑΦΗΣ (ΠΕΡΙΟΔΟΣ ΧΑΡΙΤΟΣ)" : "DELETION REQUEST PENDING (GRACE PERIOD ACTIVE)")
+                        ? (isGreek ? `Εκκρεμεί αίτημα διαγραφής (περίοδος χάριτος ${ACCOUNT_DELETION_GRACE_DAYS} ημερών)` : `DELETION REQUEST PENDING (${ACCOUNT_DELETION_GRACE_DAYS}-DAY GRACE PERIOD ACTIVE)`)
                         : (isGreek ? "Αίτημα διαγραφής του λογαριασμού σας Beauty Doctors." : "Request deletion of your Beauty Doctors account.")}
                     </p>
                   </div>
@@ -547,8 +561,8 @@ export const Settings: React.FC = () => {
 
                   <p className="text-xs text-gray-700 leading-relaxed mb-4">
                     {isGreek
-                      ? "Είστε σίγουροι ότι επιθυμείτε να υποβάλετε αίτημα διαγραφής του λογαριασμού σας; Ο λογαριασμός σας θα τεθεί σε περίοδο χάριτος και μπορείτε να ακυρώσετε το αίτημα ανά πάσα στιγμή."
-                      : "Are you sure you want to request account deletion? Your account will enter a grace period, during which you can cancel the request at any time before final anonymization."}
+                      ? `Είστε σίγουροι ότι επιθυμείτε να υποβάλετε αίτημα διαγραφής του λογαριασμού σας; Ο λογαριασμός σας θα τεθεί σε περίοδο χάριτος ${ACCOUNT_DELETION_GRACE_DAYS} ημερών, κατά την οποία μπορείτε να ακυρώσετε το αίτημα ανά πάσα στιγμή. Μετά τη λήξη της, ο λογαριασμός διαγράφεται οριστικά και τα προσωπικά σας δεδομένα ανωνυμοποιούνται.`
+                      : `Are you sure you want to request account deletion? Your account will enter a ${ACCOUNT_DELETION_GRACE_DAYS}-day grace period, during which you can cancel the request at any time. After that, your account is permanently deleted and your personal data anonymized.`}
                   </p>
 
                   <div className="p-3.5 rounded-2xl bg-red-500/[0.08] border border-red-200/70 mb-6 flex items-start gap-2.5">
@@ -587,7 +601,7 @@ export const Settings: React.FC = () => {
             <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/70 backdrop-blur-md border border-white/80 shadow-sm">
               <Sparkles size={16} className="text-[#84cc16]" />
               <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.3em] text-gray-400">
-                Secure Clinical Environment
+                {isGreek ? "Ασφαλές κλινικό περιβάλλον" : "Secure Clinical Environment"}
               </p>
               <ShieldCheck size={16} className="text-gray-400" />
             </div>

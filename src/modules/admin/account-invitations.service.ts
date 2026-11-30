@@ -30,7 +30,12 @@ export class AccountInvitationsService {
   async list() {
     const rows: any[] = await this.usersRepository.query(`
       SELECT u.id, u."firstName", u."lastName", u.email, u.phone, u."invitationSentAt", u."emailBounced",
-             COALESCE(u.profile::jsonb ->> 'disableNotifications', 'false') = 'true' AS "notificationsDisabled",
+             (
+               COALESCE(u.profile::jsonb ->> 'disableNotifications', 'false') = 'true'
+               -- Notifications switched off by hand on one of the customer's appointments. Fresha
+               -- imports get that flag automatically, so they do not count as the customer's wish.
+               OR COALESCE(BOOL_OR(a."disableNotifications" = true AND COALESCE(a.notes, '') NOT ILIKE '%fresha%'), false)
+             ) AS "notificationsDisabled",
              COUNT(a.id)::int AS "appointmentCount",
              MAX(a."startTime") AS "lastAppointmentAt",
              COALESCE(BOOL_OR(a.notes ILIKE '%fresha%'), false) AS "fromFresha"
@@ -56,12 +61,16 @@ export class AccountInvitationsService {
     if (ids.length > MAX_PER_SEND) throw new BadRequestException(`Select up to ${MAX_PER_SEND} customers at a time.`);
 
     const users = await this.usersRepository.find({ where: { id: In(ids) } });
+    // Same rules as the list: a customer shown there as blocked is never sent to.
+    const blocked = new Map((await this.list()).filter((r) => r.blockedReason).map((r) => [r.id, r.blockedReason as string]));
     const results: Array<{ userId: string; sent: boolean; reason?: string }> = [];
     for (const id of ids) {
       const user = users.find((u) => u.id === id);
-      const result = user
-        ? await this.accountLinks.deliverClientInvitation(user, { requestedBy: 'admin', resend })
-        : { sent: false, reason: 'not_found' };
+      const result = !user
+        ? { sent: false, reason: 'not_found' }
+        : blocked.has(id)
+          ? { sent: false, reason: blocked.get(id) }
+          : await this.accountLinks.deliverClientInvitation(user, { requestedBy: 'admin', resend });
       results.push({ userId: id, ...result });
       if (result.sent) this.audit(actorId, 'ACCOUNT_INVITATION_SENT', id, { resend });
     }

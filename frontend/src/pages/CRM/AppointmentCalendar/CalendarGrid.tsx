@@ -7,13 +7,26 @@ import { adminAPI } from '@/services/api';
 import { HOUR_HEIGHT_PX, SLOT_INTERVAL_MIN } from './constants';
 import { AppointmentCard, AppointmentPopover } from './AppointmentCard';
 import { getClinicLocalDate, getClinicLocalTime } from './useCalendarData';
-import { CLINIC_ROW_KEY, STRIPED_BACKGROUND, buildCalendarRows, pad2, rowKeyForAppointment } from './calendarRows';
+import { useLanguage } from '@/hooks/useLanguage';
+import {
+  APP_ROW_LABEL,
+  APP_ROW_LABEL_EL,
+  CLINIC_ROW_KEY,
+  CLINIC_ROW_LABEL,
+  CLINIC_ROW_LABEL_EL,
+  STRIPED_BACKGROUND,
+  buildCalendarRows,
+  calendarRowLabel,
+  pad2,
+  rowKeyForAppointment,
+} from './calendarRows';
 import type { CalendarRow } from './calendarRows';
 import type { CalendarView, CalendarAppointment, SlotClickPayload, SalesPersonResource } from './types';
 
-const getFormattedDay = (date: Date, fmt: string = 'EEE') => {
-  const lang = localStorage.getItem('preferredLang') || 'en';
-  if (lang === 'el') {
+const getFormattedDay = (date: Date, fmt: string = 'EEE', isGreek?: boolean) => {
+  // Language comes from the caller (useLanguage); the stored preference is only the fallback.
+  const greek = isGreek ?? (localStorage.getItem('preferredLang') || 'en') === 'el';
+  if (greek) {
     if (fmt === 'EEE') {
       return ['ΚΥΡ', 'ΔΕΥ', 'ΤΡΙ', 'ΤΕΤ', 'ΠΕΜ', 'ΠΑΡ', 'ΣΑΒ'][date.getDay()];
     }
@@ -78,6 +91,8 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   onAppointmentCancel,
   onRefresh,
 }) => {
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [currentTimeTop, setCurrentTimeTop] = useState(0);
   const [currentTimeLabel, setCurrentTimeLabel] = useState('');
@@ -137,7 +152,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
       let endMin = end.hour * 60 + end.minute;
       if (endMin <= startMin) endMin = 24 * 60; // ends at (or after) midnight
       const isFullDay = startMin === 0 && endMin >= 1380;
-      const time = isFullDay ? 'All day' : `${pad2(start.hour)}:${pad2(start.minute)}–${pad2(end.hour)}:${pad2(end.minute)}`;
+      const time = isFullDay ? (isGreek ? 'Όλη η ημέρα' : 'All day') : `${pad2(start.hour)}:${pad2(start.minute)}–${pad2(end.hour)}:${pad2(end.minute)}`;
       const clinicLabel = selectedClinicId === 'all' && clinic?.name ? ` · ${clinic.name}` : '';
       const dayKey = getClinicLocalDate(slot.startTime, tz);
       const block: DayBlock = { slot, startMin, endMin, isFullDay, label: `${time}${clinicLabel}` };
@@ -146,7 +161,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
       else map.set(dayKey, [block]);
     }
     return map;
-  }, [blockedSlots, clinics, selectedClinicId]);
+  }, [blockedSlots, clinics, selectedClinicId, isGreek]);
 
   const dayBlocks = (day: Date): DayBlock[] => blocksByDay.get(format(day, 'yyyy-MM-dd')) || [];
 
@@ -161,13 +176,13 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
 
   const handleUnblock = async (e: React.MouseEvent, slotId: string) => {
     e.stopPropagation();
-    if (!(await confirmDialog({ message: 'Remove this blocked time?', danger: true }))) return;
+    if (!(await confirmDialog({ message: t('Να αφαιρεθεί αυτός ο αποκλεισμός ώρας;', 'Remove this blocked time?'), danger: true }))) return;
     try {
       await adminAPI.unblockSlot(slotId);
-      toast.success('Slot unblocked!');
+      toast.success(t('Ο αποκλεισμός αφαιρέθηκε!', 'Slot unblocked!'));
       onRefresh();
     } catch {
-      toast.error('Failed to unblock slot.');
+      toast.error(t('Η αφαίρεση του αποκλεισμού απέτυχε.', 'Failed to unblock slot.'));
     }
   };
 
@@ -264,7 +279,9 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
     if (salespersonNames.has(rowKey)) return salespersonNames.get(rowKey) || '';
     if (apt.representative?.firstName) return `${apt.representative.firstName} ${apt.representative.lastName || ''}`.trim();
     if (apt.bookedByInfo?.name) return apt.bookedByInfo.name;
-    return rowKey === CLINIC_ROW_KEY ? 'Clinic' : 'App / Without Salesperson';
+    return rowKey === CLINIC_ROW_KEY
+      ? t(CLINIC_ROW_LABEL_EL, CLINIC_ROW_LABEL)
+      : t(APP_ROW_LABEL_EL, APP_ROW_LABEL);
   };
 
   const slotSalesPersonId = (row: CalendarRow): string => row.salesPersonId || '';
@@ -312,7 +329,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
         row.kind === 'salesperson' ? 'text-slate-800' : 'text-slate-500'
       }`}
     >
-      {row.label}
+      {calendarRowLabel(row, isGreek)}
     </span>
   );
 
@@ -335,7 +352,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span className={`text-[10px] font-bold uppercase tracking-widest notranslate ${isToday(day) ? 'text-indigo-500' : 'text-slate-400'}`}>
-                      {getFormattedDay(day, 'EEE')}
+                      {getFormattedDay(day, 'EEE', isGreek)}
                     </span>
                     <span
                       className={`w-7 h-7 flex items-center justify-center rounded-full text-sm font-black ${
@@ -344,7 +361,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     >
                       {format(day, 'd')}
                     </span>
-                    {closed && <span className="text-[9px] font-black uppercase text-slate-400">Closed</span>}
+                    {closed && <span className="text-[9px] font-black uppercase text-slate-400">{t('Κλειστά', 'Closed')}</span>}
                   </div>
                   {/* Blocked time of this day: listed here so it never covers an appointment */}
                   {blocks.length > 0 && (
@@ -354,14 +371,14 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                           key={b.slot.id}
                           className="group flex items-center gap-1 rounded px-1.5 py-0.5 bg-slate-50 border border-slate-200"
                           style={STRIPED_BACKGROUND}
-                          title={b.slot.reason || 'Blocked'}
+                          title={b.slot.reason || t('Αποκλεισμένο', 'Blocked')}
                         >
                           <Lock className="w-2.5 h-2.5 text-slate-400 flex-shrink-0" />
-                          <span className="text-[9px] font-bold text-slate-500 truncate flex-1">Blocked {b.label}</span>
+                          <span className="text-[9px] font-bold text-slate-500 truncate flex-1">{t('Αποκλεισμένο', 'Blocked')} {b.label}</span>
                           <button
                             type="button"
                             onClick={e => handleUnblock(e, b.slot.id)}
-                            aria-label="Remove blocked time"
+                            aria-label={t('Αφαίρεση αποκλεισμού', 'Remove blocked time')}
                             className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500 flex-shrink-0"
                           >
                             <Trash2 className="w-2.5 h-2.5" />
@@ -443,7 +460,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 className="flex-1 min-w-[170px] border-r-4 border-r-slate-200 last:border-r px-2 py-2 flex items-center justify-center text-center bg-slate-50"
               >
                 {rowLabelCell(row)}
-                {closed && row === rows[0] && <span className="ml-2 text-[9px] font-black uppercase text-slate-400">Closed</span>}
+                {closed && row === rows[0] && <span className="ml-2 text-[9px] font-black uppercase text-slate-400">{t('Κλειστά', 'Closed')}</span>}
               </div>
             ))}
           </div>
@@ -494,13 +511,13 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         }}
                       >
                         <div className="absolute top-0.5 right-0.5 flex items-center gap-1 pointer-events-auto" onClick={e => e.stopPropagation()}>
-                          <span className="text-[8px] font-bold uppercase text-slate-400 flex items-center gap-0.5" title={b.slot.reason || 'Blocked'}>
-                            <Lock className="w-2.5 h-2.5" /> Blocked
+                          <span className="text-[8px] font-bold uppercase text-slate-400 flex items-center gap-0.5" title={b.slot.reason || t('Αποκλεισμένο', 'Blocked')}>
+                            <Lock className="w-2.5 h-2.5" /> {t('Αποκλεισμένο', 'Blocked')}
                           </span>
                           <button
                             type="button"
                             onClick={e => handleUnblock(e, b.slot.id)}
-                            aria-label="Remove blocked time"
+                            aria-label={t('Αφαίρεση αποκλεισμού', 'Remove blocked time')}
                             className="text-slate-400 hover:text-red-500"
                           >
                             <Trash2 className="w-2.5 h-2.5" />
@@ -559,7 +576,9 @@ interface AgendaViewProps {
   onOpen: (apt: CalendarAppointment, anchor: DOMRect) => void;
 }
 
-const AgendaView: React.FC<AgendaViewProps> = ({ appointments, days, getTimezone, onOpen }) => (
+const AgendaView: React.FC<AgendaViewProps> = ({ appointments, days, getTimezone, onOpen }) => {
+  const { isGreek } = useLanguage();
+  return (
   <div className="flex-1 overflow-y-auto p-4 space-y-4">
     {days.map(day => {
       // Bucket by clinic-local date, so mobile and desktop agree on which day a card is on.
@@ -577,11 +596,11 @@ const AgendaView: React.FC<AgendaViewProps> = ({ appointments, days, getTimezone
             >
               {format(day, 'd')}
             </div>
-            <span className="text-[11px] font-black uppercase tracking-wide notranslate">{getFormattedDay(day, 'EEEE, MMM d')}</span>
+            <span className="text-[11px] font-black uppercase tracking-wide notranslate">{getFormattedDay(day, 'EEEE, MMM d', isGreek)}</span>
           </div>
 
           {dayApts.length === 0 ? (
-            <p className="text-[11px] text-slate-400 italic ml-10">No appointments</p>
+            <p className="text-[11px] text-slate-400 italic ml-10">{isGreek ? 'Δεν υπάρχουν ραντεβού' : 'No appointments'}</p>
           ) : (
             <div className="space-y-1.5 ml-10">
               {dayApts.map(apt => (
@@ -599,4 +618,5 @@ const AgendaView: React.FC<AgendaViewProps> = ({ appointments, days, getTimezone
       );
     })}
   </div>
-);
+  );
+};

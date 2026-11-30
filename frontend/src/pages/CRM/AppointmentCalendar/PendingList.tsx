@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clock, CheckCircle2, Building2, Phone } from 'lucide-react';
+import { useLanguage } from '@/hooks/useLanguage';
 import type { CalendarAppointment } from './types';
 
 interface PendingListProps {
@@ -13,11 +14,11 @@ interface PendingListProps {
 const fmt = (value: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(value).toLocaleString('el-GR', { timeZone: 'Europe/Athens', hour12: false, ...opts });
 
-const clientName = (apt: CalendarAppointment) =>
+const clientName = (apt: CalendarAppointment, isGreek: boolean) =>
   apt.displayName ||
   `${apt.client?.firstName || ''} ${apt.client?.lastName || ''}`.trim() ||
   apt.clientDetails?.fullName ||
-  'Client';
+  (isGreek ? 'Πελάτης' : 'Client');
 
 const treatmentName = (apt: CalendarAppointment) =>
   apt.serviceName || apt.service?.treatment?.name || apt.service?.name || '-';
@@ -27,7 +28,7 @@ const treatmentName = (apt: CalendarAppointment) =>
  * and dates, so an admin sees at a glance what still has to be confirmed.
  */
 export const PendingList: React.FC<PendingListProps> = ({ appointments, isLoading, confirmingId, onOpen, onConfirm }) => {
-  const isGreek = typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el';
+  const { isGreek } = useLanguage();
   const now = Date.now();
   // Upcoming first (soonest on top), then the ones whose time has already passed.
   const sorted = [...appointments].sort((a, b) => {
@@ -40,7 +41,7 @@ export const PendingList: React.FC<PendingListProps> = ({ appointments, isLoadin
   });
 
   if (isLoading && sorted.length === 0) {
-    return <div className="flex-1 flex items-center justify-center text-[12px] font-bold text-slate-400">Loading...</div>;
+    return <div className="flex-1 flex items-center justify-center text-[12px] font-bold text-slate-400">{isGreek ? 'Φόρτωση...' : 'Loading...'}</div>;
   }
 
   if (sorted.length === 0) {
@@ -81,7 +82,7 @@ export const PendingList: React.FC<PendingListProps> = ({ appointments, isLoadin
             </div>
 
             <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-black text-slate-900 truncate">{clientName(apt)}</p>
+              <p className="text-[13px] font-black text-slate-900 truncate">{clientName(apt, isGreek)}</p>
               <p className="text-[11px] font-semibold text-slate-500 truncate">{treatmentName(apt)}</p>
               <div className="flex items-center gap-3 mt-0.5 text-[10px] font-bold text-slate-400">
                 <span className="flex items-center gap-1 truncate">

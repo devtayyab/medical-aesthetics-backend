@@ -99,7 +99,7 @@ const ReviewsPage: React.FC = () => {
         {/* Statistics Grid */}
         {reviewStats && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">
-            <StatCard title={isGreek ? "Σύνολο αξιολογήσεων" : "Total Reviews"} value={reviewStats.totalReviews.toString()} icon={<MessageSquare size={16} />} highlight />
+            <StatCard title={isGreek ? "Σύνολο αξιολογήσεων" : "Total Reviews"} value={reviewStats.totalReviews.toString()} icon={<MessageSquare size={16} />} highlight isGreek={isGreek} />
             <StatCard
               title={isGreek ? "Μέση βαθμολογία" : "Average Rating"}
               value={reviewStats.averageRating.toFixed(1)}
@@ -120,13 +120,13 @@ const ReviewsPage: React.FC = () => {
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-40 gap-4 bg-white rounded-[48px] shadow-sm border border-gray-100">
             <div className="size-10 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Syncing feedback protocols...</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Φόρτωση αξιολογήσεων..." : "Syncing feedback protocols..."}</p>
           </div>
         ) : reviews.length === 0 ? (
           <div className="bg-white rounded-[40px] p-20 text-center border border-gray-100 shadow-sm">
             <Star className="w-16 h-16 text-gray-100 mx-auto mb-6" />
             <h3 className="text-xl font-black uppercase tracking-tighter text-gray-900 mb-2">{isGreek ? "Δεν υπάρχουν ακόμη αξιολογήσεις" : "No Reviews Yet"}</h3>
-            <p className="text-gray-400 font-medium max-w-sm mx-auto">No patients have submitted clinical feedback to the central database yet.</p>
+            <p className="text-gray-400 font-medium max-w-sm mx-auto">{isGreek ? "Κανένας ασθενής δεν έχει υποβάλει ακόμη αξιολόγηση." : "No patients have submitted clinical feedback to the central database yet."}</p>
           </div>
         ) : (
           <div className="space-y-6">
@@ -144,7 +144,7 @@ const ReviewsPage: React.FC = () => {
                       {review.client.firstName[0]}
                     </div>
                     {!review.isVisible && (
-                      <div className="px-2 py-0.5 bg-red-50 text-red-500 rounded-md text-[7px] font-black uppercase tracking-widest">Hidden</div>
+                      <div className="px-2 py-0.5 bg-red-50 text-red-500 rounded-md text-[7px] font-black uppercase tracking-widest">{isGreek ? "Κρυφή" : "Hidden"}</div>
                     )}
                   </div>
 
@@ -177,7 +177,7 @@ const ReviewsPage: React.FC = () => {
 
                     <div className="bg-gray-50/50 p-6 rounded-3xl border border-gray-50 mb-8 text-gray-700 font-medium leading-relaxed relative">
                       <span className="absolute -top-3 left-6 text-4xl text-[#CBFF38] opacity-50 font-serif">"</span>
-                      {review.comment || <span className="opacity-30">No textual commentary provided by patient.</span>}
+                      {review.comment || <span className="opacity-30">{isGreek ? "Ο ασθενής δεν έγραψε σχόλιο." : "No textual commentary provided by patient."}</span>}
                       <span className="absolute -bottom-6 right-6 text-4xl text-[#CBFF38] opacity-50 font-serif">"</span>
                     </div>
 
@@ -198,7 +198,7 @@ const ReviewsPage: React.FC = () => {
                             <div>
                               <p className="text-[10px] font-black uppercase tracking-widest text-[#CBFF38] mb-2">{isGreek ? 'Απάντηση κλινικής' : 'Clinic reply'}</p>
                               <p className="text-sm font-medium leading-relaxed mb-4 text-gray-300">{review.response}</p>
-                              <p className="text-[8px] font-black uppercase text-gray-500 tracking-widest">Signal logged on {formatDate(review.respondedAt!)}</p>
+                              <p className="text-[8px] font-black uppercase text-gray-500 tracking-widest">{isGreek ? "Απαντήθηκε στις" : "Signal logged on"} {formatDate(review.respondedAt!)}</p>
                             </div>
                           </div>
                         </motion.div>
@@ -254,14 +254,14 @@ const ReviewsPage: React.FC = () => {
   );
 };
 
-const StatCard = ({ title, value, icon, highlight }: any) => (
+const StatCard = ({ title, value, icon, highlight, isGreek }: any) => (
   <div className={`bg-white p-5 rounded-3xl border transition-all duration-300 group ${highlight ? 'border-[#CBFF38] shadow-sm' : 'border-gray-50 hover:border-black'
     }`}>
     <div className="flex items-center justify-between mb-4">
       <div className={`size-8 rounded-xl flex items-center justify-center transition-all bg-gray-50 group-hover:bg-black group-hover:text-[#CBFF38] ${highlight ? 'text-black bg-[#CBFF38]' : 'text-gray-400'}`}>
         {icon}
       </div>
-      {highlight && <div className="text-[7px] font-black text-gray-400 uppercase tracking-widest">Active Ops</div>}
+      {highlight && <div className="text-[7px] font-black text-gray-400 uppercase tracking-widest">{isGreek ? "Ενεργό" : "Active Ops"}</div>}
     </div>
     <div>
       <p className="text-[9px] font-black uppercase tracking-widest text-gray-400 group-hover:text-black transition-colors mb-0.5 whitespace-nowrap">{title}</p>

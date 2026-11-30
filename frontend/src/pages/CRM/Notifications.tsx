@@ -7,12 +7,15 @@ import { Card, CardContent } from"@/components/molecules/Card/Card";
 import { useNavigate } from"react-router-dom";
 import { openDialer } from"@/store/slices/dialerSlice";
 import { notificationTarget } from "@/utils/notificationLink";
+import { useLanguage } from "@/hooks/useLanguage";
 
 export const Notifications: React.FC = () => {
  const dispatch = useDispatch<AppDispatch>();
  const navigate = useNavigate();
  const { notifications, isLoading } = useSelector((state: RootState) => state.notifications);
  const { user } = useSelector((state: RootState) => state.auth);
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
 
  useEffect(() => {
  dispatch(fetchNotifications(50)); // Fetch last 50 notifications
@@ -49,11 +52,11 @@ export const Notifications: React.FC = () => {
  <div className="space-y-3">
  <div className="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-full border border-gray-100">
  <div className="size-1.5 rounded-full bg-blue-500" />
- <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">Alert Registry</span>
+ <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">{t('Κέντρο ειδοποιήσεων', 'Alert Registry')}</span>
  </div>
  <div className="space-y-1">
- <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none text-gray-900">Notifications</h1>
- <p className="text-gray-500 font-medium max-w-md text-sm">Review your latest clinical alerts and system updates.</p>
+ <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none text-gray-900">{t('Ειδοποιήσεις', 'Notifications')}</h1>
+ <p className="text-gray-500 font-medium max-w-md text-sm">{t('Δείτε τις πιο πρόσφατες ειδοποιήσεις της κλινικής και τις ενημερώσεις του συστήματος.', 'Review your latest clinical alerts and system updates.')}</p>
  </div>
  </div>
  
@@ -66,7 +69,7 @@ export const Notifications: React.FC = () => {
  className="h-12 px-6 bg-black text-[#CBFF38] rounded-xl font-black uppercase text-[10px] tracking-widest hover:bg-[#CBFF38] hover:text-black transition-all shadow-lg flex items-center gap-3 disabled:opacity-20"
  >
  <CheckCheck size={16} />
- {isLoading ?"Syncing..." :"Clear All Registry"}
+ {isLoading ? t("Συγχρονισμός...", "Syncing...") : t("Σήμανση όλων ως αναγνωσμένων", "Clear All Registry")}
  </button>
  </div>
  </div>
@@ -76,15 +79,15 @@ export const Notifications: React.FC = () => {
  {isLoading && notifications.length === 0 ? (
  <div className="flex flex-col items-center justify-center py-20 space-y-4">
  <div className="size-10 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
- <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Accessing notification protocols...</p>
+ <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('Φόρτωση ειδοποιήσεων...', 'Accessing notification protocols...')}</p>
  </div>
  ) : notifications.length === 0 ? (
  <div className="bg-white rounded-3xl p-16 border border-gray-100 shadow-sm flex flex-col items-center text-center">
  <div className="size-16 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-200 mb-6">
  <Bell size={32} />
  </div>
- <h3 className="text-lg font-black uppercase tracking-tighter text-gray-900 mb-2">Registry Empty</h3>
- <p className="text-sm text-gray-400 font-medium max-w-xs uppercase text-[10px]">You have no active alerts in the system core at this moment.</p>
+ <h3 className="text-lg font-black uppercase tracking-tighter text-gray-900 mb-2">{t('Δεν υπάρχουν ειδοποιήσεις', 'Registry Empty')}</h3>
+ <p className="text-sm text-gray-400 font-medium max-w-xs uppercase text-[10px]">{t('Δεν έχετε ενεργές ειδοποιήσεις αυτή τη στιγμή.', 'You have no active alerts in the system core at this moment.')}</p>
  </div>
  ) : (
  <div className="space-y-4">
@@ -135,7 +138,7 @@ export const Notifications: React.FC = () => {
  {notifications.length > 0 && (
  <div className="flex items-center justify-between pt-6 border-t border-gray-100 text-xs font-bold text-gray-400">
  <div>
- Showing {Math.min((currentPage - 1) * itemsPerPage + 1, notifications.length)} - {Math.min(currentPage * itemsPerPage, notifications.length)} of {notifications.length}
+ {t('Εμφάνιση', 'Showing')} {Math.min((currentPage - 1) * itemsPerPage + 1, notifications.length)} - {Math.min(currentPage * itemsPerPage, notifications.length)} {t('από', 'of')} {notifications.length}
  </div>
  <div className="flex items-center gap-1.5">
  <button
@@ -143,7 +146,7 @@ export const Notifications: React.FC = () => {
  disabled={currentPage === 1}
  className="px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-gray-700 hover:bg-[#CBFF38] hover:text-black disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
  >
- Prev
+ {t('Προηγούμενη', 'Prev')}
  </button>
  <span className="px-2 text-gray-700 font-black">
  {currentPage} / {totalPages}
@@ -153,7 +156,7 @@ export const Notifications: React.FC = () => {
  disabled={currentPage === totalPages}
  className="px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-gray-700 hover:bg-[#CBFF38] hover:text-black disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer"
  >
- Next
+ {t('Επόμενη', 'Next')}
  </button>
  </div>
  </div>

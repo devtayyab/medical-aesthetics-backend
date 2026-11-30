@@ -164,7 +164,7 @@ export const ClinicCard: React.FC<ClinicCardProps> = ({
   {isAuthenticated ? (
     <>
       <span className="text-[16px] font-black text-gray-900 block">€{service.price}</span>
-      <span className="text-[8px] font-bold text-gray-400 uppercase tracking-widest leading-none">{getPreferredLanguage() === 'el' ? 'ξεκινά από' : 'starts from'}</span>
+      <span className="text-[8px] font-bold text-gray-400 uppercase tracking-widest leading-none">{(getPreferredLanguage() === 'el' ? service.treatment?.priceLabel : (service.treatment?.priceLabelEn || service.treatment?.priceLabel)) || (getPreferredLanguage() === 'el' ? 'ξεκινά από' : 'starts from')}</span>
     </>
   ) : (
     <button

@@ -37,6 +37,9 @@ interface masterTreatment {
  category: string;
  categoryId: string;
  imageUrl?: string;
+ priceLabel?: string | null;
+ priceLabelEn?: string | null;
+ bookAsTreatmentId?: string | null;
  isFeatured?: boolean;
  sortOrder?: number;
  status: 'pending' | 'approved' | 'rejected';
@@ -97,6 +100,9 @@ export const TherapyCatalog: React.FC = () => {
  shortDescription: string;
  fullDescription: string;
  imageUrl: string;
+ priceLabel: string;
+ priceLabelEn: string;
+ bookAsTreatmentId: string;
  isFeatured: boolean;
  isActive: boolean;
  clinicIds: string[];
@@ -106,6 +112,9 @@ export const TherapyCatalog: React.FC = () => {
  shortDescription:"",
  fullDescription:"",
  imageUrl:"",
+ priceLabel:"",
+ priceLabelEn:"",
+ bookAsTreatmentId:"",
  isFeatured: false,
  isActive: true,
  clinicIds: []
@@ -147,7 +156,7 @@ export const TherapyCatalog: React.FC = () => {
 
  const resetForms = () => {
  setEditingItem(null);
- setTreatmentForm({ name:"", categoryId:"", shortDescription:"", fullDescription:"", imageUrl:"", isFeatured: false, isActive: true, clinicIds: [] });
+ setTreatmentForm({ name:"", categoryId:"", shortDescription:"", fullDescription:"", imageUrl:"", priceLabel:"", priceLabelEn:"", bookAsTreatmentId:"", isFeatured: false, isActive: true, clinicIds: [] });
  setCategoryForm({ name:"", description:"", icon:"", parentId:"", isActive: true });
  };
 
@@ -248,6 +257,9 @@ export const TherapyCatalog: React.FC = () => {
  shortDescription: item.shortDescription ||"",
  fullDescription: item.fullDescription ||"",
  imageUrl: item.imageUrl ||"",
+ priceLabel: item.priceLabel ||"",
+ priceLabelEn: item.priceLabelEn ||"",
+ bookAsTreatmentId: item.bookAsTreatmentId ||"",
  isFeatured: !!item.isFeatured,
  isActive: item.isActive,
  clinicIds: linkedClinicIds
@@ -260,6 +272,9 @@ export const TherapyCatalog: React.FC = () => {
  shortDescription:"",
  fullDescription:"",
  imageUrl:"",
+ priceLabel:"",
+ priceLabelEn:"",
+ bookAsTreatmentId:"",
  isFeatured: false,
  isActive: true,
  clinicIds: []
@@ -607,6 +622,57 @@ export const TherapyCatalog: React.FC = () => {
  <Check size={14} className="text-green-500" /> Publish (Active)
  </span>
  </label>
+ </div>
+
+ <div className="space-y-2">
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+ <div className="space-y-2">
+ <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">{isEl ? 'Ετικέτα τιμής (Ελληνικά)' : 'Price label (Greek)'}</label>
+ <input
+ maxLength={60}
+ placeholder="Ιατρική Επίσκεψη"
+ className="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#CBFF38] font-bold"
+ value={treatmentForm.priceLabel}
+ onChange={e => setTreatmentForm({ ...treatmentForm, priceLabel: e.target.value })}
+ />
+ </div>
+ <div className="space-y-2">
+ <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">{isEl ? 'Ετικέτα τιμής (Αγγλικά)' : 'Price label (English)'}</label>
+ <input
+ maxLength={60}
+ placeholder="Medical Consultation"
+ className="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#CBFF38] font-bold"
+ value={treatmentForm.priceLabelEn}
+ onChange={e => setTreatmentForm({ ...treatmentForm, priceLabelEn: e.target.value })}
+ />
+ </div>
+ </div>
+ <p className="text-[10px] text-gray-400 ml-1 leading-tight">
+ {isEl
+ ? 'Εμφανίζεται δίπλα στην τιμή. Αν μείνει κενό, εμφανίζεται το προεπιλεγμένο «Ξεκινά από».'
+ : 'Shown next to the price. When empty, the default "Starts from" is shown.'}
+ </p>
+ </div>
+
+ <div className="space-y-2">
+ <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">{isEl ? 'Το κουμπί κράτησης κλείνει' : 'Book button books'}</label>
+ <select
+ className="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#CBFF38] font-bold text-sm"
+ value={treatmentForm.bookAsTreatmentId ||""}
+ onChange={e => setTreatmentForm({ ...treatmentForm, bookAsTreatmentId: e.target.value })}
+ >
+ <option value="">{isEl ? 'Αυτή τη θεραπεία (προεπιλογή)' : 'This therapy (default)'}</option>
+ {treatments
+ .filter(t => !editingItem || t.id !== editingItem.id)
+ .map(t => (
+ <option key={t.id} value={t.id}>{t.name}</option>
+ ))}
+ </select>
+ <p className="text-[10px] text-gray-400 ml-1 leading-tight">
+ {isEl
+ ? 'Για χειρουργικές επεμβάσεις επιλέξτε τη θεραπεία της επίσκεψης, π.χ. «Medical Consultation – Plastic Surgeon», ώστε το ραντεβού να καταγράφεται ως επίσκεψη.'
+ : 'For surgical procedures choose the consultation therapy, e.g. "Medical Consultation – Plastic Surgeon", so the appointment is recorded as the consultation.'}
+ </p>
  </div>
 
  <div className="space-y-2">

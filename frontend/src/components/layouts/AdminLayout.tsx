@@ -1,4 +1,5 @@
-import React, { useState } from"react";
+import React, { Suspense, useState } from"react";
+import { PageLoader } from "@/components/atoms/PageLoader";
 import { useLocation } from "react-router-dom";
 import { Sidebar } from"@/components/organisms/Sidebar";
 import { Menu, X } from"lucide-react";
@@ -56,7 +57,8 @@ const AdminLayout: React.FC<Props> = ({ children }) => {
  <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
  <main className={`flex-1 flex flex-col min-h-0 min-w-0 h-full ${isCalendar ? "overflow-y-hidden overflow-x-auto p-0" : "overflow-y-auto overflow-x-auto p-3 sm:p-4 md:p-8"}`} style={{ WebkitOverflowScrolling: 'touch' }}>
  <div className={isCalendar ? "w-full h-full flex flex-col min-h-0 min-w-0" : "w-full max-w-[1600px] mx-auto h-full min-w-0"}>
- {children}
+ {/* Only the page area waits for its code; the sidebar stays on screen. */}
+ <Suspense fallback={<PageLoader />}>{children}</Suspense>
  </div>
  </main>
  </div>

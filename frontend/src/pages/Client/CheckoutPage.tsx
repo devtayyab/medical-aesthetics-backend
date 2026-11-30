@@ -1,8 +1,6 @@
 import { toast } from "react-hot-toast";
 import React, { useState, useEffect } from"react";
 import { css } from"@emotion/css";
-import VISA from"@/assets/Visa.png";
-import AMEX from"@/assets/Amex.png";
 import { Button } from"@/components/atoms/Button/Button";
 import { FaCheckCircle, FaShieldAlt, FaChevronLeft, FaInfoCircle, FaLock } from"react-icons/fa";
 import { useNavigate, useLocation, Link } from "react-router-dom";
@@ -83,7 +81,7 @@ export const CheckoutPage: React.FC = () => {
  const { selectedClinic, selectedServices, selectedDate, selectedTimeSlot, holdId } = useSelector((state: RootState) => state.booking);
  const { user } = useSelector((state: RootState) => state.auth);
 
- const [paymentMethod, setPaymentMethod] = useState<'card' | 'venue' | 'paypal'>('venue');
+ const [paymentMethod] = useState<'card' | 'venue' | 'paypal'>('venue');
  const [giftCardCode, setGiftCardCode] = useState('');
  const [appliedGiftCard, setAppliedGiftCard] = useState<{ valid: boolean; balance: number; code: string; id: string } | null>(null);
  const [isApplyingGiftCard, setIsApplyingGiftCard] = useState(false);
@@ -293,47 +291,12 @@ export const CheckoutPage: React.FC = () => {
  </div>
  </div>
 
- {/* Payment Method */}
+ {/* Payment: always at the clinic (the submitted paymentMethod stays 'venue') */}
  <div className={cardStyle}>
- <h3 className={sectionTitle}><FaShieldAlt size={18} className="text-lime-500" /> {isGreek ? "ΤΡΟΠΟΣ ΠΛΗΡΩΜΗΣ" : "Payment Method"}</h3>
- <div className="space-y-4">
- <button
- type="button"
- disabled
- className="w-full flex flex-wrap items-center justify-between gap-y-2 p-4 sm:p-6 rounded-2xl border-2 border-gray-100 bg-gray-50 opacity-70 cursor-not-allowed"
- >
- <div className="flex items-center gap-4">
- <div className="size-6 rounded-full border-2 border-gray-300 flex items-center justify-center"></div>
- <span className="font-black uppercase text-sm tracking-tight text-gray-400">{isGreek ? 'Πιστωτική ή χρεωστική κάρτα' : 'Credit or Debit Card'}</span>
- </div>
- <div className="flex gap-2 opacity-50">
- <img src={VISA} alt="Visa" className="h-5" />
- <img src={AMEX} alt="Amex" className="h-5" />
- </div>
- </button>
-
- <div className="p-4 bg-orange-50 rounded-xl border border-orange-200">
- <p className="text-[10px] font-bold text-orange-700 uppercase tracking-tight leading-relaxed">
- {isGreek
- ? 'Οι online πληρωμές δεν είναι διαθέσιμες: οι online πληρωμές είναι προσωρινά απενεργοποιημένες μέχρι να συνδεθούν οι λογαριασμοί πληρωμών των κλινικών. Παρακαλούμε πληρώστε στην κλινική.'
- : 'Online payments disabled: online medical payments are temporarily disabled until clinic payment accounts are connected. Please pay at the clinic.'}
+ <p className="flex items-center gap-2.5 text-sm font-bold text-gray-900">
+ <FaShieldAlt size={18} className="text-lime-500 shrink-0" />
+ {isGreek ? 'Η πληρωμή γίνεται στην κλινική' : 'Payment is made at the clinic'}
  </p>
- </div>
-
- <button
- type="button"
- onClick={() => setPaymentMethod('venue')}
- className={`w-full flex flex-wrap items-center justify-between gap-y-2 p-4 sm:p-6 rounded-2xl border-2 transition-all ${paymentMethod === 'venue' ? 'border-[#CBFF38] bg-lime-50' : 'border-gray-100 hover:border-gray-200'}`}
- >
- <div className="flex items-center gap-4">
- <div className={`size-6 rounded-full border-2 flex items-center justify-center ${paymentMethod === 'venue' ? 'border-black bg-black' : 'border-gray-300'}`}>
- {paymentMethod === 'venue' && <div className="size-2 rounded-full bg-[#CBFF38]" />}
- </div>
- <span className="font-black uppercase text-sm tracking-tight">{isGreek ? 'Πληρωμή στην κλινική' : 'Pay at Venue'}</span>
- </div>
- </button>
-
- </div>
  </div>
 
  {/* Gift Card (behind VITE_FEATURE_GIFT_CARDS; "coming soon" until launch) */}
@@ -434,7 +397,7 @@ export const CheckoutPage: React.FC = () => {
  <div className="space-y-2">
  {selectedServices.map(s => (
  <div key={s.id} className="flex justify-between items-center bg-gray-50 p-3 rounded-xl">
- <span className="text-xs font-black uppercase">{s.treatment?.name || s.name || 'Treatment'}</span>
+ <span className="text-xs font-black uppercase">{s.treatment?.name || s.name || (isGreek ? 'Θεραπεία' : 'Treatment')}</span>
  <span className="text-sm font-black text-gray-900"><span className="font-sans font-medium">€</span>{Number(s.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
  </div>
  ))}
@@ -469,11 +432,6 @@ export const CheckoutPage: React.FC = () => {
                   {isGreek
                     ? "Η επιβεβαίωση αφορά την ώρα του ραντεβού. Αν η θεραπεία είναι κατάλληλη για εσάς το κρίνει ο γιατρός κατά την εξέταση."
                     : "The confirmation concerns the appointment time. Whether the treatment is suitable for you will be decided by the doctor during the examination."}
-                </p>
-                <p className="text-[10px] text-amber-800">
-                  {isGreek
-                    ? "Μετά την αποστολή: «Το αίτημά σας στάλθηκε» → και μόνο μετά την επιβεβαίωση: «Το ραντεβού επιβεβαιώθηκε»."
-                    : "After submission: “Your request has been sent” → and only after confirmation: “Your appointment has been confirmed”."}
                 </p>
               </div>
             </div>

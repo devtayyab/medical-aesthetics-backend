@@ -84,6 +84,9 @@ export interface Treatment {
  categoryId?: string;
  status: TreatmentStatus;
  imageUrl?: string;
+ priceLabel?: string | null;
+ priceLabelEn?: string | null;
+ bookAsTreatmentId?: string | null;
  isActive: boolean;
  fromPrice?: number;
  clinicsCount?: number;

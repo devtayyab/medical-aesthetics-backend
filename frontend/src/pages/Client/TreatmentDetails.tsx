@@ -4,6 +4,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import type { RootState } from "@/store";
 import { clinicsAPI } from "@/services/api";
+import { treatmentIdFromParam, treatmentPath } from "@/utils/treatmentUrl";
 import { Button } from "@/components/atoms/Button/Button";
 import { css } from "@emotion/css";
 import { MapPin, ChevronRight, Info, Shield, Award, Sparkles, Check, Euro, Clock, Map as MapIcon, Layout, Maximize2, Settings2, Lock } from "lucide-react";
@@ -120,7 +121,9 @@ const glassOverlay = css`
 `;
 
 export const TreatmentDetails: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  // The URL is /treatment/<name>-<id>; older links carry only the id.
+  const { id: idParam } = useParams<{ id: string }>();
+  const id = treatmentIdFromParam(idParam);
   const navigate = useNavigate();
   const { isAuthenticated } = useSelector((state: RootState) => state.auth);
  const [treatment, setTreatment] = useState<Treatment & { offerings: any[] } | null>(null);
@@ -142,6 +145,11 @@ export const TreatmentDetails: React.FC = () => {
 
  useEffect(() => {
  if (!treatment?.name) return;
+ // One address per treatment: an old or mistyped link is replaced by the one with the name.
+ const canonicalPath = treatmentPath(treatment);
+ if (decodeURIComponent(window.location.pathname) !== canonicalPath) {
+ navigate(`${canonicalPath}${window.location.search}`, { replace: true });
+ }
  const isEl = getPreferredLanguage() === "el";
  const cat = (treatment as any).categoryRef?.name || treatment.category;
  const desc =
@@ -153,7 +161,9 @@ export const TreatmentDetails: React.FC = () => {
  title: `${treatment.name} | BeautyDoctors`,
  description: desc,
  image: treatment.imageUrl && !treatment.imageUrl.includes("placehold") ? getImageUrl(treatment.imageUrl) : undefined,
+ url: `https://beautydoctors.gr${encodeURI(canonicalPath)}`,
  });
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [treatment]);
 
 
@@ -353,7 +363,7 @@ export const TreatmentDetails: React.FC = () => {
                     </div>
 
                      <button 
-                      onClick={() => navigate(`/appointment/booking?clinicId=${offering.clinicId}&serviceIds=${offering.id}`)}
+                      onClick={() => navigate(`/appointment/booking?clinicId=${offering.clinicId}&serviceIds=${offering.bookingServiceId || offering.id}`)}
                       className="w-full h-14 bg-[#121212] text-[#CBFF38] rounded-xl font-black text-[10px] uppercase tracking-[0.3em] hover:bg-[#CBFF38] hover:text-black transition-all shadow-md active:scale-95 flex items-center justify-center gap-2"
                     >
                       {getPreferredLanguage() === 'el' ? 'Κλείστε Ραντεβού' : 'Initiate Booking'} <ChevronRight size={14} />

@@ -120,7 +120,7 @@ const BookingConfirmation: React.FC = () => {
  return (
  <div className="min-h-screen flex items-center justify-center bg-[#F7FAFC]">
  <div className="text-sm font-black uppercase tracking-tighter text-gray-400 animate-pulse">
- Finalizing Details...
+ {isGreek ? 'Ολοκλήρωση στοιχείων...' : 'Finalizing Details...'}
  </div>
  </div>
  );
@@ -137,7 +137,7 @@ const BookingConfirmation: React.FC = () => {
   <div className="size-7 sm:size-8 rounded-full border border-gray-200 flex items-center justify-center group-hover:border-black transition-all">
   <FaChevronLeft size={9} />
   </div>
-  Back to Search
+  {isGreek ? 'Πίσω στην αναζήτηση' : 'Back to Search'}
   </button>
   </div>
 
@@ -163,7 +163,7 @@ const BookingConfirmation: React.FC = () => {
   {isGreek ? 'Κατάσταση' : 'Status'}: {getStatusLabel(appointment.status, isGreek)}
   </p>
   <p className="text-gray-500 font-bold uppercase text-[8px] sm:text-[9px] tracking-[0.2em] bg-gray-50 px-2.5 py-1 rounded-md">
-  Ref: #{appointment.id.slice(-8).toUpperCase()}
+  {isGreek ? 'Κωδικός' : 'Ref'}: #{appointment.id.slice(-8).toUpperCase()}
   </p>
   </div>
 
@@ -173,7 +173,7 @@ const BookingConfirmation: React.FC = () => {
   <FaCalendarAlt className="text-gray-400" size={13} />
   </div>
   <div>
-  <p className="text-[9px] font-black uppercase text-gray-400 tracking-widest">Date</p>
+  <p className="text-[9px] font-black uppercase text-gray-400 tracking-widest">{isGreek ? 'Ημερομηνία' : 'Date'}</p>
   <p className="font-black text-black uppercase text-xs sm:text-sm">
   {formatWeekdayDate(appointment.startTime)}
   </p>
@@ -185,7 +185,7 @@ const BookingConfirmation: React.FC = () => {
   <FaClock className="text-gray-400" size={13} />
   </div>
   <div>
-  <p className="text-[9px] font-black uppercase text-gray-400 tracking-widest">Time</p>
+  <p className="text-[9px] font-black uppercase text-gray-400 tracking-widest">{isGreek ? 'Ώρα' : 'Time'}</p>
   <p className="font-black text-black uppercase text-xs sm:text-sm">
   {formatTime(appointment.startTime) || appointment.startTimeDisplay}
   </p>
@@ -197,9 +197,9 @@ const BookingConfirmation: React.FC = () => {
   <FaMapMarkerAlt className="text-gray-400" size={13} />
   </div>
   <div className="min-w-0 flex-1">
-  <p className="text-[8px] sm:text-[9px] font-black uppercase text-gray-400 tracking-widest">Appointment Details</p>
-  <p className="font-black text-black uppercase truncate text-xs sm:text-sm">{appointment.service?.name || appointment.serviceName || 'Treatment'}</p>
-  <p className="text-[9px] sm:text-[10px] font-bold text-gray-500 uppercase">{appointment.clinic?.name || 'Clinic'}</p>
+  <p className="text-[8px] sm:text-[9px] font-black uppercase text-gray-400 tracking-widest">{isGreek ? 'Στοιχεία ραντεβού' : 'Appointment Details'}</p>
+  <p className="font-black text-black uppercase truncate text-xs sm:text-sm">{appointment.service?.name || appointment.serviceName || (isGreek ? 'Θεραπεία' : 'Treatment')}</p>
+  <p className="text-[9px] sm:text-[10px] font-bold text-gray-500 uppercase">{appointment.clinic?.name || (isGreek ? 'Κλινική' : 'Clinic')}</p>
   </div>
   </div>
   </div>
@@ -222,7 +222,7 @@ const BookingConfirmation: React.FC = () => {
  <div>
  <div className="size-6 rounded-full bg-[#121212] text-[#CBFF38] flex items-center justify-center font-black text-[10px] mx-auto mb-2">1</div>
  <p className="text-[9px] font-black uppercase tracking-tighter leading-tight text-gray-600">
- {isGreek ? <>Στάλθηκε email <br /> επιβεβαίωσης</> : <>Confirmation <br /> Email Sent</>}
+ {isGreek ? 'Σας στείλαμε email με το αίτημά σας' : 'An email with your request has been sent'}
  </p>
  </div>
  )}
@@ -247,7 +247,7 @@ const BookingConfirmation: React.FC = () => {
  className="bg-[#121212] text-[#CBFF38] hover:bg-black h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all"
  onClick={() => navigate('/appointments')}
  >
- Appointment Booked
+ {isGreek ? 'Το ραντεβού καταχωρίστηκε' : 'Appointment Booked'}
  </Button>
  <div className="flex gap-3 flex-1">
  <Button variant="outline" className="flex-1 h-12 rounded-xl border-gray-200 hover:border-black hover:text-black transition-all">
@@ -255,8 +255,8 @@ const BookingConfirmation: React.FC = () => {
  </Button>
  <Button
  variant="outline"
- title="Add to calendar (.ics: Apple, Outlook)"
- aria-label="Add to calendar"
+ title={isGreek ? 'Προσθήκη στο ημερολόγιο (.ics: Apple, Outlook)' : 'Add to calendar (.ics: Apple, Outlook)'}
+ aria-label={isGreek ? 'Προσθήκη στο ημερολόγιο' : 'Add to calendar'}
  onClick={() => downloadIcs(buildCalendarEvent(appointment))}
  className="flex-1 h-12 rounded-xl border-gray-200 hover:border-black hover:text-black transition-all"
  >
@@ -266,7 +266,7 @@ const BookingConfirmation: React.FC = () => {
  href={googleCalendarUrl(buildCalendarEvent(appointment))}
  target="_blank"
  rel="noopener noreferrer"
- title="Add to Google Calendar"
+ title={isGreek ? 'Προσθήκη στο Google Calendar' : 'Add to Google Calendar'}
  className="flex-1 h-12 rounded-xl border border-gray-200 hover:border-black text-[10px] font-black uppercase tracking-widest flex items-center justify-center transition-all"
  >
  Google
@@ -277,7 +277,7 @@ const BookingConfirmation: React.FC = () => {
 
  <div className="mt-12 text-center">
  <Link to="/search" className="text-xs font-black uppercase tracking-widest text-gray-400 hover:text-black transition-all border-b border-gray-200 pb-1">
- Book another treatment
+ {isGreek ? 'Κλείστε άλλη θεραπεία' : 'Book another treatment'}
  </Link>
  </div>
  </div>

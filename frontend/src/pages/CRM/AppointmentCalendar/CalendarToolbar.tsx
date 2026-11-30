@@ -7,6 +7,7 @@ import {
   format, addDays, subDays, addWeeks, subWeeks, addMonths, subMonths,
   startOfWeek, endOfWeek,
 } from 'date-fns';
+import { useLanguage } from '@/hooks/useLanguage';
 import type { CalendarView, CalendarFilters } from './types';
 
 interface CalendarToolbarProps {
@@ -56,6 +57,8 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
   onExportExcel,
   isExporting,
 }) => {
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const [showBlockMenu, setShowBlockMenu] = useState(false);
 
   const weekStart = startOfWeek(viewDate, { weekStartsOn: 1 });
@@ -72,8 +75,15 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
     else onViewDateChange(addDays(viewDate, 1));
   };
 
-  const dateLabel =
-    viewMode === 'month-list'
+  // Greek dates come from the browser's el-GR names; same dates, only the wording differs.
+  const elDate = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString('el-GR', opts);
+  const dateLabel = isGreek
+    ? viewMode === 'month-list'
+      ? elDate(viewDate, { month: 'long', year: 'numeric' })
+      : viewMode === 'week'
+      ? `${elDate(weekStart, { day: 'numeric', month: 'short' })} – ${elDate(weekEnd, { day: 'numeric', month: 'short', year: 'numeric' })}`
+      : elDate(viewDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    : viewMode === 'month-list'
       ? format(viewDate, 'MMMM yyyy')
       : viewMode === 'week'
       ? `${format(weekStart, 'MMM d')} – ${format(weekEnd, 'MMM d, yyyy')}`
@@ -90,10 +100,10 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
           </div>
           <div>
             <h1 className="text-base font-black text-slate-900 leading-tight tracking-tight">
-              Appointment Calendar
+              {t('Ημερολόγιο ραντεβού', 'Appointment Calendar')}
             </h1>
             <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
-              Multi-Clinic Booking
+              {t('Κρατήσεις σε πολλές κλινικές', 'Multi-Clinic Booking')}
             </p>
           </div>
         </div>
@@ -107,7 +117,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
               onChange={e => onFilterClinicChange(e.target.value)}
               className="h-9 bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-semibold rounded-lg pl-3 pr-7 focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer"
             >
-              <option value="all">All Clinics</option>
+              <option value="all">{t('Όλες οι κλινικές', 'All Clinics')}</option>
               {[...clinics].sort((a, b) => (a.name || '').localeCompare(b.name || '', ['el', 'en'], { sensitivity: 'base' })).map(c => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -141,7 +151,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             onClick={onTodayClick}
             className="h-9 px-3 text-[11px] font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors"
           >
-            Today
+            {t('Σήμερα', 'Today')}
           </button>
 
           {/* View Mode Toggle */}
@@ -156,7 +166,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
                     : 'text-slate-400 hover:text-slate-600'
                 }`}
               >
-                {mode}
+                {isGreek ? (mode === 'day' ? 'Ημέρα' : 'Εβδομάδα') : mode}
               </button>
             ))}
           </div>
@@ -165,7 +175,10 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
           {onTogglePendingOnly && (
           <button
             onClick={onTogglePendingOnly}
-            title="Show only appointments awaiting confirmation, across all clinics"
+            title={t(
+              'Εμφάνιση μόνο των ραντεβού που αναμένουν επιβεβαίωση, σε όλες τις κλινικές',
+              'Show only appointments awaiting confirmation, across all clinics',
+            )}
             className={`h-9 px-3 flex items-center gap-1.5 text-[11px] font-bold rounded-lg border transition-colors ${
               pendingOnly
                 ? 'bg-orange-500 border-orange-500 text-white'
@@ -173,7 +186,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>Pending Only (PENDING)</span>
+            <span>{t('Μόνο σε αναμονή (PENDING)', 'Pending Only (PENDING)')}</span>
             {pendingCount > 0 && (
               <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-black flex items-center justify-center ${
                 pendingOnly ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'
@@ -213,11 +226,14 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             <button
               onClick={onExportExcel}
               disabled={isExporting}
-              title="Download all appointments (every clinic, all dates) as an Excel file"
+              title={t(
+                'Λήψη όλων των ραντεβού (όλες οι κλινικές, όλες οι ημερομηνίες) σε αρχείο Excel',
+                'Download all appointments (every clinic, all dates) as an Excel file',
+              )}
               className="h-9 px-3 flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'Excel'}</span>
+              <span className="hidden sm:inline">{isExporting ? t('Εξαγωγή...', 'Exporting...') : 'Excel'}</span>
             </button>
           )}
 
@@ -229,7 +245,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
                 className="h-9 px-3 flex items-center gap-1.5 text-[11px] font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Block</span>
+                <span className="hidden sm:inline">{t('Αποκλεισμός', 'Block')}</span>
                 <ChevronLeft className="w-3 h-3 rotate-[-90deg]" />
               </button>
 
@@ -245,14 +261,14 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
                       className="w-full px-4 py-3 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2"
                     >
                       <Lock className="w-3.5 h-3.5 text-slate-400" />
-                      Block Time Slot
+                      {t('Αποκλεισμός ώρας', 'Block Time Slot')}
                     </button>
                     <button
                       onClick={() => { setShowBlockMenu(false); onBlockDay(); }}
                       className="w-full px-4 py-3 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2 border-t border-slate-100"
                     >
                       <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      Block Entire Day
+                      {t('Αποκλεισμός ημέρας', 'Block Entire Day')}
                     </button>
                   </div>
                 </>
@@ -266,7 +282,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             className="h-9 px-4 flex items-center gap-2 text-[11px] font-black bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-lg shadow-lg shadow-indigo-200 hover:shadow-indigo-300 hover:scale-[1.02] transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">New Appointment</span>
+            <span className="hidden sm:inline">{t('Νέο ραντεβού', 'New Appointment')}</span>
           </button>
         </div>
       </div>

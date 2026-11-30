@@ -15,73 +15,26 @@ import clinicApi from "../../services/api/clinicApi";
 import { BusinessHours, BlockedSlot } from "../../types/clinic.types";
 import { Clock, Save, Calendar, Plus, Trash2 } from "lucide-react";
 
-// IANA zones offered in the clinic hours picker. The UTC offset in each label is
-// computed for today's date, so it follows daylight saving automatically
-// (e.g. Europe/Athens shows UTC+02:00 in winter and UTC+03:00 in summer).
-const TIMEZONES = [
-  "Pacific/Midway",
-  "Pacific/Honolulu",
-  "America/Anchorage",
-  "America/Los_Angeles",
-  "America/Denver",
-  "America/Chicago",
-  "America/New_York",
-  "America/Caracas",
-  "America/Argentina/Buenos_Aires",
-  "Atlantic/South_Georgia",
-  "Atlantic/Azores",
-  "UTC",
-  "Europe/London",
-  "Europe/Berlin",
-  "Europe/Athens",
-  "Europe/Moscow",
-  "Asia/Tehran",
-  "Asia/Dubai",
-  "Asia/Kabul",
-  "Asia/Karachi",
-  "Asia/Kolkata",
-  "Asia/Kathmandu",
-  "Asia/Dhaka",
-  "Asia/Bangkok",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Australia/Adelaide",
-  "Australia/Sydney",
-  "Pacific/Noumea",
-  "Pacific/Auckland",
-  "Pacific/Tongatapu",
-  "Pacific/Kiritimati",
+// Time zones offered in the clinic hours picker. The platform operates in
+// Greece and Cyprus only; Europe/Athens is the default.
+const DEFAULT_TIMEZONE = "Europe/Athens";
+const TIMEZONES: { value: string; labelEl: string; labelEn: string }[] = [
+  { value: "Europe/Athens", labelEl: "Αθήνα (Ελλάδα)", labelEn: "Athens (Greece)" },
+  { value: "Asia/Nicosia", labelEl: "Λευκωσία (Κύπρος)", labelEn: "Nicosia (Cyprus)" },
 ];
 
-/** Offset of an IANA zone from UTC, in minutes, at the given instant. */
-const tzOffsetMinutes = (timeZone: string, at: Date): number => {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(at);
-  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value || 0);
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return Math.round((asUtc - Math.floor(at.getTime() / 1000) * 1000) / 60000);
-};
+/** A missing value, or one that is not offered, is shown as the default zone. */
+const normalizeTimezone = (tz?: string | null): string =>
+  TIMEZONES.some((t) => t.value === tz) ? (tz as string) : DEFAULT_TIMEZONE;
 
-/** e.g. "Europe/Athens (UTC+03:00)", offset for the current date. */
-const timezoneLabel = (timeZone: string, at: Date = new Date()): string => {
-  try {
-    const off = tzOffsetMinutes(timeZone, at);
-    const sign = off < 0 ? "-" : "+";
-    const abs = Math.abs(off);
-    const hh = String(Math.floor(abs / 60)).padStart(2, "0");
-    const mm = String(abs % 60).padStart(2, "0");
-    return `${timeZone.replace(/_/g, " ")} (UTC${sign}${hh}:${mm})`;
-  } catch {
-    return timeZone;
-  }
+const DAY_LABELS_EL: Record<string, string> = {
+  monday: "Δευτέρα",
+  tuesday: "Τρίτη",
+  wednesday: "Τετάρτη",
+  thursday: "Πέμπτη",
+  friday: "Παρασκευή",
+  saturday: "Σάββατο",
+  sunday: "Κυριακή",
 };
 
 const AvailabilityPage: React.FC = () => {
@@ -105,7 +58,7 @@ const AvailabilityPage: React.FC = () => {
   const [blockedSlots, setBlockedSlots] = useState<{ id: string; result: BlockedSlot }[]>([]);
   const [newBlockedDate, setNewBlockedDate] = useState("");
   const [newSlot, setNewSlot] = useState({ date: "", startTime: "09:00", endTime: "10:00" });
-  const [timezone, setTimezone] = useState("UTC");
+  const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [slotIntervalMinutes, setSlotIntervalMinutes] = useState<number>(30);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -228,7 +181,7 @@ const AvailabilityPage: React.FC = () => {
           sunday: { open: "10:00", close: "15:00", isOpen: false },
         }
       );
-      setTimezone(availability.timezone || "UTC");
+      setTimezone(normalizeTimezone(availability.timezone));
       setSlotIntervalMinutes(Number((availability as any).slotIntervalMinutes) || 30);
     }
   }, [availability]);
@@ -337,7 +290,7 @@ const AvailabilityPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center gap-4">
         <div className="size-10 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Syncing clinical configuration...</p>
+        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Φόρτωση ρυθμίσεων διαθεσιμότητας..." : "Syncing clinical configuration..."}</p>
       </div>
     );
   }
@@ -351,17 +304,17 @@ const AvailabilityPage: React.FC = () => {
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-full border border-gray-100">
                 <div className="size-1.5 rounded-full bg-green-500" />
-                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">Operational Status: Online</span>
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">{isGreek ? "Κατάσταση: Σε λειτουργία" : "Operational Status: Online"}</span>
               </div>
               <div className="space-y-1">
-                <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none text-gray-900">Availability</h1>
-                <p className="text-gray-500 font-medium max-w-md text-sm">Clinical scheduling configuration and blackout management.</p>
+                <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none text-gray-900">{isGreek ? "Διαθεσιμότητα" : "Availability"}</h1>
+                <p className="text-gray-500 font-medium max-w-md text-sm">{isGreek ? "Ρύθμιση ωραρίου λειτουργίας και διαχείριση μη διαθέσιμων ημερών και ωρών." : "Clinical scheduling configuration and blackout management."}</p>
               </div>
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-4">
               {availableClinics.length > 1 && (
                 <div className="bg-gray-50 border border-gray-100 rounded-xl px-4 h-12 flex items-center gap-3 shadow-sm">
-                  <span className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400">Clinic</span>
+                  <span className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400">{isGreek ? "Κλινική" : "Clinic"}</span>
                   <select
                     value={selectedClinicId}
                     onChange={(e) => handleAvailabilityClinicChange(e.target.value)}
@@ -413,7 +366,7 @@ const AvailabilityPage: React.FC = () => {
                         />
                         <div className="w-9 h-5 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#CBFF38]" />
                       </label>
-                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-900 group-hover: transition-all capitalize">{day}</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-900 group-hover: transition-all capitalize">{isGreek ? (DAY_LABELS_EL[day] || day) : day}</span>
                     </div>
 
                     {businessHours[day]?.isOpen ? (
@@ -427,7 +380,7 @@ const AvailabilityPage: React.FC = () => {
                             className="h-10 px-3 bg-white border border-gray-100 rounded-lg font-black text-[10px] text-gray-900 focus:ring-1 focus:ring-black outline-none white-indicator"
                           />
                         </div>
-                        <span className="text-[9px] font-black text-gray-300 uppercase">To</span>
+                        <span className="text-[9px] font-black text-gray-300 uppercase">{isGreek ? "Έως" : "To"}</span>
                         <div className="relative">
                           <input
                             type="time"
@@ -454,9 +407,9 @@ const AvailabilityPage: React.FC = () => {
                       onChange={(e) => setTimezone(e.target.value)}
                       className="w-full h-11 pl-5 pr-10 bg-gray-50 border-none rounded-xl font-black uppercase text-[9px] tracking-widest appearance-none focus:outline-none cursor-pointer hover:bg-gray-100 transition-colors"
                     >
-                      {(TIMEZONES.includes(timezone) || !timezone ? TIMEZONES : [timezone, ...TIMEZONES]).map((tz) => (
-                        <option key={tz} value={tz}>
-                          {timezoneLabel(tz)}
+                      {TIMEZONES.map((tz) => (
+                        <option key={tz.value} value={tz.value}>
+                          {isGreek ? tz.labelEl : tz.labelEn}
                         </option>
                       ))}
                     </select>
@@ -501,7 +454,7 @@ const AvailabilityPage: React.FC = () => {
 
               <div className="space-y-4">
                 <div className="relative">
-                  <p className="text-[8px] font-black uppercase tracking-widest text-gray-400 ml-2 mb-2">{isGreek ? "Προσθήκη μη διαθέσιμης ημεроμηνίας" : "Add Unavailable Date"}</p>
+                  <p className="text-[8px] font-black uppercase tracking-widest text-gray-400 ml-2 mb-2">{isGreek ? "Προσθήκη μη διαθέσιμης ημερομηνίας" : "Add Unavailable Date"}</p>
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <input
@@ -535,7 +488,7 @@ const AvailabilityPage: React.FC = () => {
                           </div>
                           <div>
                             <span className="block text-[10px] font-black uppercase tracking-widest text-gray-900 group-hover:text-white">
-                              {new Date(item.date).toLocaleDateString([], { month: 'short', year: 'numeric' })}
+                              {new Date(item.date).toLocaleDateString(isGreek ? 'el-GR' : [], { month: 'short', year: 'numeric' })}
                             </span>
                           </div>
                         </div>
@@ -564,7 +517,7 @@ const AvailabilityPage: React.FC = () => {
 
                 <div className="space-y-3 mb-6">
                   <div className="space-y-1.5">
-                    <p className="text-[8px] font-black uppercase tracking-widest text-gray-500 ml-2">Date</p>
+                    <p className="text-[8px] font-black uppercase tracking-widest text-gray-500 ml-2">{isGreek ? "Ημερομηνία" : "Date"}</p>
                     <div className="relative">
                       <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" size={14} />
                       <input
@@ -578,7 +531,7 @@ const AvailabilityPage: React.FC = () => {
                   </div>
                   <div className="flex gap-3">
                     <div className="flex-1 space-y-1.5">
-                      <p className="text-[8px] font-black uppercase tracking-widest text-gray-500 ml-2">Entry</p>
+                      <p className="text-[8px] font-black uppercase tracking-widest text-gray-500 ml-2">{isGreek ? "Από" : "Entry"}</p>
                       <div className="relative">
                         <Clock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" size={14} />
                         <input
@@ -591,7 +544,7 @@ const AvailabilityPage: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex-1 space-y-1.5">
-                      <p className="text-[8px] font-black uppercase tracking-widest text-gray-500 ml-2">Exit</p>
+                      <p className="text-[8px] font-black uppercase tracking-widest text-gray-500 ml-2">{isGreek ? "Έως" : "Exit"}</p>
                       <div className="relative">
                         <Clock className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" size={14} />
                         <input
@@ -608,14 +561,14 @@ const AvailabilityPage: React.FC = () => {
                     onClick={addBlockedSlot}
                     className="w-full h-10 bg-white text-black hover:bg-[#CBFF38] rounded-xl flex items-center justify-center gap-2 transition-all font-black uppercase text-[9px] tracking-widest mt-2"
                   >
-                    <Plus size={14} /> Add Block
+                    <Plus size={14} /> {isGreek ? "Προσθήκη αποκλεισμού" : "Add Block"}
                   </button>
                 </div>
 
                 <div className="space-y-3 max-h-[300px] overflow-y-auto no-scrollbar">
                   {blockedSlots.length === 0 ? (
                     <div className="py-8 text-center border border-white/10 rounded-3xl">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-gray-600">No Active Blocks</p>
+                      <p className="text-[9px] font-black uppercase tracking-widest text-gray-600">{isGreek ? "Δεν υπάρχουν ενεργοί αποκλεισμοί" : "No Active Blocks"}</p>
                     </div>
                   ) : (
                     [...blockedSlots]
@@ -626,7 +579,7 @@ const AvailabilityPage: React.FC = () => {
                           <div className="flex items-center gap-4">
                             <div>
                               <div className="text-[10px] font-black text-white">
-                                {new Date(slot.result.date).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+                                {new Date(slot.result.date).toLocaleDateString(isGreek ? 'el-GR' : [], { day: 'numeric', month: 'short' })}
                               </div>
                               <div className="text-[10px] font-black text-[#CBFF38]">
                                 {slot.result.startTime} - {slot.result.endTime}

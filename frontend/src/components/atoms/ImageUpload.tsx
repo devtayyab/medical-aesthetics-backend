@@ -1,6 +1,7 @@
 import React from 'react';
 import { Upload, X, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { useImageUpload } from '@/hooks/useImageUpload';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface ImageUploadProps {
   value?: string;
@@ -19,6 +20,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, label, class
     triggerSelect,
     getImageUrl,
   } = useImageUpload({ value, onChange });
+  const { isGreek } = useLanguage();
 
   return (
     <div className={`space-y-2 ${className || ''}`}>
@@ -33,7 +35,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, label, class
           <div className="relative rounded-2xl overflow-hidden border-2 border-gray-100 aspect-video bg-gray-50">
             <img
               src={getImageUrl(preview)}
-              alt="Preview"
+              alt={isGreek ? 'Προεπισκόπηση' : 'Preview'}
               className="w-full h-full object-contain"
             />
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
@@ -70,10 +72,10 @@ const ImageUpload: React.FC<ImageUploadProps> = ({ value, onChange, label, class
             </div>
             <div className="text-center">
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-900">
-                Upload Image
+                {isGreek ? 'Μεταφόρτωση εικόνας' : 'Upload Image'}
               </p>
               <p className="text-[8px] font-bold text-gray-400 uppercase mt-1">
-                PNG, JPG, WEBP (Max 5MB)
+                {isGreek ? 'PNG, JPG, WEBP (έως 5MB)' : 'PNG, JPG, WEBP (Max 5MB)'}
               </p>
             </div>
           </button>

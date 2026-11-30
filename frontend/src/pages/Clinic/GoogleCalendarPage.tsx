@@ -77,7 +77,7 @@ const GoogleCalendarPage: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 py-6 md:py-10 space-y-6">
       <div>
         <h1 className="text-2xl md:text-4xl font-black uppercase tracking-tighter text-gray-900">
-          Google Calendar
+          {isGreek ? "Ημερολόγιο Google" : "Google Calendar"}
         </h1>
         <p className="text-sm text-gray-500 mt-2">
           {isGreek

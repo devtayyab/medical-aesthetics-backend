@@ -7,6 +7,7 @@ import { ChevronRight, Copy, Share2, Gift, Users, ArrowRight, Minus, Plus, Spark
 import type { RootState } from"@/store";
 import { motion, AnimatePresence } from"framer-motion";
 import { userAPI } from"@/services/api";
+import { useLanguage } from "@/hooks/useLanguage";
 
 // Use the user's provided hero image for referral page
 import HeroBg from"@/assets/invite_friend_bg.png";
@@ -62,6 +63,7 @@ const glassCard = css`
 `;
 
 export const InviteFriend: React.FC = () => {
+ const { isGreek } = useLanguage();
  const { user } = useSelector((state: RootState) => state.auth);
  const [stats, setStats] = useState<any>(null);
  const [loading, setLoading] = useState(false);
@@ -83,8 +85,10 @@ export const InviteFriend: React.FC = () => {
 
  const referralCode = stats?.referralCode || (user as any)?.referralCode ||"ELITE5";
  const inviteLink = `${window.location.origin}/register?ref=${referralCode}`;
- const userName = user?.firstName || 'A friend';
- const inviteMessage = `${userName} has invited you to join Beauty Doctors! \nRegister now and get €5 off your first aesthetic treatment.\n ${inviteLink}`;
+ const userName = user?.firstName || (isGreek ? 'Ένα μέλος' : 'A friend');
+ const inviteMessage = isGreek
+ ? `${userName} σας προσκαλεί στο Beauty Doctors! \nΕγγραφείτε τώρα και κερδίστε έκπτωση €5 στην πρώτη σας θεραπεία αισθητικής.\n ${inviteLink}`
+ : `${userName} has invited you to join Beauty Doctors! \nRegister now and get €5 off your first aesthetic treatment.\n ${inviteLink}`;
 
  const [faqOpen, setFaqOpen] = useState<number | null>(0);
  const [copied, setCopied] = useState(false);
@@ -109,7 +113,7 @@ export const InviteFriend: React.FC = () => {
  setCopied(true);
  setTimeout(() => setCopied(false), 2500);
  } catch {
- await promptDialog({ message: 'Copy your invitation message:', defaultValue: inviteMessage, multiline: true });
+ await promptDialog({ message: isGreek ? 'Αντιγράψτε το μήνυμα πρόσκλησής σας:' : 'Copy your invitation message:', defaultValue: inviteMessage, multiline: true });
  }
  };
 
@@ -124,16 +128,22 @@ export const InviteFriend: React.FC = () => {
 
  const faqs = [
  {
- q:"How do I earn the €5 bonus?",
- a:"Just share your unique referral link. When they register and complete their first booking, both of you receive €5 in loyalty points.",
+ q: isGreek ?"Πώς κερδίζω το μπόνους των €5;" :"How do I earn the €5 bonus?",
+ a: isGreek
+ ?"Μοιραστείτε τον προσωπικό σας σύνδεσμο πρόσκλησης. Όταν ο φίλος σας εγγραφεί και ολοκληρώσει την πρώτη του κράτηση, λαμβάνετε και οι δύο €5 σε πόντους επιβράβευσης."
+ :"Just share your unique referral link. When they register and complete their first booking, both of you receive €5 in loyalty points.",
  },
  {
- q:"Is there a limit to invitations?",
- a:"No limit! Invite as many friends as you want and keep earning rewards for each successful booking.",
+ q: isGreek ?"Υπάρχει όριο στις προσκλήσεις;" :"Is there a limit to invitations?",
+ a: isGreek
+ ?"Δεν υπάρχει όριο! Προσκαλέστε όσους φίλους θέλετε και κερδίζετε επιβράβευση για κάθε επιτυχημένη κράτηση."
+ :"No limit! Invite as many friends as you want and keep earning rewards for each successful booking.",
  },
  {
- q:"When will I see the bonus?",
- a:"Points are credited as soon as your friend's first appointment is marked as completed.",
+ q: isGreek ?"Πότε θα δω το μπόνους;" :"When will I see the bonus?",
+ a: isGreek
+ ?"Οι πόντοι πιστώνονται μόλις το πρώτο ραντεβού του φίλου σας σημειωθεί ως ολοκληρωμένο."
+ :"Points are credited as soon as your friend's first appointment is marked as completed.",
  },
  ];
 
@@ -153,17 +163,19 @@ export const InviteFriend: React.FC = () => {
  <div className="container mx-auto px-4 sm:px-8 relative z-10">
  <div className="max-w-4xl">
  <div className="flex items-center gap-2 sm:gap-3 mb-3 sm:mb-6 text-gray-400 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.15em] sm:tracking-[0.2em]">
- <Link to="/my-account" className="text-gray-900 border-b border-gray-900 pb-0.5">ACCOUNT</Link>
+ <Link to="/my-account" className="text-gray-900 border-b border-gray-900 pb-0.5">{isGreek ?"Λογαριασμός" :"ACCOUNT"}</Link>
  <ChevronRight size={12} className="text-lime-600" />
- <span className="text-lime-600 font-extrabold">REFERRAL PROGRAM</span>
+ <span className="text-lime-600 font-extrabold">{isGreek ?"Πρόγραμμα προσκλήσεων" :"REFERRAL PROGRAM"}</span>
  </div>
 
  <h1 className="text-2xl sm:text-5xl md:text-7xl font-black uppercase tracking-tighter leading-tight sm:leading-none text-gray-900">
- INVITE FRIENDS <span className="text-[#84cc16] sm:text-[#CBFF38]">EARN €5</span>
+ {isGreek ?"Προσκαλέστε φίλους" :"INVITE FRIENDS"} <span className="text-[#84cc16] sm:text-[#CBFF38]">{isGreek ?"Κερδίστε €5" :"EARN €5"}</span>
  </h1>
 
  <p className="text-gray-600 mt-2 sm:mt-6 font-semibold text-xs sm:text-lg max-w-lg leading-snug sm:leading-relaxed">
- Share the excellence with your inner circle. Both of you receive a €5 credit when they complete their first aesthetic treatment.
+ {isGreek
+ ?"Μοιραστείτε την εμπειρία με τους δικούς σας ανθρώπους. Λαμβάνετε και οι δύο πίστωση €5 όταν ο φίλος σας ολοκληρώσει την πρώτη του θεραπεία αισθητικής."
+ :"Share the excellence with your inner circle. Both of you receive a €5 credit when they complete their first aesthetic treatment."}
  </p>
  </div>
  </div>
@@ -181,8 +193,8 @@ export const InviteFriend: React.FC = () => {
  <div className="p-4 sm:p-10 md:p-16">
  <div className="mb-6 sm:mb-12 flex items-start sm:items-center justify-between gap-3 sm:gap-4">
  <div>
- <h3 className="text-lg sm:text-3xl font-black uppercase text-gray-900 mb-1 sm:mb-2 tracking-tight">Personal Link</h3>
- <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-widest leading-relaxed">Your unique gateway to shared rewards</p>
+ <h3 className="text-lg sm:text-3xl font-black uppercase text-gray-900 mb-1 sm:mb-2 tracking-tight">{isGreek ?"Προσωπικός σύνδεσμος" :"Personal Link"}</h3>
+ <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-widest leading-relaxed">{isGreek ?"Ο δικός σας σύνδεσμος για κοινή επιβράβευση" :"Your unique gateway to shared rewards"}</p>
  </div>
  <div className="size-11 sm:size-16 rounded-xl sm:rounded-2xl bg-[#CBFF38] flex items-center justify-center text-black shrink-0">
  <Gift className="size-5 sm:size-7" />
@@ -193,14 +205,23 @@ export const InviteFriend: React.FC = () => {
  {/* Message preview box */}
  <div className="bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl sm:rounded-3xl px-4 sm:px-8 py-4 group hover:border-[#CBFF38] transition-all relative">
  <p className="text-xs font-bold text-gray-700 leading-relaxed whitespace-pre-line pr-8">
+ {isGreek ? (
+ <>
+ {userName} σας προσκαλεί στο <span className="notranslate">Beauty Doctors</span>!{'\n'}
+ Εγγραφείτε τώρα και κερδίστε έκπτωση €5 στην πρώτη σας θεραπεία αισθητικής.{'\n'}
+ </>
+ ) : (
+ <>
  {userName} has invited you to join <span className="notranslate">Beauty Doctors</span>!{'\n'}
  Register now and get €5 off your first aesthetic treatment.{'\n'}
+ </>
+ )}
  {inviteLink}
  </p>
  <button
  onClick={copyToClipboard}
  className="absolute top-4 right-4 text-gray-300 hover:text-black transition-colors"
- title="Copy message"
+ title={isGreek ?"Αντιγραφή μηνύματος" :"Copy message"}
  >
  <Copy size={18} />
  </button>
@@ -213,7 +234,7 @@ export const InviteFriend: React.FC = () => {
  }`}
  >
  {copied ? <CheckCircle size={18} /> : <Copy size={18} />}
- {copied ? 'Copied!' : 'Copy Message'}
+ {copied ? (isGreek ? 'Αντιγράφηκε!' : 'Copied!') : (isGreek ? 'Αντιγραφή μηνύματος' : 'Copy Message')}
  </button>
  <button
  onClick={shareOnWhatsApp}
@@ -227,19 +248,19 @@ export const InviteFriend: React.FC = () => {
 
  <div className="mt-10 sm:mt-16 pt-8 sm:pt-12 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
  <div className="text-center">
- <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">Total Invited</p>
+ <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">{isGreek ?"Σύνολο προσκλήσεων" :"Total Invited"}</p>
  <div className="text-4xl font-black text-gray-900">
  {loading ?"..." : stats?.totalInvited ?? 0}
  </div>
  </div>
  <div className="text-center">
- <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">Pending</p>
+ <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">{isGreek ?"Σε εκκρεμότητα" :"Pending"}</p>
  <div className="text-4xl font-black text-gray-900">
  {loading ?"..." : stats?.pending ?? 0}
  </div>
  </div>
  <div className="text-center">
- <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">Total Earned</p>
+ <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">{isGreek ?"Συνολικά κέρδη" :"Total Earned"}</p>
  <div className="text-4xl font-black text-[#CBFF38]">
  €{loading ?"..." : (stats?.totalEarnedCash ?? 0).toFixed(2)}
  </div>
@@ -258,13 +279,13 @@ export const InviteFriend: React.FC = () => {
  <div className={`${glassCard} p-6 sm:p-12 bg-gray-50 border-gray-100 relative overflow-hidden`}>
  <div className="relative z-10">
  <h4 className="text-xl font-black uppercase text-gray-900 mb-8 flex items-center gap-3">
- Process Excellence
+ {isGreek ?"Πώς λειτουργεί" :"Process Excellence"}
  </h4>
  <div className="space-y-8">
  {[
- { step:"01", text:"Invite a friend with your link." },
- { step:"02", text:"They complete their first treatment." },
- { step:"03", text:"Receive €5 automatically per friend." }
+ { step:"01", text: isGreek ?"Προσκαλέστε έναν φίλο με τον σύνδεσμό σας." :"Invite a friend with your link." },
+ { step:"02", text: isGreek ?"Ο φίλος σας ολοκληρώνει την πρώτη του θεραπεία." :"They complete their first treatment." },
+ { step:"03", text: isGreek ?"Λαμβάνετε αυτόματα €5 για κάθε φίλο." :"Receive €5 automatically per friend." }
  ].map((s, i) => (
  <div key={i} className="flex gap-5">
  <span className="text-[10px] font-black text-[#CBFF38] bg-black size-6 rounded-full flex items-center justify-center shrink-0">{s.step}</span>
@@ -279,7 +300,7 @@ export const InviteFriend: React.FC = () => {
  </div>
 
  <div className="space-y-4">
- <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-4 px-2">Common Questions</h4>
+ <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-4 px-2">{isGreek ?"Συχνές ερωτήσεις" :"Common Questions"}</h4>
  <div className="bg-white rounded-[32px] border border-gray-100 divide-y divide-gray-50 overflow-hidden shadow-sm">
  {faqs.map((faq, idx) => (
  <div key={idx} className="group">

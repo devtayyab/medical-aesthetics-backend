@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { adminAPI } from '@/services/api';
 import { BLOCK_REASON_OPTIONS, TIME_OPTIONS } from './constants';
+import { useLanguage } from '@/hooks/useLanguage';
 import { createClinicUTCDateTime } from './useCalendarData';
 import type { BlockSlotFormData } from './types';
 
@@ -29,6 +30,8 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<BlockSlotFormData>({
     clinicId: '',
@@ -56,12 +59,12 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
   }, [isOpen, initialDate, initialTime, initialClinicId, clinics]);
 
   const handleSubmit = async () => {
-    if (!form.clinicId) { toast.error('Please select a clinic.'); return; }
-    if (!form.date || !form.startTime || !form.endTime) { toast.error('Please fill in all time fields.'); return; }
+    if (!form.clinicId) { toast.error(t('Παρακαλούμε επιλέξτε κλινική.', 'Please select a clinic.')); return; }
+    if (!form.date || !form.startTime || !form.endTime) { toast.error(t('Παρακαλούμε συμπληρώστε όλα τα πεδία ώρας.', 'Please fill in all time fields.')); return; }
 
     const startMs = new Date(`${form.date}T${form.startTime}`).getTime();
     const endMs = new Date(`${form.date}T${form.endTime}`).getTime();
-    if (endMs <= startMs) { toast.error('End time must be after start time.'); return; }
+    if (endMs <= startMs) { toast.error(t('Η ώρα λήξης πρέπει να είναι μετά την ώρα έναρξης.', 'End time must be after start time.')); return; }
 
     const baseReason = form.reason.replace('_', ' ');
     const reasonText = form.reason === 'OTHER'
@@ -85,17 +88,22 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
         endTime: endDateTime.toISOString(),
         reason: reasonText,
       });
-      toast.success('Time slot blocked successfully!');
+      toast.success(t('Η ώρα αποκλείστηκε με επιτυχία!', 'Time slot blocked successfully!'));
       onSuccess();
       onClose();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to block time slot.');
+      toast.error(err?.response?.data?.message || t('Ο αποκλεισμός της ώρας απέτυχε.', 'Failed to block time slot.'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (!isOpen) return null;
+
+  // Reason as shown in the preview (the text saved with the block is unchanged).
+  const previewReason = isGreek
+    ? BLOCK_REASON_OPTIONS.find(o => o.value === form.reason)?.labelEl || form.reason.replace('_', ' ')
+    : form.reason.replace('_', ' ');
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -108,8 +116,8 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
               <Lock className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h2 className="text-sm font-black text-white">Block Time Slot</h2>
-              <p className="text-[10px] text-slate-400">Mark a time slot as unavailable</p>
+              <h2 className="text-sm font-black text-white">{t('Αποκλεισμός ώρας', 'Block Time Slot')}</h2>
+              <p className="text-[10px] text-slate-400">{t('Ορίστε ένα χρονικό διάστημα ως μη διαθέσιμο', 'Mark a time slot as unavailable')}</p>
             </div>
           </div>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors">
@@ -121,13 +129,13 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
         <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
           {/* Clinic */}
           <div>
-            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">Clinic</label>
+            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">{t('Κλινική', 'Clinic')}</label>
             <select
               value={form.clinicId}
               onChange={e => setForm(prev => ({ ...prev, clinicId: e.target.value }))}
               className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400"
             >
-              <option value="">Select clinic...</option>
+              <option value="">{t('Επιλέξτε κλινική...', 'Select clinic...')}</option>
               {[...clinics].sort((a, b) => (a.name || '').localeCompare(b.name || '', ['el', 'en'], { sensitivity: 'base' })).map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -136,7 +144,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
 
           {/* Date */}
           <div>
-            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">Date</label>
+            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">{t('Ημερομηνία', 'Date')}</label>
             <input
               type="date"
               value={form.date}
@@ -149,7 +157,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">
-                <Clock className="inline w-3 h-3 mr-1" /> Start Time
+                <Clock className="inline w-3 h-3 mr-1" /> {t('Ώρα έναρξης', 'Start Time')}
               </label>
               <select
                 value={form.startTime}
@@ -163,7 +171,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
             </div>
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">
-                <Clock className="inline w-3 h-3 mr-1" /> End Time
+                <Clock className="inline w-3 h-3 mr-1" /> {t('Ώρα λήξης', 'End Time')}
               </label>
               <select
                 value={form.endTime}
@@ -179,7 +187,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
 
           {/* Reason */}
           <div>
-            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-2">Reason</label>
+            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-2">{t('Αιτία', 'Reason')}</label>
             <div className="grid grid-cols-2 gap-2">
               {BLOCK_REASON_OPTIONS.map(opt => (
                 <button
@@ -191,7 +199,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
                       : 'bg-slate-50 border-slate-200 text-slate-500 hover:border-slate-300'
                   }`}
                 >
-                  {opt.label}
+                  {isGreek ? opt.labelEl : opt.label}
                 </button>
               ))}
             </div>
@@ -199,7 +207,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
               type="text"
               value={form.customReason}
               onChange={e => setForm(prev => ({ ...prev, customReason: e.target.value }))}
-              placeholder="Additional details (optional)..."
+              placeholder={t('Πρόσθετες λεπτομέρειες (προαιρετικά)...', 'Additional details (optional)...')}
               className="mt-3 w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400"
             />
           </div>
@@ -208,16 +216,23 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
           <div className="flex items-start gap-2 p-3 bg-orange-50 border border-orange-200 rounded-xl">
             <Lock className="w-4 h-4 text-orange-500 flex-shrink-0 mt-0.5" />
             <div className="text-[11px] text-orange-700 font-medium">
+              {isGreek ? (
+                <p>
+                  Αποκλεισμός της <strong>{form.date}</strong> από <strong>{form.startTime}</strong> έως <strong>{form.endTime}</strong>.
+                  Δεν θα είναι δυνατή η κράτηση νέων ραντεβού σε αυτό το διάστημα.
+                </p>
+              ) : (
               <p>
                 Blocking <strong>{form.date}</strong> from <strong>{form.startTime}</strong> to <strong>{form.endTime}</strong>.
                 New appointments cannot be booked during this period.
               </p>
+              )}
               <p className="mt-1 font-bold">
-                Reason: {form.reason === 'OTHER' 
+                {t('Αιτία', 'Reason')}: {form.reason === 'OTHER' 
                   ? form.customReason || '—' 
                   : form.customReason 
-                    ? `${form.reason.replace('_', ' ')} - ${form.customReason}`
-                    : form.reason.replace('_', ' ')}
+                    ? `${previewReason} - ${form.customReason}`
+                    : previewReason}
               </p>
             </div>
           </div>
@@ -226,7 +241,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
         {/* Footer */}
         <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50 shrink-0">
           <button onClick={onClose} className="px-4 py-2.5 text-[12px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
-            Cancel
+            {t('Ακύρωση', 'Cancel')}
           </button>
           <button
             onClick={handleSubmit}
@@ -234,7 +249,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
             className="px-5 py-2.5 text-[12px] font-black bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            Block Slot
+            {t('Αποκλεισμός ώρας', 'Block Slot')}
           </button>
         </div>
       </div>

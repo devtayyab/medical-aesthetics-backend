@@ -947,6 +947,8 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
 
  <div className="h-6 w-[1px] bg-slate-200 mx-1" />
 
+ {/* Bulk import is for admins only (the server refuses it for every other role). */}
+ {isAdmin && (
  <Button
  variant="ghost"
  onClick={() => setShowBulkImport(true)}
@@ -956,6 +958,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  <Upload size={14} className="text-slate-400" />
  <span>Import</span>
  </Button>
+ )}
 
  {isAdmin && (
  <Button
@@ -1981,7 +1984,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  }
 
  {/* ── Bulk CSV Import Modal ── */}
- {showBulkImport && (
+ {showBulkImport && isAdmin && (
  <div className="fixed inset-0 bg-gray-900/70 backdrop-blur-sm flex items-center justify-center z-[1000] p-4 animate-in fade-in duration-200">
  <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
 

@@ -104,12 +104,17 @@ export class MailService {
     }
 
     const from = this.fromAddress;
-    const htmlBody = html || this.renderLayout(subject, this.textToHtml(text));
+    // "ses:no-track" switches off Amazon SES click tracking for a link (the awstrack.me
+    // redirect); other mail servers ignore the attribute.
+    const htmlBody = (html || this.renderLayout(subject, this.textToHtml(text))).replace(/<a(?=\s)(?![^>]*\sses:no-track)/gi, '<a ses:no-track');
 
     if (this.sesClient) {
       try {
         const command = new SendEmailCommand({
           Source: from,
+          // Open tracking is a setting of the SES configuration set; SES_CONFIGURATION_SET can name
+          // one that has tracking switched off.
+          ConfigurationSetName: this.configService.get<string>('SES_CONFIGURATION_SET') || undefined,
           Destination: { ToAddresses: [to] },
           ReplyToAddresses: this.replyToAddress ? [this.replyToAddress] : undefined,
           Message: {

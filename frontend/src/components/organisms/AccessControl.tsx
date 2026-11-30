@@ -4,6 +4,13 @@ import type { User, Clinic } from"@/types";
 import { adminAPI } from "@/services/api";
 import toast from "react-hot-toast";
 
+const formatLastLogin = (value: string | undefined | null, isGreek: boolean) => {
+ if (!value) return isGreek ? 'Ποτέ' : 'Never';
+ const date = new Date(value);
+ if (isNaN(date.getTime())) return isGreek ? 'Ποτέ' : 'Never';
+ return date.toLocaleString('el-GR', { timeZone: 'Europe/Athens', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+};
+
 interface AccessControlProps {
  users: User[];
  clinics: Clinic[];
@@ -257,6 +264,7 @@ export const AccessControl: React.FC<AccessControlProps> = ({
  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clinics</th>
  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sales Target</th>
+ <th className="hidden lg:table-cell px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{isGreek ? 'Τελευταία σύνδεση' : 'Last Login'}</th>
  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
  </tr>
@@ -264,7 +272,7 @@ export const AccessControl: React.FC<AccessControlProps> = ({
  <tbody className="bg-white divide-y divide-gray-200">
  {filteredUsers.length === 0 ? (
  <tr>
- <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
+ <td colSpan={8} className="px-6 py-8 text-center text-gray-500">
  No users found in this category.
  </td>
  </tr>
@@ -304,6 +312,9 @@ export const AccessControl: React.FC<AccessControlProps> = ({
  </td>
  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
  {user.role === 'salesperson' && user.monthlyTarget ? `€${user.monthlyTarget}` : '-'}
+ </td>
+ <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+ {formatLastLogin(user.lastLoginAt, isGreek)}
  </td>
  <td className="px-6 py-4 whitespace-nowrap text-right">
  <button
@@ -346,6 +357,9 @@ export const AccessControl: React.FC<AccessControlProps> = ({
  {editingUser.phone
  ? <a href={`tel:${editingUser.phone}`} className="font-medium hover:underline">{editingUser.phone}</a>
  : <span className="text-gray-400">{isGreek ? 'Δεν υπάρχει' : 'Not available'}</span>}
+ </div>
+ <div className="mt-1 text-gray-600">
+ <span className="text-gray-500">{isGreek ? 'Τελευταία σύνδεση:' : 'Last Login:'}</span> {formatLastLogin(editingUser.lastLoginAt, isGreek)}
  </div>
  </div>
  <div>

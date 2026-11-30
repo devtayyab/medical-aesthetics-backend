@@ -6,7 +6,8 @@ import toast from 'react-hot-toast';
 import type { RootState } from '@/store';
 import { bookingAPI } from '@/services/api';
 import { promptDialog } from '@/components/molecules/ConfirmDialog';
-import { LEGEND_STYLES, STRIPED_BACKGROUND } from './calendarRows';
+import { useLanguage } from '@/hooks/useLanguage';
+import { LEGEND_STYLES, STRIPED_BACKGROUND, cardStyleLabel } from './calendarRows';
 import { PendingList } from './PendingList';
 import { downloadXlsx, athensDateTime } from '@/utils/exportXlsx';
 
@@ -35,6 +36,8 @@ const DEFAULT_FILTERS: CalendarFilters = {
 
 export const AppointmentCalendar: React.FC = () => {
   const { user } = useSelector((state: RootState) => state.auth);
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const canSeeAll = isSuperAdmin || user?.role === 'admin' || user?.role === 'manager' || user?.role === 'salesperson';
 
@@ -252,15 +255,15 @@ export const AppointmentCalendar: React.FC = () => {
       setConfirmingId(apt.id);
       try {
         await bookingAPI.updateStatus(apt.id, 'CONFIRMED');
-        toast.success('Appointment confirmed.');
+        toast.success(isGreek ? 'Το ραντεβού επιβεβαιώθηκε.' : 'Appointment confirmed.');
         handleRefresh();
       } catch (err: any) {
-        toast.error(err?.response?.data?.message || 'Failed to confirm appointment.');
+        toast.error(err?.response?.data?.message || (isGreek ? 'Η επιβεβαίωση του ραντεβού απέτυχε.' : 'Failed to confirm appointment.'));
       } finally {
         setConfirmingId(null);
       }
     },
-    [handleRefresh],
+    [handleRefresh, isGreek],
   );
 
   // ── Card pop-up actions: Confirm · Cancel (Reschedule opens the appointment form) ──
@@ -271,15 +274,15 @@ export const AppointmentCalendar: React.FC = () => {
       setPopoverAction('confirm');
       try {
         await bookingAPI.updateStatus(apt.id, 'CONFIRMED');
-        toast.success('Appointment confirmed.');
+        toast.success(isGreek ? 'Το ραντεβού επιβεβαιώθηκε.' : 'Appointment confirmed.');
         handleRefresh();
       } catch (err: any) {
-        toast.error(err?.response?.data?.message || 'Failed to confirm appointment.');
+        toast.error(err?.response?.data?.message || (isGreek ? 'Η επιβεβαίωση του ραντεβού απέτυχε.' : 'Failed to confirm appointment.'));
       } finally {
         setPopoverAction(null);
       }
     },
-    [handleRefresh],
+    [handleRefresh, isGreek],
   );
 
   const handlePopoverCancel = useCallback(
@@ -288,26 +291,32 @@ export const AppointmentCalendar: React.FC = () => {
       const paid = Number(apt.amountPaid || 0) || Number(apt.advancePaymentAmount || 0);
       if (paid > 0) {
         handleAppointmentEdit(apt);
-        toast('This appointment is paid: cancel it from the form to decide about the refund.');
+        toast(
+          isGreek
+            ? 'Το ραντεβού έχει εξοφληθεί: ακυρώστε το από τη φόρμα, ώστε να αποφασίσετε για την επιστροφή χρημάτων.'
+            : 'This appointment is paid: cancel it from the form to decide about the refund.',
+        );
         return;
       }
       const reason = await promptDialog({
-        message: 'Cancellation reason (optional, visible to the client):',
+        message: isGreek
+          ? 'Λόγος ακύρωσης (προαιρετικός, ορατός στον πελάτη):'
+          : 'Cancellation reason (optional, visible to the client):',
         multiline: true,
       });
       if (reason === null) return;
       setPopoverAction('cancel');
       try {
         await bookingAPI.updateStatus(apt.id, 'CANCELLED', reason.trim() ? { reason: reason.trim() } : undefined);
-        toast.success('Appointment cancelled.');
+        toast.success(isGreek ? 'Το ραντεβού ακυρώθηκε.' : 'Appointment cancelled.');
         handleRefresh();
       } catch (err: any) {
-        toast.error(err?.response?.data?.message || 'Failed to cancel appointment.');
+        toast.error(err?.response?.data?.message || (isGreek ? 'Η ακύρωση του ραντεβού απέτυχε.' : 'Failed to cancel appointment.'));
       } finally {
         setPopoverAction(null);
       }
     },
-    [handleRefresh, handleAppointmentEdit],
+    [handleRefresh, handleAppointmentEdit, isGreek],
   );
 
   const handleModalSuccess = useCallback(() => {
@@ -348,13 +357,13 @@ export const AppointmentCalendar: React.FC = () => {
           a.id,
         ]),
       );
-      toast.success(`${list.length} appointments exported`);
+      toast.success(isGreek ? `Εξήχθησαν ${list.length} ραντεβού` : `${list.length} appointments exported`);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Export failed.');
+      toast.error(err?.response?.data?.message || (isGreek ? 'Η εξαγωγή απέτυχε.' : 'Export failed.'));
     } finally {
       setIsExporting(false);
     }
-  }, []);
+  }, [isGreek]);
 
   // ── Deep link from a notification / email: /crm/calendar?appointmentId=... ──
   // Jumps to the appointment's date and opens it (with the Confirm button when pending).
@@ -372,7 +381,7 @@ export const AppointmentCalendar: React.FC = () => {
         setViewDate(new Date(res.data.startTime));
         setLinkedAppointment({ computedPaymentStatus: 'UNPAID', colorIndex: 0, ...res.data });
       } catch (err: any) {
-        if (!cancelled) toast.error(err?.response?.data?.message || 'Appointment not found.');
+        if (!cancelled) toast.error(err?.response?.data?.message || (isGreek ? 'Το ραντεβού δεν βρέθηκε.' : 'Appointment not found.'));
       } finally {
         if (!cancelled) {
           const next = new URLSearchParams(searchParams);
@@ -436,35 +445,35 @@ export const AppointmentCalendar: React.FC = () => {
         <div className="bg-white border-b border-slate-100 px-4 py-2.5 flex items-center gap-3 overflow-x-auto">
           <StatBadge
             icon={<Calendar className="w-3.5 h-3.5" />}
-            label="Total"
+            label={t('Σύνολο', 'Total')}
             value={stats.total}
             bg="bg-slate-100"
             text="text-slate-700"
           />
           <StatBadge
             icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-            label="Confirmed"
+            label={t('Επιβεβαιωμένα', 'Confirmed')}
             value={stats.confirmed}
             bg="bg-emerald-100"
             text="text-emerald-700"
           />
           <StatBadge
             icon={<TrendingUp className="w-3.5 h-3.5" />}
-            label="Completed"
+            label={t('Ολοκληρωμένα', 'Completed')}
             value={stats.completed}
             bg="bg-purple-100"
             text="text-purple-700"
           />
           <StatBadge
             icon={<XCircle className="w-3.5 h-3.5" />}
-            label="Cancelled"
+            label={t('Ακυρωμένα', 'Cancelled')}
             value={stats.cancelled}
             bg="bg-red-100"
             text="text-red-700"
           />
           <StatBadge
             icon={<Clock className="w-3.5 h-3.5" />}
-            label="No Show"
+            label={t('Μη εμφάνιση', 'No Show')}
             value={stats.noShow}
             bg="bg-gray-100"
             text="text-gray-600"
@@ -480,16 +489,16 @@ export const AppointmentCalendar: React.FC = () => {
                   className="w-4 h-4 rounded"
                   style={{ background: s.bg, border: `1px ${s.dashed ? 'dashed' : 'solid'} ${s.border}` }}
                 />
-                {s.label}
+                {cardStyleLabel(s, isGreek)}
               </span>
             ))}
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
               <span className="w-4 h-4 rounded border border-slate-200" style={STRIPED_BACKGROUND} />
-              Blocked / Closed
+              {t('Αποκλεισμένο / Κλειστό', 'Blocked / Closed')}
             </span>
 
             <label className="ml-auto flex items-center gap-2 cursor-pointer select-none">
-              <span className="text-[11px] font-bold text-slate-700">Show Cancelled</span>
+              <span className="text-[11px] font-bold text-slate-700">{t('Εμφάνιση ακυρωμένων', 'Show Cancelled')}</span>
               <input
                 type="checkbox"
                 className="sr-only peer"

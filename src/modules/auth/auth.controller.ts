@@ -45,6 +45,7 @@ export class AuthController {
     }
     const requireCode = process.env.ENABLE_LOGIN_CODE === 'true';
     if (!requireCode) {
+      await this.authService.markLoggedIn(user.id);
       const session = await this.authService.login(user);
       return this.withCookies(req, res, session);
     }

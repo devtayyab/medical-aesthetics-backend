@@ -8,6 +8,16 @@ import { hasPermission } from '../../utils/rolePermissions';
 import { getClinicLocalDate, getClinicLocalTime } from '../../utils/clinicTime';
 
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_ABBR_EL = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
+// Greek labels for the statuses that had no translation (display only; the codes are unchanged).
+const EXTRA_STATUS_LABELS_EL: Record<string, string> = {
+  pending_payment: 'Σε αναμονή πληρωμής',
+  in_progress: 'Σε εξέλιξη',
+  arrived: 'Προσήλθε',
+  executed: 'Εκτελεσμένο',
+  rescheduled: 'Επαναπρογραμματισμένο',
+  deleted: 'Διαγραμμένο',
+};
 import { Calendar, Clock, User, Search, X } from 'lucide-react';
 import AppointmentExecutionModal from '../../components/clinic/AppointmentExecutionModal';
 import ClinicBookingModal from '../../components/clinic/ClinicBookingModal';
@@ -183,7 +193,7 @@ const AppointmentsPage: React.FC = () => {
  className="group h-12 px-6 bg-black text-white rounded-xl font-black uppercase text-[10px] tracking-widest hover:bg-[#CBFF38] hover:text-black transition-all shadow-lg flex items-center gap-3"
  >
  <Calendar className="transition-transform" size={16} />
- Book Appointment
+ {isGreek ? "Νέο ραντεβού" : "Book Appointment"}
  </button>
  )}
  </div>
@@ -239,11 +249,11 @@ const AppointmentsPage: React.FC = () => {
  onChange={(e) => setSelectedStatus(e.target.value)}
  className="h-11 px-4 bg-gray-50 border-none rounded-xl focus:ring-1 focus:ring-black font-black uppercase text-[9px] tracking-widest appearance-none cursor-pointer min-w-[140px]"
  >
- <option value="all">Status</option>
- <option value="pending">Pending</option>
- <option value="confirmed">Confirmed</option>
- <option value="completed">Completed</option>
- <option value="cancelled">Cancelled</option>
+ <option value="all">{isGreek ? "Κατάσταση" : "Status"}</option>
+ <option value="pending">{isGreek ? "Σε αναμονή" : "Pending"}</option>
+ <option value="confirmed">{isGreek ? "Επιβεβαιωμένο" : "Confirmed"}</option>
+ <option value="completed">{isGreek ? "Ολοκληρωμένο" : "Completed"}</option>
+ <option value="cancelled">{isGreek ? "Ακυρωμένο" : "Cancelled"}</option>
  </select>
 
  <input
@@ -261,7 +271,7 @@ const AppointmentsPage: React.FC = () => {
  }}
  className="h-11 px-5 border border-gray-100 text-gray-400 rounded-xl font-black uppercase text-[9px] tracking-widest hover:bg-black hover:text-[#CBFF38] transition-all"
  >
- Reset
+ {isGreek ? "Επαναφορά" : "Reset"}
  </button>
  </div>
 
@@ -269,15 +279,15 @@ const AppointmentsPage: React.FC = () => {
  {isLoading ? (
  <div className="flex flex-col items-center justify-center py-40 gap-4 bg-white rounded-[48px] shadow-sm border border-gray-100">
  <div className="size-10 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
- <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Loading appointments...</p>
+ <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Φόρτωση ραντεβού..." : "Loading appointments..."}</p>
  </div>
  ) : filteredAppointments.length === 0 ? (
  <div className="bg-white rounded-[40px] p-20 text-center border border-gray-100 shadow-sm">
  <div className="size-20 bg-gray-50 rounded-[32px] flex items-center justify-center mx-auto mb-6 text-gray-200">
  <Calendar size={32} />
  </div>
- <h3 className="text-xl font-black uppercase tracking-tighter text-gray-900 mb-2">No Appointments</h3>
- <p className="text-gray-400 font-medium mb-4">No appointments match your current filters.</p>
+ <h3 className="text-xl font-black uppercase tracking-tighter text-gray-900 mb-2">{isGreek ? "Δεν υπάρχουν ραντεβού" : "No Appointments"}</h3>
+ <p className="text-gray-400 font-medium mb-4">{isGreek ? "Κανένα ραντεβού δεν ταιριάζει με τα τρέχοντα φίλτρα." : "No appointments match your current filters."}</p>
  {activeTab === 'active' && counts.completed > 0 && (
  <button 
  onClick={() => setActiveTab('completed')}
@@ -302,6 +312,7 @@ const AppointmentsPage: React.FC = () => {
  key={appointment.id}
  appointment={appointment}
  user={user}
+ isGreek={isGreek}
  onConfirm={() => handleConfirm(appointment.id)}
  onCancel={() => handleCancel(appointment.id)}
  onExecute={() => handleExecute(appointment)}
@@ -314,7 +325,7 @@ const AppointmentsPage: React.FC = () => {
  setShowDetailModal(true);
  }}
  onNoShow={async () => {
- if (await confirmDialog(isGreek ? 'Σήμανση του πελάτη ως No Show;' : 'Mark this client as No Show?')) {
+ if (await confirmDialog(isGreek ? 'Σήμανση του πελάτη ως «Μη προσέλευση»;' : 'Mark this client as No Show?')) {
  await dispatch(updateAppointmentStatus({ id: appointment.id, status: AppointmentStatus.NO_SHOW }));
  }
  }}
@@ -396,7 +407,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
  {/* Time node */}
  <div className="flex flex-col items-center justify-center size-16 bg-red-500 rounded-xl text-white shrink-0 ml-4 my-5">
  <span className="text-[7px] font-black uppercase tracking-widest opacity-70">
- {startTime.toLocaleDateString([], { month: 'short' })}
+ {startTime.toLocaleDateString(isGreek ? 'el-GR' : [], { month: 'short' })}
  </span>
  <span className="text-xl font-black tracking-tighter leading-none my-0.5">
  {startTime.getDate()}
@@ -408,7 +419,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
  <div className="flex-1 min-w-0 py-5 px-4 md:px-0">
  <div className="flex items-center gap-2 mb-2">
  <span className="px-2 py-0.5 rounded-full text-[7px] font-black uppercase tracking-widest border bg-red-500 text-white border-red-500">
- Blocked
+ {isGreek ? "Αποκλεισμένο" : "Blocked"}
  </span>
  <span className="text-[8px] font-black text-red-300 uppercase tracking-widest">
  #{appointment.id.slice(0, 8)}
@@ -416,7 +427,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
  </div>
 
  <h4 className="text-base font-black uppercase tracking-tighter text-red-700 mb-1">
- 🚫 Blocked Time
+ 🚫 {isGreek ? "Αποκλεισμένη ώρα" : "Blocked Time"}
  </h4>
 
  <p className="text-xs text-red-500 font-semibold">
@@ -433,7 +444,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
  onClick={onOverview}
  className="h-9 px-4 bg-red-100 text-red-600 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all"
  >
- Details
+ {isGreek ? "Λεπτομέρειες" : "Details"}
  </button>
  </div>
  </div>
@@ -459,7 +470,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
  {/* Temporal Node */}
  <div className="flex flex-col items-center justify-center size-16 bg-black rounded-xl text-[#CBFF38] shrink-0 group-hover:scale-105 transition-transform ml-4 my-5">
  <span className="text-[7px] font-black uppercase tracking-widest opacity-60">
- {MONTH_ABBR[parseInt(getClinicLocalDate(appointment.startTime, (appointment as any).clinic?.timezone).slice(5, 7), 10) - 1]}
+ {(isGreek ? MONTH_ABBR_EL : MONTH_ABBR)[parseInt(getClinicLocalDate(appointment.startTime, (appointment as any).clinic?.timezone).slice(5, 7), 10) - 1]}
  </span>
  <span className="text-xl font-black tracking-tighter leading-none my-0.5">
  {parseInt(getClinicLocalDate(appointment.startTime, (appointment as any).clinic?.timezone).slice(8, 10), 10)}
@@ -486,6 +497,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
     if (s === 'completed') return isGreek ? 'Ολοκληρωμένο' : 'Completed';
     if (s === 'cancelled') return isGreek ? 'Ακυρωμένο' : 'Cancelled';
     if (s === 'no_show') return isGreek ? 'Μη προσέλευση' : 'No Show';
+    if (isGreek && EXTRA_STATUS_LABELS_EL[s]) return EXTRA_STATUS_LABELS_EL[s];
     return appointment.status.replace('_', ' ');
   })()}
  </span>
@@ -543,7 +555,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
  <>
  {status === 'pending' && hasPermission(user?.role, 'canConfirmAppointments') && (
  <button onClick={onConfirm} className="h-9 px-4 bg-black text-[#CBFF38] rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-[#CBFF38] hover:text-black transition-all">
- Confirm
+ {isGreek ? "Επιβεβαίωση" : "Confirm"}
  </button>
  )}
  {/* Complete / execute / payment only from the appointment start time */}
@@ -577,7 +589,7 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
  </>
  )}
  <button onClick={onOverview} className="h-9 px-4 bg-gray-100 text-gray-600 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-black hover:text-white transition-all">
- Overview
+ {isGreek ? "Προβολή" : "Overview"}
  </button>
  </div>
  </div>

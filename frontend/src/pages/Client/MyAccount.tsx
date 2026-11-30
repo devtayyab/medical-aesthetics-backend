@@ -142,8 +142,8 @@ export const MyAccount: React.FC = () => {
             </div>
             <div>
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-black uppercase tracking-tight text-gray-900 leading-none">
-                {isGreek ? "HELLO," : "HELLO,"}{" "}
-                <span className="text-[#84cc16] sm:text-[#a3e635]">{user?.firstName || (isGreek ? "ΜΕΛΟΣ" : "MEMBER")}</span>
+                {isGreek ? "Γεια σας," : "HELLO,"}{" "}
+                <span className="text-[#84cc16] sm:text-[#a3e635]">{user?.firstName || (isGreek ? "Μέλος" : "MEMBER")}</span>
               </h1>
               <p className="text-gray-500 mt-2 font-bold text-xs sm:text-[13px] uppercase tracking-[0.16em] flex items-center gap-2">
                 <span className="size-2 rounded-full bg-[#CBFF38] shrink-0 shadow-xs" />

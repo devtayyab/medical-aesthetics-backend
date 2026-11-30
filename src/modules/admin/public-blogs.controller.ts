@@ -10,7 +10,7 @@ export class PublicBlogsController {
     @Get('categories')
     @ApiOperation({ summary: 'Get all public blog categories' })
     getCategories() {
-        return this.blogsService.getCategories();
+        return this.blogsService.getPublicCategories();
     }
 
     @Get('posts')

@@ -709,8 +709,9 @@ export const Header: React.FC = () => {
  {isAuthenticated && (
  <div className="md:hidden relative mr-2">
  <button
+ data-notification-bell
  className={`group ${notificationButtonStyle}`}
- onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+ onClick={() => setIsNotificationsOpen((open) => !open)}
  >
  <Bell
  size={20}
@@ -734,8 +735,9 @@ export const Header: React.FC = () => {
  <>
  <div className="relative">
  <button
+ data-notification-bell
  className={`group ${notificationButtonStyle}`}
- onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+ onClick={() => setIsNotificationsOpen((open) => !open)}
  >
  <Bell
  size={20}

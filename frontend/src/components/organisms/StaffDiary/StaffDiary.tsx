@@ -30,15 +30,17 @@ import { Button } from '@/components/atoms/Button/Button';
 import { crmAPI, clinicsAPI, bookingAPI, adminAPI } from '@/services/api';
 import { getClinicLocalDate } from '@/utils/clinicTime';
 import toast from 'react-hot-toast';
+import { el as elLocale } from 'date-fns/locale';
+import { useLanguage } from '@/hooks/useLanguage';
 
-const statusLabels: Record<string, { label: string, color: string, icon: any }> = {
-    PENDING: { label: 'Booked', color: 'bg-blue-100 text-blue-700 border-blue-200', icon: Clock },
-    CONFIRMED: { label: 'Confirmed', color: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
-    ARRIVED: { label: 'Arrived', color: 'bg-indigo-100 text-indigo-700 border-indigo-200', icon: User },
-    IN_PROGRESS: { label: 'Started', color: 'bg-purple-100 text-purple-700 border-purple-200', icon: Scissors },
-    NO_SHOW: { label: 'No-show', color: 'bg-orange-100 text-orange-700 border-orange-200', icon: AlertCircle },
-    CANCELLED: { label: 'Cancelled', color: 'bg-red-100 text-red-700 border-red-200', icon: XCircle },
-    COMPLETED: { label: 'Done', color: 'bg-gray-100 text-gray-700 border-gray-200', icon: CheckCircle2 },
+const statusLabels: Record<string, { label: string, labelEl: string, color: string, icon: any }> = {
+    PENDING: { label: 'Booked', labelEl: 'Κλεισμένο', color: 'bg-blue-100 text-blue-700 border-blue-200', icon: Clock },
+    CONFIRMED: { label: 'Confirmed', labelEl: 'Επιβεβαιωμένο', color: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
+    ARRIVED: { label: 'Arrived', labelEl: 'Προσήλθε', color: 'bg-indigo-100 text-indigo-700 border-indigo-200', icon: User },
+    IN_PROGRESS: { label: 'Started', labelEl: 'Σε εξέλιξη', color: 'bg-purple-100 text-purple-700 border-purple-200', icon: Scissors },
+    NO_SHOW: { label: 'No-show', labelEl: 'Μη προσέλευση', color: 'bg-orange-100 text-orange-700 border-orange-200', icon: AlertCircle },
+    CANCELLED: { label: 'Cancelled', labelEl: 'Ακυρωμένο', color: 'bg-red-100 text-red-700 border-red-200', icon: XCircle },
+    COMPLETED: { label: 'Done', labelEl: 'Ολοκληρωμένο', color: 'bg-gray-100 text-gray-700 border-gray-200', icon: CheckCircle2 },
 };
 
 // Sanitize timezone: the DB may store the literal string "null" which must be treated as missing.
@@ -122,6 +124,12 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
     const { availability } = useSelector((state: RootState) => state.clinic);
     const { user } = useSelector((state: RootState) => state.auth);
     const { clients, staff } = useSelector((state: RootState) => state.clinic);
+    const { isGreek } = useLanguage();
+    const t = (el: string, en: string) => (isGreek ? el : en);
+    // Display-only date formatting (Greek names/order in Greek mode); never used for keys or API values.
+    const dfLocale = isGreek ? { locale: elLocale } : undefined;
+    const dayMonthFmt = isGreek ? 'd MMM' : 'MMM d';
+    const weekdayDayMonthFmt = isGreek ? 'EEEE, d MMM' : 'EEEE, MMM d';
 
 
     const [viewDate, setViewDate] = useState(new Date());
@@ -435,13 +443,13 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
             setWizardTime("10:00");
         } catch (error) {
             console.error(error);
-            toast.error("Failed to book appointment.");
+            toast.error(t("Η κράτηση του ραντεβού απέτυχε.", "Failed to book appointment."));
         }
     };
 
     const handleStatusUpdate = async (id: string, st: string) => {
         if (selectedApt?.status === 'COMPLETED' || selectedApt?.status === 'EXECUTED') {
-            toast.error("Completed appointments are locked and cannot be modified.");
+            toast.error(t("Τα ολοκληρωμένα ραντεβού είναι κλειδωμένα και δεν μπορούν να τροποποιηθούν.", "Completed appointments are locked and cannot be modified."));
             return;
         }
         if (st === 'COMPLETED') {
@@ -468,10 +476,10 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
             setIsPaymentPrompt(false);
             setIsDetailDrawerOpen(false);
             dispatch(fetchClinicAppointments(currentFilters));
-            toast.success("Confirmed — client will pay at venue!");
+            toast.success(t("Επιβεβαιώθηκε — ο πελάτης θα πληρώσει στην κλινική!", "Confirmed — client will pay at venue!"));
         } catch (err) {
             console.error(err);
-            toast.error("Failed to record. Please verify connection.");
+            toast.error(t("Η καταχώριση απέτυχε. Ελέγξτε τη σύνδεσή σας.", "Failed to record. Please verify connection."));
         }
     };
 
@@ -495,10 +503,10 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
             setIsPaymentPrompt(false);
             setIsDetailDrawerOpen(false);
             dispatch(fetchClinicAppointments(currentFilters));
-            toast.success("Cash collected — appointment completed!");
+            toast.success(t("Εισπράχθηκαν μετρητά — το ραντεβού ολοκληρώθηκε!", "Cash collected — appointment completed!"));
         } catch (err) {
             console.error(err);
-            toast.error("Checkout incomplete. Please verify amount and connection.");
+            toast.error(t("Η ολοκλήρωση της πληρωμής απέτυχε. Ελέγξτε το ποσό και τη σύνδεσή σας.", "Checkout incomplete. Please verify amount and connection."));
         }
     };
 
@@ -522,10 +530,10 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
             setIsPaymentPrompt(false);
             setIsDetailDrawerOpen(false);
             dispatch(fetchClinicAppointments(currentFilters));
-            toast.success("Card payment recorded — appointment completed!");
+            toast.success(t("Η πληρωμή με κάρτα καταχωρίστηκε — το ραντεβού ολοκληρώθηκε!", "Card payment recorded — appointment completed!"));
         } catch (err) {
             console.error(err);
-            toast.error("Checkout incomplete. Please verify amount and connection.");
+            toast.error(t("Η ολοκλήρωση της πληρωμής απέτυχε. Ελέγξτε το ποσό και τη σύνδεσή σας.", "Checkout incomplete. Please verify amount and connection."));
         }
     };
 
@@ -551,10 +559,10 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
     };
 
     const handleUnblockSlot = async (slotId: string) => {
-        if (!(await confirmDialog({ message: "Are you sure you want to remove this blocked time?", danger: true }))) return;
+        if (!(await confirmDialog({ message: t("Είστε βέβαιοι ότι θέλετε να καταργήσετε αυτή την αποκλεισμένη ώρα;", "Are you sure you want to remove this blocked time?"), danger: true }))) return;
         try {
             await adminAPI.unblockSlot(slotId);
-            toast.success("Time slot unblocked successfully!");
+            toast.success(t("Ο αποκλεισμός της ώρας καταργήθηκε επιτυχώς!", "Time slot unblocked successfully!"));
             // Refresh appointments
             dispatch(fetchClinicAppointments(currentFilters));
             // Refresh availability if a clinic is selected
@@ -566,7 +574,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                 } as any));
             }
         } catch (err: any) {
-            toast.error(err.response?.data?.message || "Failed to unblock slot");
+            toast.error(err.response?.data?.message || t("Η κατάργηση του αποκλεισμού απέτυχε", "Failed to unblock slot"));
             console.error("Failed to unblock slot", err);
         }
     };
@@ -577,8 +585,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
             {/* Team List Sidebar - Visible for Managers and Salespeople (to see all) */}
             <div className="w-48 bg-white border-r border-gray-100 flex flex-col hidden lg:flex">
                 <div className="p-4 border-b border-gray-100 bg-gray-50/50">
-                    <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">MY SCHEDULE</h3>
-                    <p className="text-[9px] text-gray-500 font-bold uppercase">{(staff || []).length + 1} ACTIVE</p>
+                    <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">{t('Το πρόγραμμά μου', 'MY SCHEDULE')}</h3>
+                    <p className="text-[9px] text-gray-500 font-bold uppercase">{(staff || []).length + 1} {t('Ενεργοί', 'ACTIVE')}</p>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar">
 
@@ -591,7 +599,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                 <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] ${selectedProviderId === 'all' ? 'bg-indigo-400' : 'bg-indigo-100'}`}>
                                     <Users className={`w-3 h-3 ${selectedProviderId === 'all' ? 'text-white' : 'text-indigo-600'}`} />
                                 </div>
-                                <span className="text-xs truncate">Full Roster</span>
+                                <span className="text-xs truncate">{t('Όλο το προσωπικό', 'Full Roster')}</span>
                             </div>
 
                             {(staff || []).filter(s => s.id !== user?.id).map(s => (
@@ -613,7 +621,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                         className={`p-2 rounded-lg cursor-pointer transition-all flex items-center gap-2 group ${selectedProviderId === user?.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100 font-black' : 'hover:bg-gray-50 text-gray-500 font-medium'}`}
                     >
                         <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] ${selectedProviderId === user?.id ? 'bg-indigo-400' : 'bg-indigo-100'}`}>{user?.firstName?.[0]}</div>
-                        <span className="text-xs truncate">Me</span>
+                        <span className="text-xs truncate">{t('Εγώ', 'Me')}</span>
                     </div>
                 </div>
             </div>
@@ -628,10 +636,10 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             </div>
                             <div>
                                 <h1 className="text-lg lg:text-xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-                                    Clinic Schedule
+                                    {t('Πρόγραμμα κλινικής', 'Clinic Schedule')}
                                     <span className="hidden sm:inline-block text-[8px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-black">LIVE</span>
                                 </h1>
-                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Operations & Schedule</p>
+                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">{t('Λειτουργία & Πρόγραμμα', 'Operations & Schedule')}</p>
                             </div>
                         </div>
 
@@ -642,8 +650,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                 </Button>
                                 <span className="text-[11px] font-black text-gray-700 min-w-[120px] text-center uppercase">
                                     {viewMode === 'week'
-                                        ? `${format(weekDays[0], 'MMM d')} - ${format(weekDays[weekDays.length - 1], 'MMM d')}`
-                                        : format(viewDate, 'EEEE, MMM d')}
+                                        ? `${format(weekDays[0], dayMonthFmt, dfLocale)} - ${format(weekDays[weekDays.length - 1], dayMonthFmt, dfLocale)}`
+                                        : format(viewDate, weekdayDayMonthFmt, dfLocale)}
                                 </span>
                                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setViewDate(d => viewMode === 'week' ? addWeeks(d, 1) : addDays(d, 1))}>
                                     <ChevronRight className="w-4 h-4" />
@@ -657,7 +665,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     className="w-full bg-gray-50 border border-gray-100 text-gray-900 rounded-lg px-3 py-2 text-[10px] font-black uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all cursor-pointer appearance-none pr-8"
                                     style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236366f1' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: `right 0.5rem center`, backgroundRepeat: `no-repeat`, backgroundSize: `1.2em 1.2em` }}
                                 >
-                                    <option value="all">Global (All Clinics)</option>
+                                    <option value="all">{t('Όλες οι κλινικές', 'Global (All Clinics)')}</option>
                                     {availableClinics.map(c => (
                                         <option key={c.id} value={c.id}>{c.name}</option>
                                     ))}
@@ -665,12 +673,12 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             </div>
 
                             <div className="flex gap-1 items-center bg-gray-100 p-1 rounded-lg">
-                                <button onClick={() => setViewMode('day')} className={`px-3 py-1.5 text-[10px] font-black uppercase rounded-md transition-all ${viewMode === 'day' ? 'bg-white shadow-sm text-indigo-600 px-4' : 'text-gray-400'}`}>Day</button>
-                                <button onClick={() => setViewMode('week')} className={`px-3 py-1.5 text-[10px] font-black uppercase rounded-md transition-all ${viewMode === 'week' ? 'bg-white shadow-sm text-indigo-600 px-4' : 'text-gray-400'}`}>Week</button>
+                                <button onClick={() => setViewMode('day')} className={`px-3 py-1.5 text-[10px] font-black uppercase rounded-md transition-all ${viewMode === 'day' ? 'bg-white shadow-sm text-indigo-600 px-4' : 'text-gray-400'}`}>{t('Ημέρα', 'Day')}</button>
+                                <button onClick={() => setViewMode('week')} className={`px-3 py-1.5 text-[10px] font-black uppercase rounded-md transition-all ${viewMode === 'week' ? 'bg-white shadow-sm text-indigo-600 px-4' : 'text-gray-400'}`}>{t('Εβδομάδα', 'Week')}</button>
                             </div>
 
                             <Button onClick={() => handleOpenWizard()} className="bg-black text-[#CBFF38] hover:bg-zinc-800 font-black uppercase text-[10px] h-10 px-4 gap-2 shadow-xl shadow-lime-500/10 border-0">
-                                <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Apt</span>
+                                <Plus className="w-4 h-4" /> <span className="hidden sm:inline">{t('Νέο ραντεβού', 'Add Apt')}</span>
                             </Button>
                         </div>
                     </div>
@@ -679,23 +687,23 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                 {/* Weekly Stats Header */}
                 <div className="bg-white border-b border-gray-100 px-4 lg:px-6 py-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                     <div className="flex flex-col p-2 bg-gray-50 rounded-lg border border-gray-100">
-                        <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1">Booked</span>
+                        <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1">{t('Κλεισμένα', 'Booked')}</span>
                         <span className="text-sm font-black text-gray-900 leading-none">{weeklyStats.booked}</span>
                     </div>
                     <div className="flex flex-col p-2 bg-emerald-50 rounded-lg border border-emerald-100">
-                        <span className="text-[8px] font-black text-emerald-600 uppercase tracking-widest mb-1">Done</span>
+                        <span className="text-[8px] font-black text-emerald-600 uppercase tracking-widest mb-1">{t('Ολοκληρωμένα', 'Done')}</span>
                         <span className="text-sm font-black text-emerald-700 leading-none">{weeklyStats.done}</span>
                     </div>
                     <div className="flex flex-col p-2 bg-orange-50 rounded-lg border border-orange-100">
-                        <span className="text-[8px] font-black text-orange-600 uppercase tracking-widest mb-1">No-show</span>
+                        <span className="text-[8px] font-black text-orange-600 uppercase tracking-widest mb-1">{t('Μη προσέλευση', 'No-show')}</span>
                         <span className="text-sm font-black text-orange-700 leading-none">{weeklyStats.noShow}</span>
                     </div>
                     <div className="flex flex-col p-2 bg-red-50 rounded-lg border border-red-100">
-                        <span className="text-[8px] font-black text-red-600 uppercase tracking-widest mb-1">Canceled</span>
+                        <span className="text-[8px] font-black text-red-600 uppercase tracking-widest mb-1">{t('Ακυρωμένα', 'Canceled')}</span>
                         <span className="text-sm font-black text-red-700 leading-none">{weeklyStats.cancelled}</span>
                     </div>
                     <div className="flex flex-col p-2 bg-blue-50 rounded-lg border border-blue-100">
-                        <span className="text-[8px] font-black text-blue-600 uppercase tracking-widest mb-1">Returned</span>
+                        <span className="text-[8px] font-black text-blue-600 uppercase tracking-widest mb-1">{t('Επανερχόμενοι', 'Returned')}</span>
                         <span className="text-sm font-black text-blue-700 leading-none">{weeklyStats.returned}</span>
                     </div>
                 </div>
@@ -716,7 +724,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                         {weekDays.map(day => (
                             <div key={day.toISOString()} className={`relative border-r border-gray-100 ${isToday(day) ? 'bg-indigo-50/20' : ''}`}>
                                 <div className="h-12 border-b border-gray-100 flex flex-col items-center justify-center sticky top-0 bg-white/95 backdrop-blur-sm z-10">
-                                    <span className={`text-[10px] font-bold uppercase ${isToday(day) ? 'text-indigo-600' : 'text-gray-500'}`}>{format(day, 'EEE')}</span>
+                                    <span className={`text-[10px] font-bold uppercase ${isToday(day) ? 'text-indigo-600' : 'text-gray-500'}`}>{format(day, 'EEE', dfLocale)}</span>
                                     <span className={`text-base font-black ${isToday(day) ? 'text-indigo-700' : 'text-gray-900'}`}>{format(day, 'd')}</span>
                                 </div>
                                 <div className="relative h-[1536px]"> {/* 24 * 64px = 1536px */}
@@ -743,7 +751,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                             >
                                                 {isClosed && hour === 12 && (
                                                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                                        <span className="text-[10px] font-bold text-gray-400 rotate-[-15deg] uppercase tracking-widest">Closed</span>
+                                                        <span className="text-[10px] font-bold text-gray-400 rotate-[-15deg] uppercase tracking-widest">{t('Κλειστά', 'Closed')}</span>
                                                     </div>
                                                 )}
                                             </div>
@@ -790,11 +798,11 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                     onClick={(e) => { e.stopPropagation(); handleUnblockSlot(apt.id); }}
                                                     className="absolute left-1 right-1 rounded-md border-2 border-dashed border-orange-200 bg-orange-50/40 z-10 flex items-center justify-center overflow-hidden cursor-pointer hover:bg-orange-100/50 hover:border-orange-300 transition-all group"
                                                     style={{ top, height }}
-                                                    title={`Blocked: ${apt.displayName || apt.serviceName || 'No reason'}. Click to unblock.`}
+                                                    title={t(`Αποκλεισμένο: ${apt.displayName || apt.serviceName || 'Χωρίς αιτιολογία'}. Κάντε κλικ για κατάργηση του αποκλεισμού.`, `Blocked: ${apt.displayName || apt.serviceName || 'No reason'}. Click to unblock.`)}
                                                 >
                                                     <div className="flex flex-col items-center justify-center p-1 text-center">
-                                                        <span className="text-[8px] font-black text-orange-600 uppercase tracking-tighter leading-none">BLOCKED</span>
-                                                        {height > 40 && <span className="text-[7px] font-bold text-orange-500/70 truncate w-full px-1">{apt.displayName || apt.serviceName || 'Unavailable'}</span>}
+                                                        <span className="text-[8px] font-black text-orange-600 uppercase tracking-tighter leading-none">{t('Αποκλεισμένο', 'BLOCKED')}</span>
+                                                        {height > 40 && <span className="text-[7px] font-bold text-orange-500/70 truncate w-full px-1">{apt.displayName || apt.serviceName || t('Μη διαθέσιμο', 'Unavailable')}</span>}
                                                     </div>
                                                     <button
                                                         onClick={(e) => {
@@ -802,7 +810,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                             handleUnblockSlot(apt.id);
                                                         }}
                                                         className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded-md text-orange-600 hover:text-red-600 hover:bg-orange-100/80 transition-all z-20 opacity-70 group-hover:opacity-100"
-                                                        title="Delete blocked time"
+                                                        title={t('Διαγραφή αποκλεισμένης ώρας', 'Delete blocked time')}
                                                     >
                                                         <Trash2 size={12} className="stroke-[2.5]" />
                                                     </button>
@@ -824,12 +832,12 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                             <Clock size={12} strokeWidth={3} />
                                                             <span className="text-[10px] font-black">{formatClinicTime(apt.startTime, apt.clinic?.timezone)} – {formatClinicTime(apt.endTime, apt.clinic?.timezone)}</span>
                                                         </div>
-                                                        <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full ${style.color.split(' ')[0]} ${style.color.split(' ')[1]}`}>{style.label}</span>
+                                                        <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full ${style.color.split(' ')[0]} ${style.color.split(' ')[1]}`}>{isGreek ? style.labelEl : style.label}</span>
                                                     </div>
                                                     <div className="space-y-1">
                                                         <p className="text-xs font-black text-gray-900">{apt.client?.firstName} {apt.client?.lastName}</p>
                                                         <p className="text-[10px] text-gray-500 flex items-center gap-1 leading-none mb-2">
-                                                            <Phone size={10} className="text-gray-400" /> {apt.client?.phone || 'No phone'}
+                                                            <Phone size={10} className="text-gray-400" /> {apt.client?.phone || t('Χωρίς τηλέφωνο', 'No phone')}
                                                         </p>
                                                         <div className="flex justify-between items-center text-[10px] text-gray-700 font-bold bg-gray-50 p-2 rounded-lg border border-gray-100">
                                                             <span className="truncate w-2/3">{apt.additionalServiceIds?.length > 0 ? `${apt.service?.treatment?.name || apt.service?.name} + ${apt.additionalServiceIds.length}` : (apt.service?.treatment?.name || apt.service?.name)}</span>
@@ -842,7 +850,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                     <span className={`text-[10px] font-bold opacity-75`}>{formatClinicTime(apt.startTime, apt.clinic?.timezone)}</span>
                                                     <span className="text-[10px] font-black leading-tight flex-1">
                                                         {apt.client?.firstName} {apt.client?.lastName}
-                                                        {(apt as any).isReturned && <span className="ml-1 text-[7px] px-1 rounded bg-black/10 font-black">RET</span>}
+                                                        {(apt as any).isReturned && <span className="ml-1 text-[7px] px-1 rounded bg-black/10 font-black">{t('ΕΠΑΝ', 'RET')}</span>}
                                                     </span>
                                                 </div>
                                             </div>
@@ -873,16 +881,16 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                 <div className="fixed top-0 right-0 w-full sm:w-[450px] h-screen bg-white border-l border-slate-200 shadow-[-10px_0_50px_rgba(0,0,0,0.1)] flex flex-col z-[1000] animate-in slide-in-from-right transition-all duration-300">
                     <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50">
                         <div className="flex flex-col">
-                            <h2 className="text-lg font-black text-gray-900 leading-none">New Booking</h2>
-                            <span className="text-[10px] font-bold text-gray-400 mt-1 uppercase tracking-widest">Wizard Step {wizardStep} of 2</span>
+                            <h2 className="text-lg font-black text-gray-900 leading-none">{t('Νέα κράτηση', 'New Booking')}</h2>
+                            <span className="text-[10px] font-bold text-gray-400 mt-1 uppercase tracking-widest">{t(`Βήμα ${wizardStep} από 2`, `Wizard Step ${wizardStep} of 2`)}</span>
                         </div>
                         <button onClick={() => setIsAddWizardOpen(false)} className="p-1 text-gray-400 hover:text-red-500 rounded hover:bg-gray-100"><X size={20} /></button>
                     </div>
 
                     <div className="flex px-5 py-3 border-b border-gray-100 bg-white items-center text-[10px] font-black text-gray-400 gap-2 uppercase tracking-widest">
-                        <span className={wizardStep === 1 ? 'text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100' : 'px-2'}>01. Identity</span>
+                        <span className={wizardStep === 1 ? 'text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100' : 'px-2'}>{t('01. Στοιχεία', '01. Identity')}</span>
                         <div className="h-[1px] w-4 bg-slate-200"></div>
-                        <span className={wizardStep === 2 ? 'text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100' : 'px-2'}>02. Logistics</span>
+                        <span className={wizardStep === 2 ? 'text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100' : 'px-2'}>{t('02. Προγραμματισμός', '02. Logistics')}</span>
                     </div>
 
                     <div className="flex-1 overflow-y-auto custom-scrollbar">
@@ -891,10 +899,10 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                 {/* Section 1: Client Selection */}
                                 <div className="p-5 space-y-4 bg-slate-50/50">
                                     <div className="flex items-center justify-between mb-1">
-                                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-[0.15em]">Patient Profile</label>
+                                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-[0.15em]">{t('Προφίλ ασθενούς', 'Patient Profile')}</label>
                                         <div className="flex gap-1 p-0.5 bg-slate-200 rounded-lg">
-                                            <button onClick={() => setIsWalkIn(false)} className={`text-[9px] font-black px-3 py-1.5 rounded-md transition-all ${!isWalkIn ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}>EXISTING</button>
-                                            <button onClick={() => setIsWalkIn(true)} className={`text-[9px] font-black px-3 py-1.5 rounded-md transition-all ${isWalkIn ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}>WALK-IN</button>
+                                            <button onClick={() => setIsWalkIn(false)} className={`text-[9px] font-black px-3 py-1.5 rounded-md transition-all ${!isWalkIn ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}>{t('ΥΠΑΡΧΩΝ', 'EXISTING')}</button>
+                                            <button onClick={() => setIsWalkIn(true)} className={`text-[9px] font-black px-3 py-1.5 rounded-md transition-all ${isWalkIn ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}>{t('ΕΚΤΑΚΤΟΣ', 'WALK-IN')}</button>
                                         </div>
                                     </div>
 
@@ -904,7 +912,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 group-focus-within:text-indigo-500 transition-colors" />
                                                 <input
                                                     type="text"
-                                                    placeholder="Search database..."
+                                                    placeholder={t('Αναζήτηση στη βάση...', 'Search database...')}
                                                     className="w-full pl-10 pr-4 py-2.5 border-none rounded-xl text-sm bg-white shadow-sm focus:ring-2 focus:ring-indigo-100 transition-all font-bold placeholder:text-slate-300"
                                                     value={searchQuery}
                                                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -912,8 +920,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                             </div>
                                             <div className="space-y-2 max-h-[180px] overflow-y-auto pr-2 custom-scrollbar">
                                                 <div className="flex items-center justify-between px-1">
-                                                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Matching Records</p>
-                                                    <span className="text-[9px] font-bold text-slate-300">{clients.length} found</span>
+                                                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">{t('Αποτελέσματα', 'Matching Records')}</p>
+                                                    <span className="text-[9px] font-bold text-slate-300">{clients.length} {t('βρέθηκαν', 'found')}</span>
                                                 </div>
                                                 {clients.map(lead => (
                                                     <div
@@ -927,25 +935,25 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                             </div>
                                                             <div>
                                                                 <p className="font-black text-slate-900 text-xs leading-none mb-1">{lead.firstName} {lead.lastName}</p>
-                                                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tighter">{lead.phone || lead.email || 'No contact info'}</p>
+                                                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-tighter">{lead.phone || lead.email || t('Χωρίς στοιχεία επικοινωνίας', 'No contact info')}</p>
                                                             </div>
                                                         </div>
                                                         {wizardClient?.id === lead.id && <CheckCircle2 size={12} className="text-indigo-600" />}
                                                     </div>
                                                 ))}
-                                                {clients.length === 0 && searchQuery && <p className="text-[10px] text-center text-slate-400 py-4 font-bold uppercase">No Matches Found</p>}
+                                                {clients.length === 0 && searchQuery && <p className="text-[10px] text-center text-slate-400 py-4 font-bold uppercase">{t('Δεν βρέθηκαν αποτελέσματα', 'No Matches Found')}</p>}
                                             </div>
                                         </div>
                                     ) : (
                                         <div className="space-y-3 bg-white p-4 rounded-xl shadow-sm">
                                             <div className="grid grid-cols-2 gap-2">
-                                                <input type="text" placeholder="First Name *" value={walkInForm.firstName} onChange={(e) => setWalkInForm({ ...walkInForm, firstName: e.target.value })} className="w-full p-2.5 border border-slate-100 rounded-lg text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none font-bold" />
-                                                <input type="text" placeholder="Last Name" value={walkInForm.lastName} onChange={(e) => setWalkInForm({ ...walkInForm, lastName: e.target.value })} className="w-full p-2.5 border border-slate-100 rounded-lg text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none font-bold" />
+                                                <input type="text" placeholder={t('Όνομα *', 'First Name *')} value={walkInForm.firstName} onChange={(e) => setWalkInForm({ ...walkInForm, firstName: e.target.value })} className="w-full p-2.5 border border-slate-100 rounded-lg text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none font-bold" />
+                                                <input type="text" placeholder={t('Επώνυμο', 'Last Name')} value={walkInForm.lastName} onChange={(e) => setWalkInForm({ ...walkInForm, lastName: e.target.value })} className="w-full p-2.5 border border-slate-100 rounded-lg text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-100 outline-none font-bold" />
                                             </div>
                                             <PhoneInput
                                                 value={walkInForm.phone}
                                                 onChange={(val) => setWalkInForm({ ...walkInForm, phone: val })}
-                                                label="Phone Number *"
+                                                label={t('Τηλέφωνο *', 'Phone Number *')}
                                                 defaultCountry="GR"
                                             />
                                         </div>
@@ -956,13 +964,13 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                 <div className="flex-1 p-5 space-y-4">
                                     <div className="space-y-3">
                                         <div className="flex items-center justify-between">
-                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-[0.15em]">Service Logic</label>
+                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-[0.15em]">{t('Επιλογή υπηρεσίας', 'Service Logic')}</label>
                                             <div
                                                 className="px-3 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-[10px] font-black cursor-pointer flex items-center gap-1.5 transition-all"
                                                 onClick={() => setIsClinicDropdownOpen(!isClinicDropdownOpen)}
                                             >
                                                 <MapPin size={10} />
-                                                <span className="truncate max-w-[100px]">{wizardClinic?.name || 'Switch Clinic'}</span>
+                                                <span className="truncate max-w-[100px]">{wizardClinic?.name || t('Αλλαγή κλινικής', 'Switch Clinic')}</span>
                                             </div>
                                         </div>
 
@@ -972,7 +980,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                                                     <input
                                                         type="text"
-                                                        placeholder="Quick search clinic..."
+                                                        placeholder={t('Γρήγορη αναζήτηση κλινικής...', 'Quick search clinic...')}
                                                         className="w-full pl-8 pr-3 py-2 bg-white border border-slate-100 rounded-lg text-xs font-bold outline-none ring-offset-0 focus:ring-2 focus:ring-indigo-100"
                                                         value={clinicSearchQuery}
                                                         onChange={(e) => setClinicSearchQuery(e.target.value)}
@@ -1009,7 +1017,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 group-focus-within:text-emerald-500 transition-colors" />
                                         <input
                                             type="text"
-                                            placeholder="Find treatment..."
+                                            placeholder={t('Αναζήτηση θεραπείας...', 'Find treatment...')}
                                             className="w-full pl-10 pr-4 py-2.5 border-none rounded-xl text-xs bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-100 transition-all font-bold placeholder:text-slate-300"
                                             value={serviceSearchQuery}
                                             onChange={(e) => setServiceSearchQuery(e.target.value)}
@@ -1019,7 +1027,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     <div className="space-y-3 max-h-[250px] overflow-y-auto pr-2 custom-scrollbar">
                                         {!serviceSearchQuery ? (
                                             <div className="py-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                                                <p className="text-[10px] font-black uppercase text-slate-400">Type to search services...</p>
+                                                <p className="text-[10px] font-black uppercase text-slate-400">{t('Πληκτρολογήστε για αναζήτηση υπηρεσιών...', 'Type to search services...')}</p>
                                             </div>
                                         ) : (
                                             Object.entries(
@@ -1033,7 +1041,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                     }, {})
                                             ).map(([category, services]: [string, any]) => (
                                                 <div key={category} className="space-y-1.5 mb-3">
-                                                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.1em] pl-1 mb-1">{category}</p>
+                                                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.1em] pl-1 mb-1">{category === 'General' ? t('Γενικά', 'General') : category}</p>
                                                     {services.map((srv: any) => {
                                                         const isSelected = wizardServices.find(s => s.id === srv.id);
                                                         return (
@@ -1047,7 +1055,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                             >
                                                                 <div className="flex flex-col">
                                                                     <p className="font-black text-[11px] leading-none mb-1">{srv.treatment?.name || srv.name}</p>
-                                                                    <p className={`text-[9px] font-bold uppercase tracking-tighter ${isSelected ? 'text-emerald-700/80' : 'text-slate-400'}`}>{srv.durationMinutes || srv.duration}M</p>
+                                                                    <p className={`text-[9px] font-bold uppercase tracking-tighter ${isSelected ? 'text-emerald-700/80' : 'text-slate-400'}`}>{srv.durationMinutes || srv.duration}{t(' λεπ.', 'M')}</p>
                                                                 </div>
                                                                 <div className="flex items-center gap-3">
                                                                     <span className="font-black text-xs">€{srv.price}</span>
@@ -1059,7 +1067,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                 </div>
                                             ))
                                         )}
-                                        {availableServices.length === 0 && <p className="text-[10px] text-center text-slate-400 py-6 uppercase font-black">Select Clinic first</p>}
+                                        {availableServices.length === 0 && <p className="text-[10px] text-center text-slate-400 py-6 uppercase font-black">{t('Επιλέξτε πρώτα κλινική', 'Select Clinic first')}</p>}
                                     </div>
                                 </div>
                             </div>
@@ -1069,14 +1077,14 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             <div className="p-5 space-y-5 animate-in slide-in-from-bottom-4 duration-300">
                                 <div className="space-y-4">
                                     <div>
-                                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Assigned Professional</label>
+                                        <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">{t('Υπεύθυνος επαγγελματίας', 'Assigned Professional')}</label>
                                         <select
                                             className="w-full mt-2 p-3 border-none rounded-xl text-sm bg-slate-50 font-black cursor-pointer ring-offset-0 focus:ring-2 focus:ring-indigo-100 outline-none"
                                             value={wizardProviderId || ''}
                                             onChange={(e) => setWizardProviderId(e.target.value)}
                                         >
-                                            <option value="" disabled>Select Staff Member...</option>
-                                            <option value={user?.id}>Personal Schedule ({user?.firstName})</option>
+                                            <option value="" disabled>{t('Επιλέξτε μέλος προσωπικού...', 'Select Staff Member...')}</option>
+                                            <option value={user?.id}>{t('Προσωπικό πρόγραμμα', 'Personal Schedule')} ({user?.firstName})</option>
                                             {isManager && (staff || []).filter(s => s.id !== user?.id).map(s => (
                                                 <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>
                                             ))}
@@ -1085,14 +1093,14 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
 
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
-                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Target Date</label>
+                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">{t('Ημερομηνία', 'Target Date')}</label>
                                             <div className="relative mt-2">
                                                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-500" />
                                                 <input type="date" value={format(wizardDate, 'yyyy-MM-dd')} onChange={(e) => setWizardDate(parseISO(e.target.value))} className="w-full pl-10 pr-3 py-3 border-none rounded-xl text-sm bg-slate-50 font-black outline-none focus:ring-2 focus:ring-indigo-100" />
                                             </div>
                                         </div>
                                         <div>
-                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Custom Time</label>
+                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">{t('Ώρα', 'Custom Time')}</label>
                                             <div className="relative mt-2">
                                                 <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-500" />
                                                 <input type="time" value={wizardTime} onChange={(e) => setWizardTime(e.target.value)} className="w-full pl-10 pr-3 py-3 border-none rounded-xl text-sm bg-slate-50 font-black outline-none focus:ring-2 focus:ring-indigo-100" />
@@ -1102,8 +1110,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
 
                                     <div className="space-y-2">
                                         <div className="flex justify-between items-center mb-1">
-                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Available Windows</label>
-                                            {isLoadingSlots && <span className="text-[9px] font-black text-indigo-500 animate-pulse tracking-tighter uppercase">Computing...</span>}
+                                            <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">{t('Διαθέσιμες ώρες', 'Available Windows')}</label>
+                                            {isLoadingSlots && <span className="text-[9px] font-black text-indigo-500 animate-pulse tracking-tighter uppercase">{t('Υπολογισμός...', 'Computing...')}</span>}
                                         </div>
                                         <div className="grid grid-cols-4 gap-2 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar p-1">
                                             {availableTimeSlots.map((slot: any, idx) => (
@@ -1126,22 +1134,22 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     <div className="relative z-10 flex flex-col gap-4">
                                         <div className="flex justify-between items-start border-b border-white/5 pb-3">
                                             <div className="flex flex-col">
-                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Active Engagement</span>
-                                                <p className="text-sm font-black text-white/90">{isWalkIn ? walkInForm.firstName : (wizardClient?.firstName + ' ' + (wizardClient?.lastName || '')) || 'Guest Patient'}</p>
+                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">{t('Τρέχουσα κράτηση', 'Active Engagement')}</span>
+                                                <p className="text-sm font-black text-white/90">{isWalkIn ? walkInForm.firstName : (wizardClient?.firstName + ' ' + (wizardClient?.lastName || '')) || t('Επισκέπτης', 'Guest Patient')}</p>
                                             </div>
                                             <div className="text-right">
-                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Total Value</span>
+                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">{t('Συνολική αξία', 'Total Value')}</span>
                                                 <p className="text-xl font-black text-[#CBFF38]">€{wizardServices.reduce((a, b) => a + parseFloat(b.price || '0'), 0).toFixed(2)}</p>
                                             </div>
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div>
-                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-0.5">Assigned To</span>
+                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-0.5">{t('Ανατέθηκε σε', 'Assigned To')}</span>
                                                 <p className="text-[11px] font-black text-white/80 uppercase">{staff.find(s => s.id === (wizardProviderId || user?.id))?.firstName || user?.firstName}</p>
                                             </div>
                                             <div className="text-right">
-                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-0.5">Service Count</span>
-                                                <p className="text-[11px] font-black text-white/80 uppercase">{wizardServices.length} ITEMS SELECTED</p>
+                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-0.5">{t('Αριθμός υπηρεσιών', 'Service Count')}</span>
+                                                <p className="text-[11px] font-black text-white/80 uppercase">{wizardServices.length} {t('επιλεγμένες', 'ITEMS SELECTED')}</p>
                                             </div>
                                         </div>
                                     </div>
@@ -1162,7 +1170,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                 disabled={wizardStep === 1 ? (!wizardClient && !isWalkIn) || wizardServices.length === 0 : !wizardTime}
                                 className={`flex-1 h-14 rounded-2xl font-black text-xs uppercase tracking-[0.25em] transition-all active:scale-[0.98] shadow-xl ${wizardStep === 1 ? 'bg-slate-900 text-white hover:bg-black' : 'bg-[#CBFF38] text-slate-900 hover:bg-[#A3D900] shadow-[#CBFF38]/20'}`}
                             >
-                                {wizardStep === 1 ? 'Configure Schedule' : 'Launch Appointment'}
+                                {wizardStep === 1 ? t('Ορισμός προγράμματος', 'Configure Schedule') : t('Δημιουργία ραντεβού', 'Launch Appointment')}
                             </Button>
                         </div>
                     </div>
@@ -1179,7 +1187,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             <button onClick={() => setIsDetailDrawerOpen(false)} className="text-white/70 hover:text-white"><X size={20} /></button>
                         </div>
                         <div className="flex items-center gap-2 text-sm font-medium text-white/90">
-                            <Clock size={14} /> {format(new Date(selectedApt.startTime), 'EEEE, MMM do, yyyy')}
+                            <Clock size={14} /> {format(new Date(selectedApt.startTime), isGreek ? 'EEEE, d MMMM yyyy' : 'EEEE, MMM do, yyyy', dfLocale)}
                         </div>
                         <div className="flex items-center gap-2 text-sm font-medium text-white/90 mt-1">
                             <MapPin size={14} /> {formatClinicTime(selectedApt.startTime, selectedApt.clinic?.timezone)} - {formatClinicTime(selectedApt.endTime, selectedApt.clinic?.timezone)}
@@ -1188,14 +1196,14 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     onClick={() => setIsEditingDuration(!isEditingDuration)} 
                                     className="ml-2 px-2 py-0.5 bg-white/20 hover:bg-white/30 rounded text-[10px] uppercase font-bold tracking-widest transition-colors"
                                 >
-                                    {isEditingDuration ? 'Cancel' : 'Edit Duration'}
+                                    {isEditingDuration ? t('Ακύρωση', 'Cancel') : t('Αλλαγή διάρκειας', 'Edit Duration')}
                                 </button>
                             )}
                         </div>
 
                         {isEditingDuration && (
                             <div className="flex items-center gap-2 mt-2 bg-white/10 p-2 rounded-lg border border-white/20">
-                                <span className="text-[10px] font-bold uppercase tracking-widest text-white/70">Duration (mins):</span>
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-white/70">{t('Διάρκεια (λεπτά):', 'Duration (mins):')}</span>
                                 <input 
                                     type="number" 
                                     value={editedDuration} 
@@ -1211,33 +1219,33 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                             await bookingAPI.updateAppointment(selectedApt.id, {
                                                 endTime: newEnd.toISOString()
                                             });
-                                            toast.success("Duration updated successfully!");
+                                            toast.success(t("Η διάρκεια ενημερώθηκε επιτυχώς!", "Duration updated successfully!"));
                                             dispatch(fetchClinicAppointments(currentFilters));
                                             setIsEditingDuration(false);
                                             setSelectedApt({...selectedApt, endTime: newEnd.toISOString()});
                                         } catch(err) {
-                                            toast.error("Failed to update duration");
+                                            toast.error(t("Η ενημέρωση της διάρκειας απέτυχε", "Failed to update duration"));
                                         }
                                     }}
                                     className="px-3 py-1 bg-indigo-500 hover:bg-indigo-600 rounded text-[10px] font-bold uppercase tracking-widest transition-colors ml-auto"
                                 >
-                                    Save
+                                    {t('Αποθήκευση', 'Save')}
                                 </button>
                             </div>
                         )}
                         <div className="flex flex-col gap-1 mt-4 pt-4 border-t border-white/10">
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-white/60">Client Contact</p>
-                            <p className="text-xs font-bold">{selectedApt.client?.phone || 'No phone'}</p>
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-white/60">{t('Επικοινωνία πελάτη', 'Client Contact')}</p>
+                            <p className="text-xs font-bold">{selectedApt.client?.phone || t('Χωρίς τηλέφωνο', 'No phone')}</p>
                             <p className="text-xs font-bold opacity-80">{selectedApt.client?.email}</p>
                         </div>
                         <div className="mt-4 grid grid-cols-2 gap-2 bg-white/10 p-3 rounded-lg border border-white/5">
                             <div className="flex flex-col">
-                                <span className="text-[9px] font-bold text-white/50 uppercase">Clinic</span>
-                                <span className="text-xs font-black truncate">{selectedApt.clinic?.name || 'Main Clinic'}</span>
+                                <span className="text-[9px] font-bold text-white/50 uppercase">{t('Κλινική', 'Clinic')}</span>
+                                <span className="text-xs font-black truncate">{selectedApt.clinic?.name || t('Κύρια κλινική', 'Main Clinic')}</span>
                             </div>
                             <div className="flex flex-col border-l border-white/10 pl-3">
-                                <span className="text-[9px] font-bold text-white/50 uppercase">Provider</span>
-                                <span className="text-xs font-black truncate">{selectedApt.bookedByInfo?.name || 'System'}</span>
+                                <span className="text-[9px] font-bold text-white/50 uppercase">{t('Υπεύθυνος', 'Provider')}</span>
+                                <span className="text-xs font-black truncate">{selectedApt.bookedByInfo?.name || t('Σύστημα', 'System')}</span>
                             </div>
                         </div>
                     </div>
@@ -1245,19 +1253,19 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                     <div className="flex-1 overflow-y-auto p-6 space-y-6">
                         <div>
                             <div className="flex justify-between items-center mb-2">
-                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Service Details</p>
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t('Στοιχεία υπηρεσίας', 'Service Details')}</p>
                                 {!(selectedApt.status === 'COMPLETED' || selectedApt.status === 'EXECUTED') && (
                                     <button onClick={() => {
                                         if (!isEditingService) {
                                             const mainSrv = selectedApt.service || drawerServices.find(s => s.id === selectedApt.serviceId) || allAvailableServices.find(s => s.id === selectedApt.serviceId);
                                             const initialExtra = selectedApt.additionalServiceIds?.map((id: string) =>
-                                                allAvailableServices.find(s => s.id === id) || drawerServices.find(s => s.id === id) || { id, name: 'Loading...' }
+                                                allAvailableServices.find(s => s.id === id) || drawerServices.find(s => s.id === id) || { id, name: t('Φόρτωση...', 'Loading...') }
                                             ) || [];
                                             setEditServices([mainSrv, ...initialExtra].filter(Boolean));
                                         }
                                         setIsEditingService(!isEditingService);
                                     }} className="text-indigo-600 hover:text-indigo-800 text-[10px] font-black uppercase tracking-widest bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-md transition-colors">
-                                        {isEditingService ? 'Cancel Edit' : 'Edit Services'}
+                                        {isEditingService ? t('Ακύρωση επεξεργασίας', 'Cancel Edit') : t('Επεξεργασία υπηρεσιών', 'Edit Services')}
                                     </button>
                                 )}
                             </div>
@@ -1265,14 +1273,14 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             {isEditingService ? (
                                 <div className="bg-white p-4 rounded-xl border-2 border-indigo-200 shadow-sm space-y-4 animate-in fade-in zoom-in-95 duration-200">
                                     <div>
-                                        <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-2">Selected Services</p>
+                                        <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-2">{t('Επιλεγμένες υπηρεσίες', 'Selected Services')}</p>
                                         <div className="space-y-2 mb-3">
                                             {editServices.map((srv, idx) => (
                                                 <div key={idx} className="flex justify-between items-center bg-gray-50 p-2.5 border border-gray-100 rounded-lg">
                                                     <span className="text-xs font-bold text-gray-700 leading-none">
                                                         {srv.treatment?.name || srv.name}
-                                                        <span className="text-[9px] text-gray-400 ml-1">({srv.clinicName || 'Unknown'})</span>
-                                                        {idx === 0 && <span className="ml-2 text-[8px] bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded font-black uppercase tracking-widest">Primary</span>}
+                                                        <span className="text-[9px] text-gray-400 ml-1">({srv.clinicName || t('Άγνωστο', 'Unknown')})</span>
+                                                        {idx === 0 && <span className="ml-2 text-[8px] bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded font-black uppercase tracking-widest">{t('Κύρια', 'Primary')}</span>}
                                                     </span>
                                                     <button onClick={() => {
                                                         setEditServices(prev => prev.filter((_, i) => i !== idx));
@@ -1283,7 +1291,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                 </div>
                                             ))}
                                             {editServices.length === 0 && (
-                                                <p className="text-[10px] text-red-500 font-bold">You must have at least one service.</p>
+                                                <p className="text-[10px] text-red-500 font-bold">{t('Απαιτείται τουλάχιστον μία υπηρεσία.', 'You must have at least one service.')}</p>
                                             )}
                                         </div>
                                         <select
@@ -1299,7 +1307,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                             }}
                                             defaultValue=""
                                         >
-                                            <option value="" disabled>+ Add Service from any clinic...</option>
+                                            <option value="" disabled>{t('+ Προσθήκη υπηρεσίας από οποιαδήποτε κλινική...', '+ Add Service from any clinic...')}</option>
                                             {allAvailableServices.map(srv => (
                                                 <option key={srv.id} value={srv.id}>{srv.treatment?.name || srv.name} - €{srv.price} ({srv.clinicName})</option>
                                             ))}
@@ -1307,7 +1315,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     </div>
 
                                     <div className="pt-3 border-t border-gray-100">
-                                        <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest block mb-1.5">Total Price Override (€)</label>
+                                        <label className="text-[9px] font-bold text-gray-400 uppercase tracking-widest block mb-1.5">{t('Προσαρμογή συνολικής τιμής (€)', 'Total Price Override (€)')}</label>
                                         <input
                                             type="number"
                                             value={editPrice}
@@ -1342,20 +1350,20 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                 });
                                             } catch (e) {
                                                 console.error(e);
-                                                toast.error("Failed to update services & price.");
+                                                toast.error(t("Η ενημέρωση υπηρεσιών και τιμής απέτυχε.", "Failed to update services & price."));
                                             }
                                         }}
                                         className={`w-full font-black uppercase tracking-widest text-[10px] py-3 rounded-xl transition-all shadow-md mt-2 ${editServices.length === 0 ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 text-white'}`}
                                     >
-                                        Save Service Details
+                                        {t('Αποθήκευση στοιχείων υπηρεσίας', 'Save Service Details')}
                                     </button>
                                 </div>
                             ) : (
                                 <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 flex justify-between items-start gap-4">
                                     <div className="flex-1">
                                         <p className="font-bold text-gray-900 leading-tight">
-                                            {selectedApt.serviceName || selectedApt.service?.treatment?.name || selectedApt.service?.name || 'Service'}
-                                            <span className="text-xs text-gray-500 block font-medium mt-0.5">{selectedApt.service?.durationMinutes || selectedApt.service?.duration || '–'} mins</span>
+                                            {selectedApt.serviceName || selectedApt.service?.treatment?.name || selectedApt.service?.name || t('Υπηρεσία', 'Service')}
+                                            <span className="text-xs text-gray-500 block font-medium mt-0.5">{selectedApt.service?.durationMinutes || selectedApt.service?.duration || '–'} {t('λεπτά', 'mins')}</span>
                                         </p>
 
                                         {selectedApt.additionalServiceIds?.length > 0 && (
@@ -1365,8 +1373,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                     return (
                                                         <div key={id} className="flex justify-between items-center">
                                                             <p className="font-bold text-gray-600 text-[11px] leading-tight flex-1">
-                                                                <span className="text-indigo-400 mr-1">+</span> {srv?.treatment?.name || srv?.name || 'Additional Service'}
-                                                                <span className="text-gray-400 font-medium ml-1">({srv?.durationMinutes || srv?.duration || '–'}m)</span>
+                                                                <span className="text-indigo-400 mr-1">+</span> {srv?.treatment?.name || srv?.name || t('Πρόσθετη υπηρεσία', 'Additional Service')}
+                                                                <span className="text-gray-400 font-medium ml-1">({srv?.durationMinutes || srv?.duration || '–'}{t('λ', 'm')})</span>
                                                             </p>
                                                         </div>
                                                     );
@@ -1377,7 +1385,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     <div className="flex flex-col items-end">
                                         <span className="text-lg font-black text-gray-900 leading-none">€{calculateAptTotal(selectedApt).toFixed(2)}</span>
                                         {selectedApt.additionalServiceIds?.length > 0 && (
-                                            <span className="text-[9px] font-black uppercase text-indigo-500 tracking-widest mt-1 bg-indigo-50 px-1.5 py-0.5 rounded">Total</span>
+                                            <span className="text-[9px] font-black uppercase text-indigo-500 tracking-widest mt-1 bg-indigo-50 px-1.5 py-0.5 rounded">{t('Σύνολο', 'Total')}</span>
                                         )}
                                     </div>
                                 </div>
@@ -1388,21 +1396,21 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                         {selectedApt.status === 'COMPLETED' || selectedApt.status === 'EXECUTED' ? (
                             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center space-y-1">
                                 <div className="flex items-center justify-center gap-1.5 text-amber-800 font-bold text-xs uppercase tracking-wider">
-                                    <Lock size={14} /> Completed & Locked
+                                    <Lock size={14} /> {t('Ολοκληρωμένο & κλειδωμένο', 'Completed & Locked')}
                                 </div>
                                 <p className="text-[11px] text-amber-700">
-                                    This appointment is complete and locked. Date, time, staff, services, and price cannot be modified.
+                                    {t('Το ραντεβού έχει ολοκληρωθεί και είναι κλειδωμένο. Η ημερομηνία, η ώρα, το προσωπικό, οι υπηρεσίες και η τιμή δεν μπορούν να τροποποιηθούν.', 'This appointment is complete and locked. Date, time, staff, services, and price cannot be modified.')}
                                 </p>
                             </div>
                         ) : (
                         <div className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm space-y-4">
                             <div className="flex items-center gap-2 text-indigo-700">
-                                <Calendar size={14} /> <span className="text-[10px] font-black uppercase tracking-widest">Reschedule & Reassign</span>
+                                <Calendar size={14} /> <span className="text-[10px] font-black uppercase tracking-widest">{t('Αλλαγή ώρας & ανάθεσης', 'Reschedule & Reassign')}</span>
                             </div>
 
                             <div className="grid grid-cols-2 gap-2">
                                 <div className="space-y-1">
-                                    <label className="text-[9px] font-black text-gray-400 uppercase leading-none px-1">Date</label>
+                                    <label className="text-[9px] font-black text-gray-400 uppercase leading-none px-1">{t('Ημερομηνία', 'Date')}</label>
                                     <input
                                         type="date"
                                         value={format(new Date(selectedApt.startTime), 'yyyy-MM-dd')}
@@ -1416,7 +1424,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-[9px] font-black text-gray-400 uppercase leading-none px-1">Time</label>
+                                    <label className="text-[9px] font-black text-gray-400 uppercase leading-none px-1">{t('Ώρα', 'Time')}</label>
                                     <input
                                         type="time"
                                         value={format(new Date(selectedApt.startTime), 'HH:mm')}
@@ -1432,19 +1440,19 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             </div>
 
                             <div className="space-y-1">
-                                <label className="text-[9px] font-black text-gray-400 uppercase leading-none px-1">Staff Assigned</label>
+                                <label className="text-[9px] font-black text-gray-400 uppercase leading-none px-1">{t('Υπεύθυνο προσωπικό', 'Staff Assigned')}</label>
                                 <select
                                     className="w-full p-2.5 bg-gray-50 border border-gray-100 rounded-xl text-xs font-black outline-none transition-all cursor-pointer"
                                     value={selectedApt.providerId || ''}
                                     onChange={(e) => setSelectedApt({ ...selectedApt, providerId: e.target.value })}
                                 >
-                                    {!selectedApt.providerId && <option value="">– Unassigned –</option>}
+                                    {!selectedApt.providerId && <option value="">{t('– Χωρίς ανάθεση –', '– Unassigned –')}</option>}
                                     {/* Current provider first if not in staff list */}
                                     {selectedApt.providerName && !staff.find((s: any) => s.id === selectedApt.providerId) && (
                                         <option value={selectedApt.providerId}>{selectedApt.providerName}</option>
                                     )}
                                     {/* All team members */}
-                                    <option value={user?.id}>Me ({user?.firstName} {user?.lastName})</option>
+                                    <option value={user?.id}>{t('Εγώ', 'Me')} ({user?.firstName} {user?.lastName})</option>
                                     {isManager && (staff || []).filter((s: any) => s.id !== user?.id).map((s: any) => (
                                         <option key={s.id} value={s.id}>{s.firstName} {s.lastName}</option>
                                     ))}
@@ -1461,40 +1469,40 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                             providerId: selectedApt.providerId
                                         });
                                         dispatch(fetchClinicAppointments({ providerId: user?.id }));
-                                        toast.success("Appointment rescheduled successfully.");
-                                    } catch (err) { toast.error("Reschedule failed."); }
+                                        toast.success(t("Η αλλαγή ώρας του ραντεβού ολοκληρώθηκε επιτυχώς.", "Appointment rescheduled successfully."));
+                                    } catch (err) { toast.error(t("Η αλλαγή ώρας απέτυχε.", "Reschedule failed.")); }
                                 }}
                             >
-                                Confirm Updates
+                                {t('Επιβεβαίωση αλλαγών', 'Confirm Updates')}
                             </Button>
                         </div>
                         )}
 
                         <div>
-                            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Current Status</p>
+                            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">{t('Τρέχουσα κατάσταση', 'Current Status')}</p>
                             <select
                                 value={selectedApt.status}
                                 onChange={(e) => handleStatusUpdate(selectedApt.id, e.target.value)}
                                 disabled={selectedApt.status === 'COMPLETED' || selectedApt.status === 'EXECUTED'}
                                 className="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-bold shadow-sm focus:ring-indigo-500 outline-none"
                             >
-                                <option value="PENDING">Booked</option>
-                                <option value="ARRIVED">Just Arrived</option>
-                                <option value="NO_SHOW">No Show</option>
-                                <option value="CANCELLED">Cancelled</option>
-                                <option value="COMPLETED">Done (Completed)</option>
+                                <option value="PENDING">{t('Κλεισμένο', 'Booked')}</option>
+                                <option value="ARRIVED">{t('Μόλις προσήλθε', 'Just Arrived')}</option>
+                                <option value="NO_SHOW">{t('Μη προσέλευση', 'No Show')}</option>
+                                <option value="CANCELLED">{t('Ακυρωμένο', 'Cancelled')}</option>
+                                <option value="COMPLETED">{t('Ολοκληρωμένο', 'Done (Completed)')}</option>
                             </select>
                         </div>
 
                         {['PENDING', 'ARRIVED'].includes(selectedApt.status) && (
                             <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-xl space-y-4 animate-in fade-in">
                                 <div className="flex items-center gap-2 text-emerald-800">
-                                    <CreditCard size={18} /> <h3 className="font-black">Collect Payment</h3>
+                                    <CreditCard size={18} /> <h3 className="font-black">{t('Είσπραξη πληρωμής', 'Collect Payment')}</h3>
                                 </div>
 
                                 {/* Amount */}
                                 <div>
-                                    <label className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">Amount (€)</label>
+                                    <label className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">{t('Ποσό (€)', 'Amount (€)')}</label>
                                     <input
                                         type="number"
                                         value={paymentAmt || calculateAptTotal(selectedApt).toFixed(2)}
@@ -1511,8 +1519,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                         className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border-2 border-emerald-200 bg-white hover:border-emerald-500 hover:bg-emerald-50 transition-all group"
                                     >
                                         <MapPin size={22} className="text-emerald-500 group-hover:text-emerald-700" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Pay at Venue</span>
-                                        <span className="text-[8px] font-bold text-gray-400 text-center leading-tight">Confirm & stay pending</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">{t('Πληρωμή στην κλινική', 'Pay at Venue')}</span>
+                                        <span className="text-[8px] font-bold text-gray-400 text-center leading-tight">{t('Επιβεβαίωση, παραμένει σε αναμονή', 'Confirm & stay pending')}</span>
                                     </button>
 
                                     {/* Card (Manual Mark as Paid) */}
@@ -1521,8 +1529,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                         className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border-2 border-indigo-200 bg-white hover:border-indigo-500 hover:bg-indigo-50 transition-all group"
                                     >
                                         <CreditCard size={22} className="text-indigo-500 group-hover:text-indigo-700" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600">Card</span>
-                                        <span className="text-[8px] font-bold text-gray-400 text-center leading-tight">Record as Card & Complete</span>
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600">{t('Κάρτα', 'Card')}</span>
+                                        <span className="text-[8px] font-bold text-gray-400 text-center leading-tight">{t('Καταχώριση με κάρτα & ολοκλήρωση', 'Record as Card & Complete')}</span>
                                     </button>
                                 </div>
 
@@ -1531,7 +1539,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                     onClick={handleCompletePayment}
                                     className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[10px] uppercase tracking-widest shadow-md transition-all"
                                 >
-                                    Cash — Collect & Complete
+                                    {t('Μετρητά — Είσπραξη & ολοκλήρωση', 'Cash — Collect & Complete')}
                                 </button>
                             </div>
                         )}
@@ -1541,19 +1549,19 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                 variant="outline"
                                 className="w-full h-11 border-red-50 text-red-500 hover:bg-red-50 font-black text-[10px] uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2"
                                 onClick={async () => {
-                                    if (await confirmDialog({ message: "ARE YOU SURE? This will soft-delete the appointment and VOID all related revenue records. This action is audited.", danger: true })) {
+                                    if (await confirmDialog({ message: t("ΕΙΣΤΕ ΒΕΒΑΙΟΙ; Το ραντεβού θα διαγραφεί (soft-delete) και θα ΑΚΥΡΩΘΟΥΝ όλες οι σχετικές εγγραφές εσόδων. Η ενέργεια αυτή καταγράφεται.", "ARE YOU SURE? This will soft-delete the appointment and VOID all related revenue records. This action is audited."), danger: true })) {
                                         try {
                                             await bookingAPI.deleteAppointment(selectedApt.id);
                                             setIsDetailDrawerOpen(false);
                                             setSelectedApt(null);
                                             dispatch(fetchClinicAppointments(currentFilters));
-                                        } catch (err) { toast.error("Delete failed."); }
+                                        } catch (err) { toast.error(t("Η διαγραφή απέτυχε.", "Delete failed.")); }
                                     }
                                 }}
                             >
-                                <XCircle className="w-4 h-4" /> Delete Appointment
+                                <XCircle className="w-4 h-4" /> {t('Διαγραφή ραντεβού', 'Delete Appointment')}
                             </Button>
-                            <p className="text-[9px] text-gray-400 text-center uppercase font-bold px-4">Soft-Delete Only (Hidden from View & Analytics)</p>
+                            <p className="text-[9px] text-gray-400 text-center uppercase font-bold px-4">{t('Μόνο απόκρυψη (δεν εμφανίζεται στην προβολή και στα στατιστικά)', 'Soft-Delete Only (Hidden from View & Analytics)')}</p>
                         </div>
                     </div>
                 </div>
@@ -1568,7 +1576,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                         style={{ left: contextMenu.x, top: contextMenu.y }}
                     >
                         <div className="p-3 border-b border-gray-50 mb-1 text-center bg-gray-50/50 rounded-t-lg">
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{format(contextMenu.date, 'EEEE, MMM d')}</p>
+                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{format(contextMenu.date, weekdayDayMonthFmt, dfLocale)}</p>
                             <p className="text-sm font-black text-indigo-700">{contextMenu.time}</p>
                         </div>
                         <button
@@ -1579,7 +1587,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             className="w-full flex items-center gap-3 p-2.5 hover:bg-indigo-50 text-gray-700 hover:text-indigo-700 rounded-lg text-sm font-bold transition-all group"
                         >
                             <div className="p-1.5 bg-indigo-100 text-indigo-600 rounded-md group-hover:bg-indigo-600 group-hover:text-white transition-all"><Plus size={14} /></div>
-                            Add Appointment
+                            {t('Προσθήκη ραντεβού', 'Add Appointment')}
                         </button>
                         <button
                             onClick={() => {
@@ -1590,12 +1598,12 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                             className="w-full flex items-center gap-3 p-2.5 hover:bg-emerald-50 text-gray-700 hover:text-emerald-700 rounded-lg text-sm font-bold transition-all group"
                         >
                             <div className="p-1.5 bg-emerald-100 text-emerald-600 rounded-md group-hover:bg-emerald-600 group-hover:text-white transition-all"><Calendar size={14} /></div>
-                            Go to Day View
+                            {t('Προβολή ημέρας', 'Go to Day View')}
                         </button>
                         {user?.role === 'clinic_owner' && (
                             <button
                                 onClick={async () => {
-                                    if (selectedClinicId === 'all') { toast.error("Please select a clinic first."); return; }
+                                    if (selectedClinicId === 'all') { toast.error(t("Επιλέξτε πρώτα κλινική.", "Please select a clinic first.")); return; }
                                     try {
                                         const startTime = setMinutes(setHours(startOfDay(contextMenu.date), parseInt(contextMenu.time)), 0);
                                         const end = new Date(startTime.getTime() + 60 * 60000);
@@ -1608,7 +1616,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                             reason: 'Staff Break / Admin Block'
                                         });
                                         setContextMenu(null);
-                                        toast.success("Block time created successfully!");
+                                        toast.success(t("Ο αποκλεισμός ώρας δημιουργήθηκε επιτυχώς!", "Block time created successfully!"));
                                         dispatch(fetchClinicAppointments({ clinicId: selectedClinicId !== 'all' ? selectedClinicId : undefined }));
                                         dispatch(fetchAvailability({
                                             clinicId: selectedClinicId,
@@ -1617,13 +1625,13 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                         } as any));
                                     } catch (err) {
                                         console.error(err);
-                                        toast.error("Failed to block slot.");
+                                        toast.error(t("Ο αποκλεισμός της ώρας απέτυχε.", "Failed to block slot."));
                                     }
                                 }}
                                 className="w-full flex items-center gap-3 p-2.5 hover:bg-orange-50 text-gray-700 hover:text-orange-700 rounded-lg text-sm font-bold transition-all group"
                             >
                                 <div className="p-1.5 bg-orange-100 text-orange-600 rounded-md group-hover:bg-orange-600 group-hover:text-white transition-all"><XCircle size={14} /></div>
-                                Block Time
+                                {t('Αποκλεισμός ώρας', 'Block Time')}
                             </button>
                         )}
                     </div>

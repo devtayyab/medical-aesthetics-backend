@@ -5,6 +5,7 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { AccountLinksService } from './account-links.service';
 import { AccountSetupListener } from './account-setup.listener';
+import { AccountDeletionService } from './account-deletion.service';
 import { User } from './entities/user.entity';
 import { ConsentRecord } from './entities/consent-record.entity';
 import { ClinicOwnership } from '../crm/entities/clinic-ownership.entity';
@@ -23,7 +24,7 @@ import { EmailSuppressionService } from '../notifications/services/email-suppres
   controllers: [UsersController],
   // MailService & EmailSuppressionService only need ConfigService + TypeORM repos, so they are
   // provided here directly to avoid a circular import with NotificationsModule.
-  providers: [UsersService, AccountLinksService, AccountSetupListener, MailService, EmailSuppressionService],
+  providers: [UsersService, AccountLinksService, AccountSetupListener, AccountDeletionService, MailService, EmailSuppressionService],
   exports: [UsersService, AccountLinksService],
 })
 export class UsersModule {}

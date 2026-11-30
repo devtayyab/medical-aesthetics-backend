@@ -9,6 +9,22 @@ import ClinicBookingModal from "../../components/clinic/ClinicBookingModal";
 import toast from "react-hot-toast";
 import { exportMedicalRecordPdf } from "../../utils/medicalRecordPdf";
 
+// Greek labels for appointment statuses (display only; the codes are unchanged).
+const APPOINTMENT_STATUS_LABELS_EL: Record<string, string> = {
+  pending: 'Σε αναμονή',
+  pending_payment: 'Σε αναμονή πληρωμής',
+  confirmed: 'Επιβεβαιωμένο',
+  in_progress: 'Σε εξέλιξη',
+  completed: 'Ολοκληρωμένο',
+  cancelled: 'Ακυρωμένο',
+  arrived: 'Προσήλθε',
+  no_show: 'Μη προσέλευση',
+  executed: 'Εκτελεσμένο',
+  rescheduled: 'Επαναπρογραμματισμένο',
+};
+const appointmentStatusLabel = (status: any, isGreek: boolean) =>
+  (isGreek && APPOINTMENT_STATUS_LABELS_EL[String(status || '').toLowerCase()]) || status;
+
 const ClientsPage: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
   const { clients, isLoading } = useSelector(
@@ -86,7 +102,7 @@ const ClientsPage: React.FC = () => {
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-full border border-gray-100">
                 <div className="size-1.5 rounded-full bg-green-500" />
-                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">CRM Database</span>
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">{isGreek ? "Βάση ασθενών" : "CRM Database"}</span>
               </div>
               <div className="space-y-1">
                 <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none text-gray-900">{isGreek ? "Μητρώο ασθενών" : "Patient Directory"}</h1>
@@ -105,7 +121,7 @@ const ClientsPage: React.FC = () => {
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                 <input
                   type="text"
-                  placeholder="Search..."
+                  placeholder={isGreek ? "Αναζήτηση..." : "Search..."}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full pl-10 pr-4 h-11 bg-gray-50 border-none rounded-xl text-gray-900 font-semibold text-xs focus:ring-1 focus:ring-black transition-all outline-none"
@@ -129,13 +145,13 @@ const ClientsPage: React.FC = () => {
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-40 gap-4 bg-white rounded-[48px] shadow-sm border border-gray-100">
             <div className="size-10 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Syncing patient records...</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Φόρτωση αρχείων ασθενών..." : "Syncing patient records..."}</p>
           </div>
         ) : filteredClients.length === 0 ? (
           <div className="bg-white rounded-[40px] p-20 text-center border border-gray-100 shadow-sm">
             <Users className="w-16 h-16 text-gray-100 mx-auto mb-6" />
-            <h3 className="text-xl font-black uppercase tracking-tighter text-gray-900 mb-2">Registry is Clear</h3>
-            <p className="text-gray-400 font-medium max-w-sm mx-auto">No patients match your current search parameters in the database.</p>
+            <h3 className="text-xl font-black uppercase tracking-tighter text-gray-900 mb-2">{isGreek ? "Δεν βρέθηκαν ασθενείς" : "Registry is Clear"}</h3>
+            <p className="text-gray-400 font-medium max-w-sm mx-auto">{isGreek ? "Κανένας ασθενής δεν ταιριάζει με την αναζήτησή σας." : "No patients match your current search parameters in the database."}</p>
           </div>
         ) : (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -143,11 +159,11 @@ const ClientsPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-gray-50 bg-gray-50/20">
-                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">Patient</th>
-                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">Contact</th>
-                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">Activity</th>
-                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">LTV</th>
-                    <th className="px-6 py-4 text-right text-[9px] font-black uppercase tracking-widest text-gray-400">Action</th>
+                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Ασθενής" : "Patient"}</th>
+                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Επικοινωνία" : "Contact"}</th>
+                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Δραστηριότητα" : "Activity"}</th>
+                    <th className="px-6 py-4 text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Συνολική αξία" : "LTV"}</th>
+                    <th className="px-6 py-4 text-right text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Ενέργεια" : "Action"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
@@ -161,7 +177,7 @@ const ClientsPage: React.FC = () => {
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="font-black uppercase tracking-tighter text-gray-900 leading-none text-xs mb-0.5">
-                                {`${client.firstName} ${client.lastName}`.trim() || client.email || "ANONYMOUS"}
+                                {`${client.firstName} ${client.lastName}`.trim() || client.email || (isGreek ? "Ανώνυμος" : "ANONYMOUS")}
                               </p>
                               {client.isBeautyDoctorsMember && (
                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
@@ -177,22 +193,22 @@ const ClientsPage: React.FC = () => {
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-1.5 text-gray-600 flex-wrap">
                             <Mail size={10} className={client.emailBounced ? "text-red-500" : "text-[#CBFF38]"} />
-                            <span className={`text-[10px] font-bold truncate max-w-[140px] ${client.emailBounced ? "text-red-600 line-through" : ""}`}>{client.email || "N/A"}</span>
+                            <span className={`text-[10px] font-bold truncate max-w-[140px] ${client.emailBounced ? "text-red-600 line-through" : ""}`}>{client.email || (isGreek ? "Δ/Υ" : "N/A")}</span>
                             {client.emailBounced && (
                               <span
                                 title={client.emailBounceReason || (isGreek ? 'Το email επέστρεψε (bounce) – δεν αποστέλλονται emails' : 'Email bounced – further emails suppressed')}
                                 className="inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider bg-red-100 text-red-700 border border-red-200"
                               >
-                                {isGreek ? 'Bounce' : 'Bounced'}
+                                {isGreek ? 'Επεστράφη' : 'Bounced'}
                               </span>
                             )}
                           </div>
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="text-[10px] font-black text-gray-900 leading-none">{client.totalAppointments || 0} Visits</span>
+                        <span className="text-[10px] font-black text-gray-900 leading-none">{client.totalAppointments || 0} {isGreek ? "επισκέψεις" : "Visits"}</span>
                         <p className="text-[7px] font-black text-gray-300 uppercase tracking-widest">
-                          Avg: €{client.totalAppointments > 0 ? ((Number(client.lifetimeValue) || 0) / client.totalAppointments).toFixed(0) : 0}
+                          {isGreek ? "Μ.Ο." : "Avg"}: €{client.totalAppointments > 0 ? ((Number(client.lifetimeValue) || 0) / client.totalAppointments).toFixed(0) : 0}
                         </p>
                       </td>
                       <td className="px-6 py-4">
@@ -200,7 +216,7 @@ const ClientsPage: React.FC = () => {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <button className="h-8 px-4 rounded-lg bg-gray-50 flex items-center justify-center text-gray-400 group-hover:bg-black group-hover:text-[#CBFF38] transition-all text-[9px] font-black uppercase tracking-widest">
-                          View Detail
+                          {isGreek ? "Προβολή" : "View Detail"}
                         </button>
                       </td>
                     </tr>
@@ -290,7 +306,7 @@ const AddPatientModal = ({ clinicId, isGreek, onClose, onSaved }: { clinicId?: s
         : (isGreek ? 'Ο ασθενής προστέθηκε' : 'Patient added'));
       onSaved();
     } catch (err: any) {
-      setError(err?.response?.data?.message || err?.message || 'Failed to add patient');
+      setError(err?.response?.data?.message || err?.message || (isGreek ? 'Αποτυχία προσθήκης ασθενή' : 'Failed to add patient'));
     } finally {
       setSaving(false);
     }
@@ -405,10 +421,10 @@ const ClientDetailsModal = ({ client, onClose, onBookAppointment, isGreek }: any
                     <a href={`mailto:${innerClient.email}`} className={`text-[10px] font-black uppercase tracking-widest hover:text-[#CBFF38] transition-colors ${innerClient.emailBounced ? "text-red-300 line-through" : ""}`}>{innerClient.email}</a>
                     {innerClient.emailBounced && (
                       <span
-                        title={innerClient.emailBounceReason || 'Email bounced'}
+                        title={innerClient.emailBounceReason || (isGreek ? 'Το email επέστρεψε' : 'Email bounced')}
                         className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-red-500/20 text-red-300 border border-red-400/40"
                       >
-                        ⚠ {isGreek ? 'Email Bounced (Μη αποστολή)' : 'Email Bounced (Suppressed)'}
+                        ⚠ {isGreek ? 'Το email επέστρεψε (χωρίς αποστολή)' : 'Email Bounced (Suppressed)'}
                       </span>
                     )}
                   </div>
@@ -449,7 +465,7 @@ const ClientDetailsModal = ({ client, onClose, onBookAppointment, isGreek }: any
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="flex items-center gap-5">
                         <div className="size-12 bg-black text-[#CBFF38] rounded-2xl flex flex-col items-center justify-center shadow-lg group-hover:rotate-3 transition-transform">
-                          <span className="text-[8px] font-black uppercase">{new Date(apt.startTime).toLocaleDateString([], { month: 'short' })}</span>
+                          <span className="text-[8px] font-black uppercase">{new Date(apt.startTime).toLocaleDateString(isGreek ? 'el-GR' : [], { month: 'short' })}</span>
                           <span className="text-xl font-black leading-none">{new Date(apt.startTime).getDate()}</span>
                         </div>
                         <div>
@@ -462,7 +478,7 @@ const ClientDetailsModal = ({ client, onClose, onBookAppointment, isGreek }: any
                           <div className="text-lg font-black text-gray-900 leading-none mb-1">€{Number(apt.totalAmount).toLocaleString()}</div>
                           <span className={`px-2 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest border ${apt.status === 'completed' ? 'bg-lime-100 text-lime-700 border-lime-200' : 'bg-gray-200 text-gray-500 border-gray-300'
                             }`}>
-                            {apt.status}
+                            {appointmentStatusLabel(apt.status, isGreek)}
                           </span>
                         </div>
                         <button

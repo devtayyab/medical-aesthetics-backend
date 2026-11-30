@@ -46,6 +46,19 @@ export class Treatment {
     @Column({ nullable: true })
     imageUrl: string;
 
+    // Optional text shown next to the price instead of the default "Starts from" (e.g. "Ιατρική Επίσκεψη").
+    @Column({ type: 'varchar', length: 60, nullable: true })
+    priceLabel: string | null;
+
+    // English version of priceLabel (e.g. "Medical Consultation").
+    @Column({ type: 'varchar', length: 60, nullable: true })
+    priceLabelEn: string | null;
+
+    // When set, the public "Book" button of this therapy books the clinic's service of that
+    // other therapy instead (e.g. a surgical procedure books "Medical Consultation").
+    @Column({ type: 'uuid', nullable: true })
+    bookAsTreatmentId: string | null;
+
     // Manually curated by super admin to surface in the public "Top Treatments" section.
     @Column({ default: false })
     isFeatured: boolean;

@@ -301,8 +301,8 @@ export class AdminController {
   @Put('clinics/:id')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update clinic profile' })
-  updateClinic(@Param('id') id: string, @Body() clinicData: any) {
-    return this.adminService.updateClinic(id, clinicData);
+  updateClinic(@Param('id') id: string, @Body() clinicData: any, @Request() req) {
+    return this.adminService.updateClinic(id, clinicData, req.user?.id);
   }
 
   @Get('clinics/:id/analytics')

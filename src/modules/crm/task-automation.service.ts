@@ -262,6 +262,9 @@ export class TaskAutomationService {
             updates.title = primary.title?.replace(/^(Appointment|Confirmation Call Reminder)\b/i, 'Confirmation call') || 'Confirmation call';
           }
           updates.relatedAppointmentId = appointment.id;
+          // The task text names the appointment day and time: keep it in step with the appointment.
+          updates.description = `Call the client to confirm the appointment on ${formatDateTimeInTz(appointment.startTime, BUSINESS_TIMEZONE)} at ${appointment.clinic?.name || 'the clinic'}.`;
+          if (appointment.clinic?.name) updates.clinic = appointment.clinic.name;
           if (!isOpen) {
             updates.status = 'pending';
             updates.completedAt = null;

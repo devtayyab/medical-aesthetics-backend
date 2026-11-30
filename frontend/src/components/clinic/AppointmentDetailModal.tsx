@@ -3,6 +3,29 @@ import React from 'react';
 import { Appointment, AppointmentStatus } from '../../types/clinic.types';
 import { X, User, Calendar, Clock, Euro, FileText, Shield, Info, ExternalLink, CheckCircle } from 'lucide-react';
 import { formatWeekdayDate, formatTime as formatAthensTime, formatDateTime } from "@/utils/formatters";
+import { useLanguage } from "@/hooks/useLanguage";
+
+// Greek display labels only: the status / payment-method codes themselves are never changed.
+const STATUS_LABELS_EL: Record<string, string> = {
+ PENDING: 'Σε αναμονή',
+ PENDING_PAYMENT: 'Σε αναμονή πληρωμής',
+ CONFIRMED: 'Επιβεβαιωμένο',
+ ARRIVED: 'Προσήλθε',
+ IN_PROGRESS: 'Σε εξέλιξη',
+ COMPLETED: 'Ολοκληρωμένο',
+ EXECUTED: 'Εκτελεσμένο',
+ CANCELLED: 'Ακυρωμένο',
+ NO_SHOW: 'Μη προσέλευση',
+};
+const PAYMENT_METHOD_LABELS_EL: Record<string, string> = {
+ cash: 'Μετρητά',
+ pos: 'POS',
+ card: 'Κάρτα',
+ bank_transfer: 'Τραπεζική μεταφορά',
+ viva_wallet: 'Viva Wallet',
+ online_deposit: 'Online προκαταβολή',
+ gift_card: 'Δωροκάρτα',
+};
 
 interface AppointmentDetailModalProps {
  appointment: Appointment;
@@ -11,6 +34,8 @@ interface AppointmentDetailModalProps {
 
 const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appointment, onClose }) => {
  const isPlatform = appointment.appointmentSource === 'platform_broker';
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
  
  // Athens time, dd/mm/yyyy, 24h
  const formatDate = (dateStr: string) => formatWeekdayDate(dateStr);
@@ -31,14 +56,14 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest ${
  isPlatform ? 'bg-[#CBFF38] text-black' : 'bg-white/10 text-white border border-white/20'
  }`}>
- {isPlatform ? 'Diamond Client' : 'Direct Booking'}
+ {isPlatform ? t('Πελάτης Diamond', 'Diamond Client') : t('Απευθείας κράτηση', 'Direct Booking')}
  </span>
  <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">
  ID: {appointment.id}
  </span>
  </div>
  <h2 className="text-2xl font-black text-white uppercase tracking-tighter">
- Appointment Overview
+ {t('Επισκόπηση ραντεβού', 'Appointment Overview')}
  </h2>
  </div>
  <button 
@@ -58,14 +83,14 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <Info size={24} />
  </div>
  <div>
- <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Current Status</p>
+ <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('Τρέχουσα κατάσταση', 'Current Status')}</p>
  <p className="text-lg font-black text-black uppercase tracking-tighter">
- {appointment.status.replace('_', ' ')}
+ {isGreek ? (STATUS_LABELS_EL[String(appointment.status).toUpperCase()] || appointment.status.replace('_', ' ')) : appointment.status.replace('_', ' ')}
  </p>
  </div>
  </div>
  <div className="text-right">
- <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Service Fee</p>
+ <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('Κόστος υπηρεσίας', 'Service Fee')}</p>
  <p className="text-2xl font-black text-[#CBFF38] bg-black px-3 py-1 rounded-xl">
  €{appointment.totalAmount || appointment.service?.price || '0.00'}
  </p>
@@ -79,7 +104,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <div className="space-y-4">
  <div className="flex items-center gap-2">
  <User size={14} className="text-[#CBFF38]" />
- <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">Client Details</h3>
+ <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">{t('Στοιχεία πελάτη', 'Client Details')}</h3>
  </div>
  <div className="p-6 bg-white border border-gray-100 rounded-[32px] shadow-sm space-y-4">
  <div className="flex items-center gap-4">
@@ -95,11 +120,11 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  </div>
  <div className="pt-4 border-t border-gray-50 space-y-2">
  <div className="flex justify-between text-xs">
- <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Phone</span>
- <span className="text-gray-900 font-black">{appointment.client?.phone || 'N/A'}</span>
+ <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Τηλέφωνο', 'Phone')}</span>
+ <span className="text-gray-900 font-black">{appointment.client?.phone || t('Μ/Δ', 'N/A')}</span>
  </div>
  <div className="flex justify-between text-xs">
- <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Source</span>
+ <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Πηγή', 'Source')}</span>
  <span className="text-gray-900 font-black uppercase">{appointment.appointmentSource}</span>
  </div>
  </div>
@@ -110,7 +135,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <div className="space-y-4">
  <div className="flex items-center gap-2">
  <Calendar size={14} className="text-[#CBFF38]" />
- <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">Schedule Details</h3>
+ <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">{t('Στοιχεία προγραμματισμού', 'Schedule Details')}</h3>
  </div>
  <div className="p-6 bg-white border border-gray-100 rounded-[32px] shadow-sm space-y-4">
  <div className="flex items-center gap-4">
@@ -126,30 +151,30 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  </div>
  <div className="pt-4 border-t border-gray-50 space-y-2">
   <div className="flex justify-between text-xs">
-  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Booked By</span>
+  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Κράτηση από', 'Booked By')}</span>
   <span className="text-gray-900 font-black uppercase">
-  {((appointment as any).bookedByInfo?.name) || 'Direct Online Booking'}
+  {((appointment as any).bookedByInfo?.name) || t('Απευθείας online κράτηση', 'Direct Online Booking')}
   </span>
   </div>
   <div className="flex justify-between text-xs">
-    <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Doctor / Specialist</span>
+    <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Γιατρός / Ειδικός', 'Doctor / Specialist')}</span>
     <span className={`font-black uppercase ${(appointment as any).providerName ? 'text-indigo-600' : 'text-gray-400 italic'}`}>
       {/* Server-resolved doctor (QA #34): never the owner/secretary/salesperson who booked */}
-      {(appointment as any).providerName ? `Dr. ${(appointment as any).providerName}` : 'Not assigned'}
+      {(appointment as any).providerName ? `${t('Δρ.', 'Dr.')} ${(appointment as any).providerName}` : t('Δεν έχει οριστεί', 'Not assigned')}
     </span>
   </div>
   {(((appointment as any).executedByName || (appointment as any).executedByInfo?.name || (appointment as any).appointmentCompletionReport?.recordedByName) && (
     <div className="flex justify-between text-xs">
-      <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Executed By</span>
+      <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Εκτελέστηκε από', 'Executed By')}</span>
       <span className="text-emerald-600 font-black uppercase">
         {(appointment as any).executedByName || (appointment as any).executedByInfo?.name || (appointment as any).appointmentCompletionReport?.recordedByName}
       </span>
     </div>
   ))}
   <div className="flex justify-between text-xs">
-  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Duration</span>
+  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Διάρκεια', 'Duration')}</span>
   <span className="text-gray-900 font-black">
-    {Math.round((new Date(appointment.endTime).getTime() - new Date(appointment.startTime).getTime()) / 60000)} mins
+    {Math.round((new Date(appointment.endTime).getTime() - new Date(appointment.startTime).getTime()) / 60000)} {t('λεπτά', 'mins')}
   </span>
   </div>
  </div>
@@ -162,7 +187,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <div className="space-y-4">
  <div className="flex items-center gap-2">
  <Shield size={14} className="text-[#CBFF38]" />
- <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">Treatments Performed</h3>
+ <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">{t('Θεραπείες που πραγματοποιήθηκαν', 'Treatments Performed')}</h3>
  </div>
  
  <div className="space-y-3">
@@ -176,11 +201,11 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <h4 className="text-xl font-black uppercase tracking-tighter leading-none">
  {appointment.serviceName || appointment.service?.treatment?.name}
  </h4>
- <p className="text-xs text-gray-400 font-medium mt-1">Primary Therapy Record</p>
+ <p className="text-xs text-gray-400 font-medium mt-1">{t('Κύρια θεραπεία', 'Primary Therapy Record')}</p>
  </div>
  </div>
  <div className="text-right">
- <p className="text-[10px] font-black text-white/40 uppercase tracking-widest mb-1">Price</p>
+ <p className="text-[10px] font-black text-white/40 uppercase tracking-widest mb-1">{t('Τιμή', 'Price')}</p>
  <div className="flex items-center gap-2 text-[#CBFF38]">
  <Euro size={20} />
  <span className="text-3xl font-black tracking-tighter">
@@ -193,7 +218,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
   {/* Additional Services (Mapped from treatmentDetails or direct column) */}
   {(((appointment as any).additionalServices && (appointment as any).additionalServices.length > 0) || (appointment.additionalServiceIds && appointment.additionalServiceIds.length > 0)) && (
   <div className="grid grid-cols-1 gap-2">
-  <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest px-4">Additional Procedures</p>
+  <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest px-4">{t('Πρόσθετες θεραπείες', 'Additional Procedures')}</p>
   
   {((appointment as any).additionalServices && (appointment as any).additionalServices.length > 0) ? (
     (appointment as any).additionalServices.map((svc: any, idx: number) => (
@@ -216,7 +241,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
     <CheckCircle className="size-4 text-[#CBFF38]" />
     <span className="text-xs font-black uppercase tracking-tighter text-gray-900">
     {/* Show name from treatmentDetails if available, otherwise fallback to ID */}
-    {appointment.treatmentDetails?.actualServiceNames?.[idx + 1] || `Additional Treatment #${idx + 1}`}
+    {appointment.treatmentDetails?.actualServiceNames?.[idx + 1] || t(`Πρόσθετη θεραπεία #${idx + 1}`, `Additional Treatment #${idx + 1}`)}
     </span>
     </div>
     <span className="text-[10px] font-black text-gray-400">ID: {serviceId.slice(0, 8)}</span>
@@ -241,32 +266,32 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
     const effectiveAmountPaid = (isCompleted && rawAmountPaid <= 0 && expectedTotal > 0) ? expectedTotal : rawAmountPaid;
     const amountPaid = effectiveAmountPaid;
     const diff = effectiveAmountPaid - baseAmount;
-    const bookedByName = (appointment as any).bookedByInfo?.name || (appointment.provider ? `${appointment.provider.firstName} ${appointment.provider.lastName}` : 'System');
+    const bookedByName = (appointment as any).bookedByInfo?.name || (appointment.provider ? `${appointment.provider.firstName} ${appointment.provider.lastName}` : t('Σύστημα', 'System'));
     const hasBaseAmount = baseAmount > 0;
 
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Euro size={14} className="text-[#CBFF38]" />
-          <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">Payment & Settlement</h3>
+          <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">{t('Πληρωμή & Εξόφληση', 'Payment & Settlement')}</h3>
         </div>
         <div className="p-6 bg-white border border-gray-100 rounded-[32px] shadow-sm space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Payment Method</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{t('Τρόπος πληρωμής', 'Payment Method')}</p>
               <p className="font-black text-gray-900 uppercase">
-                {isVenue ? 'Pay at Venue (Clinic)' : (appointment.paymentMethod ? appointment.paymentMethod.replace('_', ' ') : 'Not Specified')}
+                {isVenue ? t('Πληρωμή στην κλινική', 'Pay at Venue (Clinic)') : (appointment.paymentMethod ? ((isGreek && PAYMENT_METHOD_LABELS_EL[String(appointment.paymentMethod).toLowerCase()]) || appointment.paymentMethod.replace('_', ' ')) : t('Δεν έχει οριστεί', 'Not Specified'))}
               </p>
             </div>
             <div className="space-y-1">
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
-                {isCompleted ? 'Final Amount Paid' : (isVenue ? 'Amount Due at Venue' : (rawAmountPaid > 0 ? 'Amount Paid' : 'Total Amount'))}
+                {isCompleted ? t('Τελικό ποσό που καταβλήθηκε', 'Final Amount Paid') : (isVenue ? t('Οφειλόμενο ποσό στην κλινική', 'Amount Due at Venue') : (rawAmountPaid > 0 ? t('Καταβληθέν ποσό', 'Amount Paid') : t('Συνολικό ποσό', 'Total Amount')))}
               </p>
               <p className={`font-black text-xl ${(!isCompleted && rawAmountPaid <= 0) ? 'text-amber-600' : 'text-emerald-600'}`}>
                 €{((!isCompleted && rawAmountPaid <= 0) ? expectedTotal : effectiveAmountPaid).toFixed(2)}
                 {!isCompleted && rawAmountPaid <= 0 && (
                   <span className="text-[10px] font-bold text-amber-600 ml-2 uppercase tracking-widest block sm:inline">
-                    (To Collect)
+                    {t('(Προς είσπραξη)', '(To Collect)')}
                   </span>
                 )}
               </p>
@@ -276,20 +301,20 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
           {amountPaid > 0 && hasBaseAmount && Math.abs(diff) > 0.01 && (
             <div className="pt-4 border-t border-gray-50 space-y-2">
               <div className="flex justify-between text-xs">
-                <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Base Services Total</span>
+                <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Σύνολο βασικών υπηρεσιών', 'Base Services Total')}</span>
                 <span className="text-gray-900 font-black">€{baseAmount.toFixed(2)}</span>
               </div>
               {diff > 0 ? (
                 <div className="flex justify-between text-xs">
-                  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Extra Charges / Taxes</span>
+                  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Επιπλέον χρεώσεις / Φόροι', 'Extra Charges / Taxes')}</span>
                   <span className="text-rose-500 font-black">+ €{diff.toFixed(2)}</span>
                 </div>
               ) : (
                 <div className="flex justify-between text-xs">
-                  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">Discount Applied</span>
+                  <span className="text-gray-400 font-bold uppercase tracking-widest text-[9px]">{t('Έκπτωση', 'Discount Applied')}</span>
                   <div className="text-right">
                     <span className="text-emerald-500 font-black">- €{Math.abs(diff).toFixed(2)}</span>
-                    <p className="text-[8px] text-gray-400 mt-0.5">Authorized by {bookedByName}</p>
+                    <p className="text-[8px] text-gray-400 mt-0.5">{t('Εγκρίθηκε από', 'Authorized by')} {bookedByName}</p>
                   </div>
                 </div>
               )}
@@ -305,12 +330,12 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <div className="space-y-4">
  <div className="flex items-center gap-2">
  <FileText size={14} className="text-[#CBFF38]" />
- <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">Comments & Notes</h3>
+ <h3 className="text-[10px] font-black text-black uppercase tracking-[0.2em]">{t('Σχόλια & Σημειώσεις', 'Comments & Notes')}</h3>
  </div>
  <div className="space-y-3">
  {appointment.notes && (
  <div className="p-5 bg-amber-50 border border-amber-100 rounded-[24px]">
- <p className="text-[10px] font-black uppercase tracking-widest text-amber-500 mb-1">Booking Note</p>
+ <p className="text-[10px] font-black uppercase tracking-widest text-amber-500 mb-1">{t('Σημείωση κράτησης', 'Booking Note')}</p>
  <p className="text-sm font-bold text-amber-900 leading-relaxed">"{appointment.notes}"
  </p>
  </div>
@@ -318,7 +343,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  
  {appointment.clinicNotes && (
  <div className="p-5 bg-blue-50 border border-blue-100 rounded-[24px]">
- <p className="text-[10px] font-black uppercase tracking-widest text-blue-500 mb-1">Clinic Comment</p>
+ <p className="text-[10px] font-black uppercase tracking-widest text-blue-500 mb-1">{t('Σχόλιο κλινικής', 'Clinic Comment')}</p>
  <p className="text-sm font-bold text-blue-900 leading-relaxed">"{appointment.clinicNotes}"
  </p>
  </div>
@@ -326,7 +351,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
 
  {appointment.appointmentCompletionReport?.notes && (
  <div className="p-5 bg-emerald-50 border border-emerald-100 rounded-[24px]">
- <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500 mb-1">Completion Report</p>
+ <p className="text-[10px] font-black uppercase tracking-widest text-emerald-500 mb-1">{t('Αναφορά ολοκλήρωσης', 'Completion Report')}</p>
  <p className="text-sm font-bold text-emerald-900 leading-relaxed">"{appointment.appointmentCompletionReport.notes}"
  </p>
  </div>
@@ -334,7 +359,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
 
  {appointment.treatmentDetails?.notes && !appointment.notes?.includes(appointment.treatmentDetails.notes) && (
  <div className="p-5 bg-gray-50 border border-gray-100 rounded-[24px]">
- <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">Treatment Details</p>
+ <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{t('Στοιχεία θεραπείας', 'Treatment Details')}</p>
  <p className="text-sm font-bold text-gray-600 leading-relaxed">"{appointment.treatmentDetails.notes}"
  </p>
  </div>
@@ -347,10 +372,10 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <div className="pt-6 border-t border-gray-100 flex items-center justify-between">
  <div className="flex items-center gap-2 text-gray-400">
  <Shield size={12} />
- <span className="text-[9px] font-black uppercase tracking-widest">Data Secure • E2E Encrypted</span>
+ <span className="text-[9px] font-black uppercase tracking-widest">{t('Ασφαλή δεδομένα • Κρυπτογράφηση E2E', 'Data Secure • E2E Encrypted')}</span>
  </div>
  <div className="text-[9px] font-black text-gray-300 uppercase tracking-widest">
- Last Updated: {formatDateTime(appointment.updatedAt)}
+ {t('Τελευταία ενημέρωση', 'Last Updated')}: {formatDateTime(appointment.updatedAt)}
  </div>
  </div>
  </div>
@@ -361,7 +386,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  onClick={onClose}
  className="flex-1 h-16 bg-white text-black border border-gray-200 rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-black hover:text-white transition-all shadow-sm"
  >
- Close Detail
+ {t('Κλείσιμο', 'Close Detail')}
  </button>
  <button 
  onClick={() => {
@@ -370,7 +395,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  className="px-8 h-16 bg-black text-[#CBFF38] rounded-2xl font-black uppercase text-xs tracking-widest hover:bg-[#CBFF38] hover:text-black transition-all shadow-xl shadow-lime-500/10 flex items-center gap-2"
  >
  <ExternalLink size={18} />
- Print Report
+ {t('Εκτύπωση αναφοράς', 'Print Report')}
  </button>
  </div>
 

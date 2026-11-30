@@ -148,8 +148,10 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
  const handleClickOutside = (event: MouseEvent) => {
  const target = event.target as Node;
  if (!dropdownRef.current || dropdownRef.current.contains(target)) return;
- // The bell button sits next to the dropdown in the same wrapper. Leave clicks on it to
- // its own toggle: closing here too would make that toggle reopen the dropdown at once.
+ // Leave clicks on a bell button to its own toggle: closing here too would make that toggle
+ // reopen the dropdown at once. The header renders two bells (mobile and desktop), so the
+ // check is on the marker, not on this dropdown's own wrapper.
+ if (target instanceof Element && target.closest('[data-notification-bell]')) return;
  if (dropdownRef.current.parentElement?.contains(target)) return;
  onClose();
  };

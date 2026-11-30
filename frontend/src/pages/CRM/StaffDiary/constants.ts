@@ -2,10 +2,11 @@
 
 export const STATUS_CONFIG: Record<
   string,
-  { label: string; bg: string; border: string; text: string; dot: string }
+  { label: string; labelGr: string; bg: string; border: string; text: string; dot: string }
 > = {
   PENDING: {
     label: 'Pending',
+    labelGr: 'Σε αναμονή',
     bg: 'bg-orange-50',
     border: 'border-orange-400',
     text: 'text-orange-700',
@@ -13,6 +14,7 @@ export const STATUS_CONFIG: Record<
   },
   CONFIRMED: {
     label: 'Confirmed',
+    labelGr: 'Επιβεβαιωμένο',
     bg: 'bg-emerald-50',
     border: 'border-emerald-500',
     text: 'text-emerald-700',
@@ -20,6 +22,7 @@ export const STATUS_CONFIG: Record<
   },
   ARRIVED: {
     label: 'Arrived',
+    labelGr: 'Προσήλθε',
     bg: 'bg-blue-50',
     border: 'border-blue-500',
     text: 'text-blue-700',
@@ -27,6 +30,7 @@ export const STATUS_CONFIG: Record<
   },
   IN_PROGRESS: {
     label: 'In Progress',
+    labelGr: 'Σε εξέλιξη',
     bg: 'bg-indigo-50',
     border: 'border-indigo-500',
     text: 'text-indigo-700',
@@ -34,6 +38,7 @@ export const STATUS_CONFIG: Record<
   },
   COMPLETED: {
     label: 'Completed',
+    labelGr: 'Ολοκληρωμένο',
     bg: 'bg-purple-50',
     border: 'border-purple-600',
     text: 'text-purple-700',
@@ -41,6 +46,7 @@ export const STATUS_CONFIG: Record<
   },
   CANCELLED: {
     label: 'Cancelled',
+    labelGr: 'Ακυρωμένο',
     bg: 'bg-red-50',
     border: 'border-red-500',
     text: 'text-red-700',
@@ -48,6 +54,7 @@ export const STATUS_CONFIG: Record<
   },
   NO_SHOW: {
     label: 'No Show',
+    labelGr: 'Μη προσέλευση',
     bg: 'bg-gray-100',
     border: 'border-gray-400',
     text: 'text-gray-600',
@@ -55,6 +62,7 @@ export const STATUS_CONFIG: Record<
   },
   EXECUTED: {
     label: 'Executed',
+    labelGr: 'Εκτελεσμένο',
     bg: 'bg-purple-50',
     border: 'border-purple-500',
     text: 'text-purple-700',
@@ -64,11 +72,11 @@ export const STATUS_CONFIG: Record<
 
 export const PAYMENT_STATUS_CONFIG: Record<
   string,
-  { label: string; bg: string; text: string }
+  { label: string; labelGr: string; bg: string; text: string }
 > = {
-  UNPAID: { label: 'Unpaid', bg: 'bg-red-100', text: 'text-red-700' },
-  PAID: { label: 'Paid', bg: 'bg-emerald-100', text: 'text-emerald-700' },
-  PARTIALLY_PAID: { label: 'Partial', bg: 'bg-amber-100', text: 'text-amber-700' },
+  UNPAID: { label: 'Unpaid', labelGr: 'Ανεξόφλητο', bg: 'bg-red-100', text: 'text-red-700' },
+  PAID: { label: 'Paid', labelGr: 'Εξοφλημένο', bg: 'bg-emerald-100', text: 'text-emerald-700' },
+  PARTIALLY_PAID: { label: 'Partial', labelGr: 'Μερική εξόφληση', bg: 'bg-amber-100', text: 'text-amber-700' },
 };
 
 // ─── Time Slot Config ─────────────────────────────────────────────────────────
@@ -122,22 +130,22 @@ export const TIME_OPTIONS = Array.from({ length: 24 * 4 }).map((_, i) => {
 // ─── Duration Options ─────────────────────────────────────────────────────────
 
 export const DURATION_OPTIONS = [
-  { value: 15, label: '15 min' },
-  { value: 30, label: '30 min' },
-  { value: 45, label: '45 min' },
-  { value: 60, label: '1 hour' },
-  { value: 90, label: '1.5 hours' },
-  { value: 120, label: '2 hours' },
-  { value: 180, label: '3 hours' },
+  { value: 15, label: '15 min', labelGr: '15 λεπτά' },
+  { value: 30, label: '30 min', labelGr: '30 λεπτά' },
+  { value: 45, label: '45 min', labelGr: '45 λεπτά' },
+  { value: 60, label: '1 hour', labelGr: '1 ώρα' },
+  { value: 90, label: '1.5 hours', labelGr: '1,5 ώρα' },
+  { value: 120, label: '2 hours', labelGr: '2 ώρες' },
+  { value: 180, label: '3 hours', labelGr: '3 ώρες' },
 ];
 
 // ─── Block Reason Options ─────────────────────────────────────────────────────
 
 export const BLOCK_REASON_OPTIONS = [
-  { value: 'LUNCH_BREAK', label: 'Lunch Break' },
-  { value: 'MEETING', label: 'Meeting' },
-  { value: 'HOLIDAY', label: 'Holiday' },
-  { value: 'OTHER', label: 'Other' },
+  { value: 'LUNCH_BREAK', label: 'Lunch Break', labelGr: 'Διάλειμμα για φαγητό' },
+  { value: 'MEETING', label: 'Meeting', labelGr: 'Συνάντηση' },
+  { value: 'HOLIDAY', label: 'Holiday', labelGr: 'Αργία' },
+  { value: 'OTHER', label: 'Other', labelGr: 'Άλλο' },
 ];
 
 // ─── Provider Colors (for multi-resource view) ─────────────────────────────

@@ -3,6 +3,7 @@ import { X, Calendar, AlertTriangle, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { adminAPI } from '@/services/api';
+import { useLanguage } from '@/hooks/useLanguage';
 import { createClinicUTCDateTime } from './useCalendarData';
 import type { BlockDayFormData } from './types';
 
@@ -17,11 +18,11 @@ interface BlockDayModalProps {
 }
 
 const BLOCK_DAY_REASONS = [
-  { value: 'CLINIC_CLOSED', label: 'Clinic Closed' },
-  { value: 'PUBLIC_HOLIDAY', label: 'Public Holiday' },
-  { value: 'STAFF_TRAINING', label: 'Staff Training' },
-  { value: 'MAINTENANCE', label: 'Maintenance' },
-  { value: 'OTHER', label: 'Other' },
+  { value: 'CLINIC_CLOSED', label: 'Clinic Closed', labelEl: 'Κλινική κλειστή' },
+  { value: 'PUBLIC_HOLIDAY', label: 'Public Holiday', labelEl: 'Αργία' },
+  { value: 'STAFF_TRAINING', label: 'Staff Training', labelEl: 'Εκπαίδευση προσωπικού' },
+  { value: 'MAINTENANCE', label: 'Maintenance', labelEl: 'Συντήρηση' },
+  { value: 'OTHER', label: 'Other', labelEl: 'Άλλο' },
 ];
 
 export const BlockDayModal: React.FC<BlockDayModalProps> = ({
@@ -32,6 +33,8 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [customReason, setCustomReason] = useState('');
   const [form, setForm] = useState<BlockDayFormData>({
@@ -53,8 +56,8 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
   }, [isOpen, initialDate, initialClinicId, clinics]);
 
   const handleSubmit = async () => {
-    if (!form.clinicId) { toast.error('Please select a clinic.'); return; }
-    if (!form.date) { toast.error('Please select a date.'); return; }
+    if (!form.clinicId) { toast.error(t('Παρακαλούμε επιλέξτε κλινική.', 'Please select a clinic.')); return; }
+    if (!form.date) { toast.error(t('Παρακαλούμε επιλέξτε ημερομηνία.', 'Please select a date.')); return; }
 
     const baseReason = BLOCK_DAY_REASONS.find(r => r.value === form.reason)?.label || form.reason;
     const reasonText = form.reason === 'OTHER'
@@ -82,11 +85,15 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
         endTime: dayEnd.toISOString(),
         reason: reasonText,
       });
-      toast.success(`${form.date} has been blocked — Clinic Closed`);
+      toast.success(
+        isGreek
+          ? `Η ημερομηνία ${form.date} αποκλείστηκε — Κλινική κλειστή`
+          : `${form.date} has been blocked — Clinic Closed`,
+      );
       onSuccess();
       onClose();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to block day.');
+      toast.error(err?.response?.data?.message || t('Ο αποκλεισμός της ημέρας απέτυχε.', 'Failed to block day.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -95,6 +102,9 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
   if (!isOpen) return null;
 
   const selectedDate = form.date ? new Date(form.date + 'T12:00:00') : new Date();
+  // Reason as shown in the preview (the text saved with the block is unchanged).
+  const selectedReason = BLOCK_DAY_REASONS.find(r => r.value === form.reason);
+  const selectedReasonLabel = selectedReason ? (isGreek ? selectedReason.labelEl : selectedReason.label) : undefined;
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -107,8 +117,8 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
               <Calendar className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h2 className="text-sm font-black text-white">Block Entire Day</h2>
-              <p className="text-[10px] text-red-200">No appointments can be booked</p>
+              <h2 className="text-sm font-black text-white">{t('Αποκλεισμός ολόκληρης ημέρας', 'Block Entire Day')}</h2>
+              <p className="text-[10px] text-red-200">{t('Δεν θα είναι δυνατή η κράτηση ραντεβού', 'No appointments can be booked')}</p>
             </div>
           </div>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors">
@@ -122,7 +132,10 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
           <div className="mx-6 mt-5 flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-xl">
             <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
             <p className="text-[11px] text-amber-700 font-medium">
-              Blocking an entire day will prevent any new appointments from being booked on that date. Existing appointments will not be affected.
+              {t(
+                'Ο αποκλεισμός ολόκληρης ημέρας δεν θα επιτρέπει την κράτηση νέων ραντεβού τη συγκεκριμένη ημερομηνία. Τα υπάρχοντα ραντεβού δεν θα επηρεαστούν.',
+                'Blocking an entire day will prevent any new appointments from being booked on that date. Existing appointments will not be affected.',
+              )}
             </p>
           </div>
 
@@ -130,13 +143,13 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
           <div className="px-6 py-5 space-y-4">
           {/* Clinic */}
           <div>
-            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">Clinic</label>
+            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">{t('Κλινική', 'Clinic')}</label>
             <select
               value={form.clinicId}
               onChange={e => setForm(prev => ({ ...prev, clinicId: e.target.value }))}
               className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-400"
             >
-              <option value="">Select clinic...</option>
+              <option value="">{t('Επιλέξτε κλινική...', 'Select clinic...')}</option>
               {[...clinics].sort((a, b) => (a.name || '').localeCompare(b.name || '', ['el', 'en'], { sensitivity: 'base' })).map(c => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -145,7 +158,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
 
           {/* Date */}
           <div>
-            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">Date to Block</label>
+            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">{t('Ημερομηνία αποκλεισμού', 'Date to Block')}</label>
             <input
               type="date"
               value={form.date}
@@ -156,7 +169,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
 
           {/* Reason */}
           <div>
-            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-2">Reason</label>
+            <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-2">{t('Αιτία', 'Reason')}</label>
             <div className="grid grid-cols-2 gap-2">
               {BLOCK_DAY_REASONS.map(opt => (
                 <button
@@ -168,7 +181,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
                       : 'bg-slate-50 border-slate-200 text-slate-500 hover:border-slate-300'
                   }`}
                 >
-                  {opt.label}
+                  {isGreek ? opt.labelEl : opt.label}
                 </button>
               ))}
             </div>
@@ -176,7 +189,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
               type="text"
               value={customReason}
               onChange={e => setCustomReason(e.target.value)}
-              placeholder="Additional details (optional)..."
+              placeholder={t('Πρόσθετες λεπτομέρειες (προαιρετικά)...', 'Additional details (optional)...')}
               className="mt-3 w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-400"
             />
           </div>
@@ -184,17 +197,19 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
           {/* Preview */}
           <div className="p-4 bg-red-50 border border-red-200 rounded-xl">
             <p className="text-[12px] font-black text-red-700 mb-1">
-              {format(selectedDate, 'EEEE, MMMM d, yyyy')}
+              {isGreek
+                ? selectedDate.toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+                : format(selectedDate, 'EEEE, MMMM d, yyyy')}
             </p>
             <p className="text-[11px] text-red-600">
-              Entire day will be blocked — 00:00 to 23:59
+              {t('Θα αποκλειστεί ολόκληρη η ημέρα — 00:00 έως 23:59', 'Entire day will be blocked — 00:00 to 23:59')}
             </p>
             <p className="text-[10px] text-red-500 mt-1">
-              Reason: {form.reason === 'OTHER' 
+              {t('Αιτία', 'Reason')}: {form.reason === 'OTHER' 
                 ? customReason || '—' 
                 : customReason 
-                  ? `${BLOCK_DAY_REASONS.find(r => r.value === form.reason)?.label} - ${customReason}`
-                  : BLOCK_DAY_REASONS.find(r => r.value === form.reason)?.label}
+                  ? `${selectedReasonLabel} - ${customReason}`
+                  : selectedReasonLabel}
             </p>
           </div>
         </div>
@@ -203,7 +218,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
         {/* Footer */}
         <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50 shrink-0">
           <button onClick={onClose} className="px-4 py-2.5 text-[12px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
-            Cancel
+            {t('Ακύρωση', 'Cancel')}
           </button>
           <button
             onClick={handleSubmit}
@@ -211,7 +226,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
             className="px-5 py-2.5 text-[12px] font-black bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            Block Day
+            {t('Αποκλεισμός ημέρας', 'Block Day')}
           </button>
         </div>
       </div>

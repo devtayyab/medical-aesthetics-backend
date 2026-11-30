@@ -525,7 +525,7 @@ const mainCategories = [
  <div className="flex flex-col">
  {isAuthenticated && treatment.fromPrice ? (
  <>
- <span className="text-[8px] font-black uppercase text-gray-400 tracking-widest">{isGreek ? 'Τιμή από' : 'Price Starting From'}</span>
+ <span className="text-[8px] font-black uppercase text-gray-400 tracking-widest">{(isGreek ? treatment.priceLabel : (treatment.priceLabelEn || treatment.priceLabel)) || (isGreek ? 'Τιμή από' : 'Price Starting From')}</span>
  <span className="text-lg font-black text-gray-900 tracking-tighter">€{treatment.fromPrice}</span>
  </>
  ) : !isAuthenticated ? (

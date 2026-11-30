@@ -10,12 +10,22 @@
 const GREEK_ACCENTED = /[ΆΈ-ΊΌΎ-ΐά-ΰό-ώἀ-῿]/;
 
 /** Removes the Greek tonos (acute accent) and keeps the dialytika: "Ακμή" -> "Ακμη", "ΐ" -> "ϊ". */
+/**
+ * The word "ή" (or) on its own keeps its accent in capitals ("ΙΑΤΡΟ Ή ΚΛΙΝΙΚΗ"): without it
+ * the word reads as the article "Η" (the) and the sentence means something else.
+ */
+const DISJUNCTIVE_ETA = /(^|[^A-Za-zͰ-Ͽἀ-῿0-9])[ήΉ](?![A-Za-zͰ-Ͽἀ-῿0-9])/g;
+const ETA_PLACEHOLDER = '';
+
 export const stripGreekTonos = (text: string): string => {
   if (!text || !GREEK_ACCENTED.test(text)) return text;
   return text
+    .replace(DISJUNCTIVE_ETA, `$1${ETA_PLACEHOLDER}`)
     .normalize('NFD')
     .replace(/[́́͂̓̔ͅ]/g, '')
-    .normalize('NFC');
+    .normalize('NFC')
+    .split(ETA_PLACEHOLDER)
+    .join('Ή');
 };
 
 /** Uppercase that follows Greek rules: no accents on capitals. */

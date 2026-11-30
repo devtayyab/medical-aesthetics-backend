@@ -1,6 +1,7 @@
 import { Injectable, forwardRef, Inject, OnModuleInit, OnApplicationBootstrap, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bull';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { In, Repository } from 'typeorm';
 import { Queue } from 'bull';
 import { Notification } from './entities/notification.entity';
@@ -50,6 +51,7 @@ export class NotificationsService implements OnModuleInit, OnApplicationBootstra
     private emailSuppressionService: EmailSuppressionService,
     @Inject(forwardRef(() => NotificationsGateway))
     private _gateway: NotificationsGateway,
+    private eventEmitter: EventEmitter2,
   ) { }
 
   onModuleInit() {
@@ -713,7 +715,7 @@ export class NotificationsService implements OnModuleInit, OnApplicationBootstra
     return this.templateRepository.find({ order: { trigger: 'ASC', type: 'ASC' } });
   }
 
-  async createTemplate(data: any) {
+  async createTemplate(data: any, actorId?: string) {
     const existing = await this.templateRepository.findOne({
       where: { trigger: data.trigger, type: data.type },
     });
@@ -723,12 +725,39 @@ export class NotificationsService implements OnModuleInit, OnApplicationBootstra
     }
 
     const template = this.templateRepository.create(data);
-    return this.templateRepository.save(template);
+    const saved: any = await this.templateRepository.save(template);
+    this.auditTemplate(actorId, 'NOTIFICATION_TEMPLATE_CREATE', saved, { after: this.templateSnapshot(saved) });
+    return saved;
   }
 
-  async updateTemplate(id: string, data: any) {
+  async updateTemplate(id: string, data: any, actorId?: string) {
+    const before = await this.templateRepository.findOne({ where: { id } });
     await this.templateRepository.update(id, data);
-    return this.templateRepository.findOne({ where: { id } });
+    const after = await this.templateRepository.findOne({ where: { id } });
+    if (before && after) {
+      const was = this.templateSnapshot(before);
+      const now = this.templateSnapshot(after);
+      if (JSON.stringify(was) !== JSON.stringify(now)) {
+        this.auditTemplate(actorId, 'NOTIFICATION_TEMPLATE_EDIT', after, { before: was, after: now });
+      }
+    }
+    return after;
+  }
+
+  private templateSnapshot(template: any) {
+    return { subject: template.subject, content: template.content, isActive: template.isActive };
+  }
+
+  /** Who changed which email / push text, for the activity log. */
+  private auditTemplate(actorId: string | undefined, action: string, template: any, changes: any) {
+    this.eventEmitter.emit('audit.log', {
+      userId: actorId || null,
+      action,
+      resource: 'notification_templates',
+      resourceId: template.id,
+      changes,
+      data: { trigger: template.trigger, type: template.type },
+    });
   }
 
   /**

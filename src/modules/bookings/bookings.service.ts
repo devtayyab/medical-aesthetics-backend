@@ -303,7 +303,12 @@ export class BookingsService {
               const nameParts = fullName.trim().split(/\s+/);
               const firstName = nameParts[0] || 'Unknown';
               const lastName = nameParts.slice(1).join(' ') || 'Client';
-              const isClinicOwnClient = createAppointmentDto.appointmentSource === 'clinic_own';
+              // A clinic account (owner, doctor, secretary) that books someone nobody knows yet is
+              // booking its OWN patient: that person never becomes a Beauty Doctors customer, whatever
+              // the screen sent as the source. (A mobile or email already known as a lead or customer
+              // was matched above and never reaches this point.)
+              const isClinicOwnClient =
+                createAppointmentDto.appointmentSource === 'clinic_own' || this.isClinicAccountRole(actor?.role);
               console.log(`🔍 [BookingsService] Attempting to create new ${isClinicOwnClient ? 'clinic-own client' : 'customer in CRM'}...`);
               const { user: savedUser } = isClinicOwnClient
                 ? await this.crmService.createClinicOwnClient({
@@ -423,7 +428,9 @@ export class BookingsService {
       Boolean(matchedLead) ||
       Boolean(existingCustomerRecord) ||
       isFreshaNotes ||
-      createAppointmentDto.appointmentSource === 'platform_broker' ||
+      // A source sent by a clinic account proves nothing: for them only a real match (member,
+      // lead, CRM record, Fresha import) makes the customer ours.
+      (createAppointmentDto.appointmentSource === 'platform_broker' && !this.isClinicAccountRole(actor?.role)) ||
       (!this.isClinicAccountRole(actor?.role) && !isClinicOwnProfile)
     ) {
       isBeautyDoctorsClient = true;
@@ -2179,6 +2186,10 @@ export class BookingsService {
 
       const blockedSlots = await blockedQb.orderBy('blocked.startTime', 'ASC').getMany();
 
+      // Why a slot is blocked ("MEETING", "Aesthetician unavailable"...) is an internal note of
+      // the clinic. Only the clinic and platform admins get it; a customer, or any other role,
+      // only learns that the time is not available.
+      const mayReadBlockDetails = ['admin', 'super_admin', 'manager', 'clinic_owner', 'secretariat', 'doctor'].includes(normalizedRole);
       const mappedBlockedSlots = blockedSlots.map((slot) => {
         return {
           id: slot.id,
@@ -2190,9 +2201,9 @@ export class BookingsService {
           isBlocked: true,
           displayName: 'Blocked',
           serviceName: 'Blocked',
-          reason: normalizedRole === 'salesperson' ? null : (slot.reason || null),
+          reason: mayReadBlockDetails ? (slot.reason || null) : null,
           isBeautyDoctorsClient: false,
-          providerName: slot.provider ? `${slot.provider.firstName} ${slot.provider.lastName}` : null,
+          providerName: mayReadBlockDetails && slot.provider ? `${slot.provider.firstName} ${slot.provider.lastName}` : null,
           bookedByInfo: null,
           isReturned: false,
         };

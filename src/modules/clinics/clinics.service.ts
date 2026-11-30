@@ -563,9 +563,36 @@ export class ClinicsService {
           })
       : [];
 
+    // "Book" button target: the clinic's service of the linked therapy (e.g. a consultation)
+    // when bookAsTreatmentId is set and the clinic offers it, otherwise the offering itself.
+    const bookingServiceByClinic = new Map<string, string>();
+    let bookingServiceName: string | null = null;
+    if (treatment.bookAsTreatmentId && offerings.length > 0) {
+      const bookAsTreatment = await this.treatmentsRepository.findOne({ where: { id: treatment.bookAsTreatmentId } });
+      if (bookAsTreatment) {
+        bookingServiceName = bookAsTreatment.name;
+        const bookingServices = await this.servicesRepository.find({
+          where: {
+            treatmentId: treatment.bookAsTreatmentId,
+            clinicId: In(offerings.map(o => o.clinicId)),
+            isActive: true,
+          },
+        });
+        for (const s of bookingServices) {
+          if (Number(s.price) > 0 && !bookingServiceByClinic.has(s.clinicId)) {
+            bookingServiceByClinic.set(s.clinicId, s.id);
+          }
+        }
+      }
+    }
+
     return {
       ...treatment,
-      offerings,
+      offerings: offerings.map(o => ({
+        ...o,
+        bookingServiceId: bookingServiceByClinic.get(o.clinicId) || o.id,
+        bookingServiceName: bookingServiceByClinic.has(o.clinicId) ? bookingServiceName : null,
+      })),
     };
   }
 
@@ -680,6 +707,7 @@ export class ClinicsService {
   async updateClinicById(
     clinicId: string,
     updateClinicDto: UpdateClinicProfileDto & { ownerIds?: string[] },
+    actorId?: string,
   ): Promise<Clinic> {
     const clinic = await this.clinicsRepository.findOne({ where: { id: clinicId } });
     if (!clinic) throw new NotFoundException('Clinic not found');
@@ -722,12 +750,15 @@ export class ClinicsService {
       ...safeData
     } = baseData as any;
 
+    const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...loggedFields } = safeData;
+    const beforeEdit = this.clinicDetailsSnapshot(clinic, loggedFields);
     Object.assign(clinic, safeData);
     // Ensure owners relation is NOT set on the entity before save
     // (prevents TypeORM @ManyToMany sync from reverting our inserts)
     delete (clinic as any).owners;
 
     const saved = await this.clinicsRepository.save(clinic);
+    this.auditClinicEdit(actorId, saved, beforeEdit, loggedFields);
 
     const finalClinic = await this.clinicsRepository.findOne({
       where: { id: saved.id },
@@ -890,8 +921,42 @@ export class ClinicsService {
     const clinic = await this.resolveClinicForUser(ownerId, role, targetClinicId);
 
     const { clinicId: _ignored, ...cleanDto } = updateClinicDto as any;
+    const before = this.clinicDetailsSnapshot(clinic, cleanDto);
     Object.assign(clinic, cleanDto);
-    return this.clinicsRepository.save(clinic);
+    const saved = await this.clinicsRepository.save(clinic);
+    this.auditClinicEdit(ownerId, saved, before, cleanDto);
+    return saved;
+  }
+
+  /** The current values of the clinic fields an edit is about to touch. */
+  private clinicDetailsSnapshot(clinic: Clinic, incoming: Record<string, any>): Record<string, any> {
+    const snapshot: Record<string, any> = {};
+    for (const key of Object.keys(incoming || {})) snapshot[key] = (clinic as any)[key] ?? null;
+    return snapshot;
+  }
+
+  /** Activity log entry for a change of clinic details (phone, address, hours...), changed fields only. */
+  private auditClinicEdit(actorId: string | null | undefined, clinic: Clinic, before: Record<string, any>, incoming: Record<string, any>) {
+    const HIDDEN = ['bankIban', 'bankBic', 'bankAccountHolder', 'bankName'];
+    const was: Record<string, any> = {};
+    const now: Record<string, any> = {};
+    for (const key of Object.keys(incoming || {})) {
+      const a = before[key] ?? null;
+      const b = (clinic as any)[key] ?? null;
+      if (JSON.stringify(a) === JSON.stringify(b)) continue;
+      // Bank details are logged as "changed" without the numbers themselves.
+      was[key] = HIDDEN.includes(key) ? '(hidden)' : a;
+      now[key] = HIDDEN.includes(key) ? '(changed)' : b;
+    }
+    if (Object.keys(now).length === 0) return;
+    this.eventEmitter.emit('audit.log', {
+      userId: actorId || null,
+      action: 'CLINIC_EDIT',
+      resource: 'clinics',
+      resourceId: clinic.id,
+      changes: { before: was, after: now },
+      data: { clinicId: clinic.id, clinicName: clinic.name },
+    });
   }
 
   async updateClinicAvailability(
@@ -1578,14 +1643,46 @@ export class ClinicsService {
     if (updateData.metadata !== undefined) service.metadata = updateData.metadata;
 
     if (service.treatment) {
+      // Only a value that really changed counts: the edit form always sends every field, and
+      // saving a new price must not send the therapy back for approval.
       let treatmentUpdated = false;
-      if (updateData.name !== undefined) { service.treatment.name = updateData.name; treatmentUpdated = true; }
-      if (updateData.shortDescription !== undefined) { service.treatment.shortDescription = updateData.shortDescription; treatmentUpdated = true; }
-      if (updateData.fullDescription !== undefined) { service.treatment.fullDescription = updateData.fullDescription; treatmentUpdated = true; }
-      if (updateData.category !== undefined) { service.treatment.category = updateData.category; treatmentUpdated = true; }
-      if (updateData.imageUrl !== undefined) { service.treatment.imageUrl = updateData.imageUrl; treatmentUpdated = true; }
+      const setIfChanged = (field: 'name' | 'shortDescription' | 'fullDescription' | 'category' | 'imageUrl', value: any) => {
+        if (value === undefined) return;
+        if (String(value ?? '') === String((service.treatment as any)[field] ?? '')) return;
+        (service.treatment as any)[field] = value;
+        treatmentUpdated = true;
+      };
+      // The name belongs to this clinic's service. When other clinics offer the same therapy,
+      // renaming it here would rename it for them too, so this service first gets its own copy
+      // of the therapy; the other clinics keep the original untouched.
+      const newName = typeof updateData.name === 'string' ? updateData.name.trim() : '';
+      if (newName && newName !== String(service.treatment.name || '').trim()) {
+        const usedByOtherClinics = await this.servicesRepository
+          .createQueryBuilder('other')
+          .where('other.treatmentId = :treatmentId', { treatmentId: service.treatment.id })
+          .andWhere('other.clinicId <> :clinicId', { clinicId: clinic.id })
+          .getCount();
+        if (usedByOtherClinics > 0) {
+          const { id: _id, createdAt: _c, updatedAt: _u, offerings: _o, categoryRef: _cat, ...copy } = service.treatment as any;
+          const ownTreatment = await this.treatmentsRepository.save(
+            this.treatmentsRepository.create({ ...copy, isFeatured: false } as Partial<Treatment>),
+          );
+          service.treatment = ownTreatment;
+          service.treatmentId = ownTreatment.id;
+        }
+      }
 
-      if (treatmentUpdated) {
+      setIfChanged('name', updateData.name);
+      setIfChanged('shortDescription', updateData.shortDescription);
+      setIfChanged('fullDescription', updateData.fullDescription);
+      setIfChanged('category', updateData.category);
+      setIfChanged('imageUrl', updateData.imageUrl);
+
+      // An admin's own edit is already approved; only a clinic's edit waits for the admin.
+      const editedByAdmin = [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(role as UserRole);
+      if (treatmentUpdated && editedByAdmin) {
+        await this.treatmentsRepository.save(service.treatment);
+      } else if (treatmentUpdated) {
         service.treatment.status = TreatmentStatus.PENDING;
         await this.treatmentsRepository.save(service.treatment);
 
@@ -2232,6 +2329,11 @@ export class ClinicsService {
       const category = await this.categoryRepository.findOne({ where: { id: treatmentData.categoryId } });
       if (!category) throw new NotFoundException('Category not found');
       treatment.category = category.name;
+    }
+
+    // A therapy cannot book as itself; empty means "books this therapy"
+    if (treatmentData.bookAsTreatmentId !== undefined && (!treatmentData.bookAsTreatmentId || treatmentData.bookAsTreatmentId === id)) {
+      treatmentData.bookAsTreatmentId = null;
     }
 
     Object.assign(treatment, treatmentData);

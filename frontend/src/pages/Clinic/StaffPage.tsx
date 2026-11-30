@@ -94,7 +94,7 @@ const StaffPage: React.FC = () => {
  setNewStaff(emptyStaff);
  fetchStaff();
  } catch (error: any) {
- setMsg({ type: 'error', text: error.response?.data?.message || "Failed to create staff member" });
+ setMsg({ type: 'error', text: error.response?.data?.message || (isGreek ? "Αποτυχία δημιουργίας μέλους προσωπικού" : "Failed to create staff member") });
  } finally {
  setIsSubmitting(false);
  }
@@ -128,7 +128,7 @@ const StaffPage: React.FC = () => {
  <div className="space-y-3">
  <div className="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-full border border-gray-100">
  <div className="size-1.5 rounded-full bg-blue-500" />
- <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">Operational Force</span>
+ <span className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">{isGreek ? "Ομάδα κλινικής" : "Operational Force"}</span>
  </div>
  <div className="space-y-1">
  <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter leading-none text-gray-900">{isGreek ? "Κατάλογος προσωπικού" : "Staff Directory"}</h1>
@@ -156,7 +156,7 @@ const StaffPage: React.FC = () => {
  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
  <input
  type="text"
- placeholder="Identify personnel by name, email or designation..."
+ placeholder={isGreek ? "Αναζήτηση προσωπικού με όνομα ή email..." : "Identify personnel by name, email or designation..."}
  className="w-full h-11 pl-12 pr-6 bg-gray-50 border-none rounded-xl focus:bg-white focus:ring-1 focus:ring-black transition-all font-bold text-xs placeholder:text-gray-300"
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
@@ -165,7 +165,7 @@ const StaffPage: React.FC = () => {
  <div className="flex gap-2">
  <div className="h-11 px-5 bg-gray-50 rounded-xl flex items-center gap-3 border border-gray-50">
  <Users size={14} className="text-gray-400" />
- <span className="text-[10px] font-black uppercase tracking-tighter">{filteredStaff.length} TOTAL</span>
+ <span className="text-[10px] font-black uppercase tracking-tighter">{filteredStaff.length} {isGreek ? "Σύνολο" : "TOTAL"}</span>
  </div>
  </div>
  </div>
@@ -193,6 +193,7 @@ const StaffPage: React.FC = () => {
  member={member} 
  onRemove={() => handleRemoveStaff(member.id)} 
  onViewSchedule={() => navigate(`/clinic/appointments?providerId=${member.id}`)}
+ isGreek={isGreek}
  />
  ))}
  
@@ -201,8 +202,8 @@ const StaffPage: React.FC = () => {
  <div className="inline-flex items-center justify-center w-24 h-24 rounded-[32px] bg-gray-50 mb-6 text-gray-200">
  <Users size={40} />
  </div>
- <h2 className="text-2xl font-black uppercase tracking-tighter text-gray-900 mb-2">No Personnel Match</h2>
- <p className="text-gray-400 font-medium">Clear your filters or enlist a new team member.</p>
+ <h2 className="text-2xl font-black uppercase tracking-tighter text-gray-900 mb-2">{isGreek ? "Δεν βρέθηκε προσωπικό" : "No Personnel Match"}</h2>
+ <p className="text-gray-400 font-medium">{isGreek ? "Καθαρίστε την αναζήτηση ή προσθέστε ένα νέο μέλος στην ομάδα." : "Clear your filters or enlist a new team member."}</p>
  </div>
  )}
  </div>
@@ -243,7 +244,7 @@ const StaffPage: React.FC = () => {
  {isGreek ? 'Κλινική Ανάθεσης' : 'Assigned Clinic'}:
  </span>
  <span className="font-black text-indigo-600 uppercase">
- {profile?.name || (user as any)?.assignedClinic?.name || 'Current Clinic'}
+ {profile?.name || (user as any)?.assignedClinic?.name || (isGreek ? 'Τρέχουσα κλινική' : 'Current Clinic')}
  </span>
  </div>
 
@@ -255,7 +256,7 @@ const StaffPage: React.FC = () => {
  <input
  required
  type="text"
- placeholder="Jane"
+ placeholder={isGreek ? "Μαρία" : "Jane"}
  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-black focus:border-black text-sm font-semibold transition-all"
  value={newStaff.firstName}
  onChange={(e) => setNewStaff({ ...newStaff, firstName: e.target.value })}
@@ -268,7 +269,7 @@ const StaffPage: React.FC = () => {
  <input
  required
  type="text"
- placeholder="Doe"
+ placeholder={isGreek ? "Παπαδοπούλου" : "Doe"}
  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-black focus:border-black text-sm font-semibold transition-all"
  value={newStaff.lastName}
  onChange={(e) => setNewStaff({ ...newStaff, lastName: e.target.value })}
@@ -278,7 +279,7 @@ const StaffPage: React.FC = () => {
 
  <div className="space-y-1.5">
  <label className="text-[11px] font-black text-gray-700 uppercase tracking-wide">
- {isGreek ? 'Email Address *' : 'Email Address *'}
+ {isGreek ? 'Διεύθυνση email *' : 'Email Address *'}
  </label>
  <input
  required
@@ -347,7 +348,15 @@ const StaffPage: React.FC = () => {
 
 /* --- Sub-Components --- */
 
-const StaffCard = ({ member, onRemove, onViewSchedule }: any) => {
+const STAFF_ROLE_LABELS_EL: Record<string, string> = {
+ doctor: 'Ιατρός',
+ secretariat: 'Γραμματεία',
+ clinic_owner: 'Ιδιοκτήτης κλινικής',
+ admin: 'Διαχειριστής',
+ salesperson: 'Πωλητής',
+};
+
+const StaffCard = ({ member, onRemove, onViewSchedule, isGreek }: any) => {
  return (
  <div className="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm hover:border-black transition-all duration-300 group relative">
  <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5">
@@ -357,7 +366,7 @@ const StaffCard = ({ member, onRemove, onViewSchedule }: any) => {
    e.stopPropagation();
    onRemove();
  }}
- title="Remove staff member"
+ title={isGreek ? "Αφαίρεση μέλους προσωπικού" : "Remove staff member"}
  className="size-8 bg-gray-50 hover:bg-red-50 text-gray-400 hover:text-red-500 rounded-xl flex items-center justify-center transition-all border border-gray-100 hover:border-red-200 shadow-sm"
  >
  <Trash2 size={13} />
@@ -373,14 +382,14 @@ const StaffCard = ({ member, onRemove, onViewSchedule }: any) => {
  <div className="flex items-center gap-2 mb-1.5">
  <span className="text-[8px] font-black bg-black text-[#CBFF38] px-2 py-0.5 rounded flex items-center gap-1 tracking-widest uppercase">
  <Shield size={8} />
- {member.role?.replace('_', ' ')}
+ {(isGreek && STAFF_ROLE_LABELS_EL[String(member.role || '').toLowerCase()]) || member.role?.replace('_', ' ')}
  </span>
  {member.isActive && (
  <div className="size-1.5 bg-green-500 rounded-full" />
  )}
  {member.profile?.staffRequest?.status === 'pending' && (
  <span className="text-[8px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded tracking-widest uppercase">
- {localStorage.getItem('preferredLang') === 'el' ? 'Σε αναμονή έγκρισης' : 'Pending approval'}
+ {isGreek ? 'Σε αναμονή έγκρισης' : 'Pending approval'}
  </span>
  )}
  </div>
@@ -404,12 +413,12 @@ const StaffCard = ({ member, onRemove, onViewSchedule }: any) => {
  </div>
 
  <div className="mt-auto pt-4 border-t border-gray-50 flex items-center justify-between">
- <p className="text-[7px] font-black uppercase tracking-widest text-gray-300">Clearance Active</p>
+ <p className="text-[7px] font-black uppercase tracking-widest text-gray-300">{isGreek ? "Ενεργή πρόσβαση" : "Clearance Active"}</p>
  <button 
  onClick={onViewSchedule}
  className="text-[9px] font-black uppercase tracking-widest text-black hover:opacity-50 transition-all border-b-2 border-transparent hover:border-[#CBFF38]"
  >
- Timeline
+ {isGreek ? "Πρόγραμμα" : "Timeline"}
  </button>
  </div>
  </div>

@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, Link } from "react-router-dom";
 import { css } from "@emotion/css";
 import { 
-  CalendarDays, Clock, MapPin, Shield, X, Edit3, 
+  CalendarDays, Clock, MapPin, Shield, Edit3,
   MessageSquare, Star, CreditCard, 
   CheckCircle2, AlertCircle, Plus, ChevronRight, Sparkles, CalendarPlus
 } from "lucide-react";
@@ -214,9 +214,9 @@ export const Appointments: React.FC = () => {
     if (await confirmDialog({ message: isLate ? `${lateWarning}\n\n${question}` : question, danger: true, confirmText: greek ? 'ΝΑΙ, ΑΚΥΡΩΣΗ' : 'Yes, cancel', cancelText: greek ? 'ΠΙΣΩ' : 'Back' })) {
       try {
         await dispatch(cancelAppointment(apt.id)).unwrap();
-        toast.success("Appointment cancelled");
+        toast.success(greek ? "Το ραντεβού ακυρώθηκε" : "Appointment cancelled");
       } catch (err: any) {
-        toast.error(err?.message || "Could not cancel this appointment. Please try again or contact the clinic.");
+        toast.error(err?.message || (greek ? "Η ακύρωση του ραντεβού δεν ήταν δυνατή. Δοκιμάστε ξανά ή επικοινωνήστε με την κλινική." : "Could not cancel this appointment. Please try again or contact the clinic."));
       } finally {
         dispatch(fetchUserAppointments());
       }
@@ -398,7 +398,7 @@ export const Appointments: React.FC = () => {
                         {isGreek ? "ΘΕΡΑΠΕΙΑ ΕΝΔΙΑΦΕΡΟΝΤΟΣ" : "TREATMENT OF INTEREST"}
                       </p>
                       <h3 className="text-lg sm:text-2xl font-black uppercase text-gray-900 tracking-tight leading-tight line-clamp-2">
-                        {(apt as any).treatmentLabel || (apt as any).serviceName || apt.service?.treatment?.name || "Aesthetic Protocol"}
+                        {(apt as any).treatmentLabel || (apt as any).serviceName || apt.service?.treatment?.name || (isGreek ? "Θεραπεία" : "Aesthetic Protocol")}
                       </h3>
                     </div>
 
@@ -450,12 +450,12 @@ export const Appointments: React.FC = () => {
 
                     {/* Action Center */}
                     <div className="flex items-center justify-between pt-6 border-t border-gray-200/50">
-                      <div className="flex gap-2.5 sm:gap-3">
+                      <div className="flex flex-wrap gap-2.5 sm:gap-3">
                         {(apt.status.toLowerCase() === 'completed' || (meta.isPast && apt.status.toLowerCase() === 'confirmed')) && (
                           <button 
                             onClick={() => navigate('/reviews')} 
                             className="size-10 sm:size-11 rounded-xl bg-amber-400/15 text-amber-600 border border-amber-400/25 flex items-center justify-center hover:bg-amber-400 hover:text-black transition-all min-h-[44px] min-w-[44px]" 
-                            title="Rate Clinical Experience"
+                            title={isGreek ? "Αξιολογήστε την εμπειρία σας" : "Rate Clinical Experience"}
                           >
                             <Star size={18} />
                           </button>
@@ -464,10 +464,10 @@ export const Appointments: React.FC = () => {
                           <>
                             <button 
                               onClick={() => handleRescheduleClick(apt)} 
-                              className="size-10 sm:size-11 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center hover:bg-[#CBFF38] hover:text-black transition-all shadow-md min-h-[44px] min-w-[44px]" 
-                              title="Adjust Reservation"
+                              className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center gap-2 text-[9px] sm:text-[10px] font-black uppercase tracking-widest whitespace-nowrap hover:bg-[#CBFF38] hover:text-black transition-all shadow-md min-h-[44px]"
                             >
-                              <Edit3 size={17} />
+                              <Edit3 size={15} className="shrink-0" />
+                              <span>{isGreek ? "Αλλαγή ώρας" : "Reschedule"}</span>
                             </button>
                             <button
                               onClick={() => downloadIcs(toCalendarEvent(apt))}
@@ -487,10 +487,9 @@ export const Appointments: React.FC = () => {
                             </a>
                             <button 
                               onClick={() => handleCancelClick(apt)} 
-                              className="size-10 sm:size-11 rounded-xl bg-white/70 backdrop-blur-sm text-gray-400 border border-white/80 flex items-center justify-center hover:bg-red-50 hover:text-red-500 transition-all min-h-[44px] min-w-[44px]" 
-                              title="Recall Reservation"
+                              className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl bg-white text-red-600 border border-red-200 flex items-center justify-center text-[9px] sm:text-[10px] font-black uppercase tracking-widest whitespace-nowrap hover:bg-red-50 hover:border-red-300 transition-all min-h-[44px]"
                             >
-                              <X size={17} />
+                              {isGreek ? "Ακύρωση" : "Cancel"}
                             </button>
                           </>
                         )}
@@ -498,9 +497,9 @@ export const Appointments: React.FC = () => {
                           <button 
                             onClick={() => handleRetryPayment(apt)} 
                             className="h-10 sm:h-11 px-4 sm:px-6 rounded-xl bg-orange-500/15 text-orange-700 border border-orange-500/25 flex items-center justify-center gap-2 text-[9px] sm:text-[10px] font-black uppercase tracking-widest min-h-[44px]" 
-                            title="Pay Now"
+                            title={isGreek ? "Πληρωμή τώρα" : "Pay Now"}
                           >
-                            <CreditCard size={14} /> PAY PROVIDER
+                            <CreditCard size={14} /> {isGreek ? "ΠΛΗΡΩΜΗ" : "PAY PROVIDER"}
                           </button>
                         )}
                       </div>
@@ -531,7 +530,7 @@ export const Appointments: React.FC = () => {
           <button 
             onClick={() => navigate('/search')}
             className="size-14 sm:size-18 bg-[#CBFF38] text-black rounded-full shadow-[0_16px_36px_rgba(203,255,56,0.4)] flex items-center justify-center hover:scale-105 active:scale-95 transition-all group min-h-[44px] min-w-[44px] border border-[#B6EF2B]"
-            aria-label="Book new appointment"
+            aria-label={isGreek ? "Κλείστε νέο ραντεβού" : "Book new appointment"}
           >
             <Plus size={26} className="group-hover:rotate-90 transition-transform duration-500 sm:size-[28px]" />
           </button>

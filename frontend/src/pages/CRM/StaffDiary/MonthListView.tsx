@@ -4,21 +4,23 @@ import {
   ChevronDown, ChevronRight, User
 } from 'lucide-react';
 import type { CalendarAppointment, ProviderResource } from './types';
+import { useLanguage } from '@/hooks/useLanguage';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function getStatusStyle(apt: CalendarAppointment): {
+function getStatusStyle(apt: CalendarAppointment, isGreek = false): {
   dot: string; row: string; badge: string; label: string; icon: React.ReactNode;
 } {
   const status = apt.status?.toUpperCase();
   const isPaid = apt.computedPaymentStatus === 'PAID';
+  const t = (el: string, en: string) => (isGreek ? el : en);
 
   if (status === 'NO_SHOW') {
     return {
       dot: 'bg-red-500',
       row: 'bg-red-50 hover:bg-red-100 border-l-4 border-red-400',
       badge: 'bg-red-100 text-red-700',
-      label: 'No Show',
+      label: t('Μη προσέλευση', 'No Show'),
       icon: <XCircle className="w-3 h-3" />,
     };
   }
@@ -27,7 +29,7 @@ function getStatusStyle(apt: CalendarAppointment): {
       dot: 'bg-gray-400',
       row: 'bg-gray-50 hover:bg-gray-100 border-l-4 border-gray-300',
       badge: 'bg-gray-100 text-gray-600',
-      label: 'Cancelled',
+      label: t('Ακυρωμένο', 'Cancelled'),
       icon: <XCircle className="w-3 h-3" />,
     };
   }
@@ -36,7 +38,7 @@ function getStatusStyle(apt: CalendarAppointment): {
       dot: isPaid ? 'bg-emerald-500' : 'bg-emerald-300',
       row: 'bg-emerald-50 hover:bg-emerald-100 border-l-4 border-emerald-400',
       badge: isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-emerald-50 text-emerald-600',
-      label: isPaid ? 'Paid' : 'Completed',
+      label: isPaid ? t('Εξοφλημένο', 'Paid') : t('Ολοκληρωμένο', 'Completed'),
       icon: <CheckCircle2 className="w-3 h-3" />,
     };
   }
@@ -45,7 +47,7 @@ function getStatusStyle(apt: CalendarAppointment): {
       dot: 'bg-yellow-400',
       row: 'bg-yellow-50 hover:bg-yellow-100 border-l-4 border-yellow-400',
       badge: 'bg-yellow-100 text-yellow-700',
-      label: status === 'CONFIRMED' ? 'Upcoming' : status === 'ARRIVED' ? 'Arrived' : 'Pending',
+      label: status === 'CONFIRMED' ? t('Προσεχές', 'Upcoming') : status === 'ARRIVED' ? t('Προσήλθε', 'Arrived') : t('Σε αναμονή', 'Pending'),
       icon: <Clock className="w-3 h-3" />,
     };
   }
@@ -53,13 +55,13 @@ function getStatusStyle(apt: CalendarAppointment): {
     dot: 'bg-blue-400',
     row: 'bg-blue-50 hover:bg-blue-100 border-l-4 border-blue-300',
     badge: 'bg-blue-100 text-blue-700',
-    label: status ?? 'Unknown',
+    label: status ?? t('Άγνωστο', 'Unknown'),
     icon: <AlertTriangle className="w-3 h-3" />,
   };
 }
 
-function fmt(dateStr: string, opts: Intl.DateTimeFormatOptions) {
-  return new Date(dateStr).toLocaleDateString('en-GB', opts);
+function fmt(dateStr: string, opts: Intl.DateTimeFormatOptions, isGreek = false) {
+  return new Date(dateStr).toLocaleDateString(isGreek ? 'el-GR' : 'en-GB', opts);
 }
 function fmtTime(dateStr: string) {
   return new Date(dateStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -68,9 +70,9 @@ function monthKey(dateStr: string) {
   const d = new Date(dateStr);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
-function monthLabel(key: string) {
+function monthLabel(key: string, isGreek = false) {
   const [y, m] = key.split('-');
-  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(isGreek ? 'el-GR' : 'en-GB', { month: 'long', year: 'numeric' });
 }
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -90,6 +92,8 @@ export const MonthListView: React.FC<MonthListViewProps> = ({
   selectedProviderId,
   onAppointmentEdit,
 }) => {
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const [collapsedMonths, setCollapsedMonths] = React.useState<Set<string>>(new Set());
   const [collapsedProviders, setCollapsedProviders] = React.useState<Set<string>>(new Set());
 
@@ -137,7 +141,7 @@ export const MonthListView: React.FC<MonthListViewProps> = ({
     return (
       <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3">
         <AlertTriangle className="w-10 h-10 text-gray-300" />
-        <p className="text-sm font-semibold">No appointments found for this period.</p>
+        <p className="text-sm font-semibold">{t('Δεν βρέθηκαν ραντεβού για αυτή την περίοδο.', 'No appointments found for this period.')}</p>
       </div>
     );
   }
@@ -159,10 +163,10 @@ export const MonthListView: React.FC<MonthListViewProps> = ({
                 {isMonthCollapsed
                   ? <ChevronRight className="w-4 h-4 text-slate-400" />
                   : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                <span className="text-sm font-black uppercase tracking-widest">{monthLabel(mKey)}</span>
+                <span className="text-sm font-black uppercase tracking-widest">{monthLabel(mKey, isGreek)}</span>
               </div>
               <span className="text-xs font-semibold bg-white/10 px-2.5 py-1 rounded-full">
-                {totalInMonth} appointment{totalInMonth !== 1 ? 's' : ''}
+                {totalInMonth} {isGreek ? 'ραντεβού' : `appointment${totalInMonth !== 1 ? 's' : ''}`}
               </span>
             </button>
 
@@ -172,7 +176,7 @@ export const MonthListView: React.FC<MonthListViewProps> = ({
                   const prov = providerMap.get(provId);
                   const provName = prov?.name ?? (apts[0]?.provider
                     ? `${apts[0].provider.firstName ?? ''} ${apts[0].provider.lastName ?? ''}`.trim()
-                    : 'Unknown Provider');
+                    : t('Άγνωστος επαγγελματίας', 'Unknown Provider'));
                   const initials = prov?.initials ?? provName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
                   const provKey = `${mKey}-${provId}`;
                   const isProvCollapsed = collapsedProviders.has(provKey);
@@ -196,22 +200,22 @@ export const MonthListView: React.FC<MonthListViewProps> = ({
                             {initials}
                           </div>
                           <span className="text-xs font-bold text-slate-700">{provName}</span>
-                          <span className="text-[10px] text-slate-400">· {apts.length} appt{apts.length !== 1 ? 's' : ''}</span>
+                          <span className="text-[10px] text-slate-400">· {apts.length} {isGreek ? 'ραντ.' : `appt${apts.length !== 1 ? 's' : ''}`}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           {paid > 0 && (
                             <span className="flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[9px] font-bold">
-                              <CheckCircle2 className="w-2.5 h-2.5" />{paid} paid
+                              <CheckCircle2 className="w-2.5 h-2.5" />{paid} {t('εξοφλημένα', 'paid')}
                             </span>
                           )}
                           {upcoming > 0 && (
                             <span className="flex items-center gap-1 px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full text-[9px] font-bold">
-                              <Clock className="w-2.5 h-2.5" />{upcoming} upcoming
+                              <Clock className="w-2.5 h-2.5" />{upcoming} {t('προσεχή', 'upcoming')}
                             </span>
                           )}
                           {noShow > 0 && (
                             <span className="flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[9px] font-bold">
-                              <XCircle className="w-2.5 h-2.5" />{noShow} no-show
+                              <XCircle className="w-2.5 h-2.5" />{noShow} {t('μη προσέλευση', 'no-show')}
                             </span>
                           )}
                         </div>
@@ -222,17 +226,17 @@ export const MonthListView: React.FC<MonthListViewProps> = ({
                         <div>
                           {/* Column Headers */}
                           <div className="grid grid-cols-[90px_1fr_130px_100px_100px] gap-3 px-5 py-1.5 bg-slate-50 border-b border-slate-100">
-                            {['Date', 'Patient / Service', 'Clinic', 'Time', 'Status'].map(h => (
+                            {[t('Ημερομηνία', 'Date'), t('Ασθενής / Υπηρεσία', 'Patient / Service'), t('Κλινική', 'Clinic'), t('Ώρα', 'Time'), t('Κατάσταση', 'Status')].map(h => (
                               <span key={h} className="text-[9px] font-black uppercase tracking-widest text-slate-400">{h}</span>
                             ))}
                           </div>
 
                           {apts.map(apt => {
-                            const style = getStatusStyle(apt);
+                            const style = getStatusStyle(apt, isGreek);
                             const clientName = apt.client
                               ? `${apt.client.firstName ?? ''} ${apt.client.lastName ?? ''}`.trim()
-                              : apt.clientName ?? 'Guest';
-                            const serviceName = apt.service?.treatment?.name ?? apt.serviceName ?? 'Treatment';
+                              : apt.clientName ?? t('Επισκέπτης', 'Guest');
+                            const serviceName = apt.service?.treatment?.name ?? apt.serviceName ?? t('Θεραπεία', 'Treatment');
                             const clinicName = apt.clinic?.name ?? apt.clinicName ?? '—';
 
                             return (
@@ -244,10 +248,10 @@ export const MonthListView: React.FC<MonthListViewProps> = ({
                                 {/* Date */}
                                 <div className="flex flex-col justify-center">
                                   <span className="text-xs font-black text-slate-800">
-                                    {fmt(apt.startTime, { day: 'numeric', month: 'short' })}
+                                    {fmt(apt.startTime, { day: 'numeric', month: 'short' }, isGreek)}
                                   </span>
                                   <span className="text-[9px] text-slate-400">
-                                    {fmt(apt.startTime, { weekday: 'short' })}
+                                    {fmt(apt.startTime, { weekday: 'short' }, isGreek)}
                                   </span>
                                 </div>
 

@@ -33,7 +33,7 @@ export const ReviewModeration: React.FC = () => {
  const response = await clinicsAPI.getPendingReviews({ status: filter });
  setReviews(response.data.reviews || []);
  } catch (err: any) {
- setError(err.response?.data?.message ||"Failed to fetch pending reviews");
+ setError(err.response?.data?.message || (isEl ? 'Αποτυχία φόρτωσης των αξιολογήσεων σε αναμονή' : "Failed to fetch pending reviews"));
  } finally {
  setIsLoading(false);
  }
@@ -58,7 +58,7 @@ export const ReviewModeration: React.FC = () => {
  await clinicsAPI.moderateReview(reviewId, { status });
  setReviews(reviews.filter(r => r.id !== reviewId));
  } catch (err: any) {
- toast.error(err.response?.data?.message || `Failed to ${status.toLowerCase()} review`);
+ toast.error(err.response?.data?.message || (isEl ? (status === 'APPROVED' ? 'Αποτυχία δημοσίευσης της αξιολόγησης' : 'Αποτυχία απόκρυψης της αξιολόγησης') : `Failed to ${status.toLowerCase()} review`));
  }
  };
 

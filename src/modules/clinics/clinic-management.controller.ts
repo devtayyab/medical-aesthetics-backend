@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   Controller,
   Get,
@@ -70,7 +71,26 @@ export class ClinicManagementController {
     @InjectRepository(Clinic)
     private readonly clinicsRepository: Repository<Clinic>,
     private readonly clinicPatientsService: ClinicPatientsService,
+    private readonly eventEmitter: EventEmitter2,
   ) { }
+
+  /** Activity log entry for a message a clinic (or admin) sent to customers from the portal. */
+  private auditClientMessage(req: any, recipientIds: string[], dto: { type: string; title: string; message: string }) {
+    this.eventEmitter.emit('audit.log', {
+      userId: req.user?.id,
+      action: 'CLIENT_MESSAGE_SENT',
+      resource: 'notifications',
+      resourceId: recipientIds.length === 1 ? recipientIds[0] : null,
+      data: {
+        channel: dto.type,
+        title: dto.title,
+        message: String(dto.message || '').slice(0, 2000),
+        recipients: recipientIds.length,
+        recipientIds: recipientIds.slice(0, 200),
+        senderRole: req.user?.role,
+      },
+    });
+  }
 
   // Clinics the logged-in clinic account works for (replaces /crm/accessible-clinics
   // for the clinic portal; a clinic account without a clinic gets an empty list)
@@ -706,7 +726,7 @@ export class ClinicManagementController {
     if (isClinicAccount(req.user.role)) {
       await this.clinicPatientsService.assertOwnPatient(req.user.id, req.user.role, notificationDto.recipientId);
     }
-    return this.notificationsService.create(
+    const created = await this.notificationsService.create(
       notificationDto.recipientId,
       notificationDto.type as any,
       notificationDto.title,
@@ -714,6 +734,8 @@ export class ClinicManagementController {
       // Tagged as a message so it appears in the client's inbox
       { ...(notificationDto.data || {}), category: 'message', senderId: req.user.id },
     );
+    this.auditClientMessage(req, [notificationDto.recipientId], notificationDto);
+    return created;
   }
 
   @Post('notifications/send-bulk')
@@ -737,6 +759,7 @@ export class ClinicManagementController {
       bulkNotificationDto.message,
       { ...(bulkNotificationDto.data || {}), category: 'message', senderId: req.user.id },
     );
+    this.auditClientMessage(req, bulkNotificationDto.recipientIds || [], bulkNotificationDto);
     return { message: 'Bulk notifications sent successfully' };
   }
 

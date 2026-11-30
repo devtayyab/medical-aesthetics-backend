@@ -49,11 +49,11 @@ const resourceColor = (resource: string) => {
 };
 
 /* ─── Expandable Changes Cell ────────────────────────────── */
-const ChangesCell: React.FC<{ changes: any; data: any }> = ({ changes, data }) => {
+const ChangesCell: React.FC<{ changes: any; data: any; isEl: boolean }> = ({ changes, data, isEl }) => {
   const [open, setOpen] = useState(false);
 
   if (!changes && !data)
-    return <span className="text-xs text-gray-400 italic">No changes</span>;
+    return <span className="text-xs text-gray-400 italic">{isEl ? 'Καμία αλλαγή' : 'No changes'}</span>;
 
   const hasBeforeAfter = changes && (changes.before || changes.after);
   const hasData = !!data;
@@ -63,10 +63,10 @@ const ChangesCell: React.FC<{ changes: any; data: any }> = ({ changes, data }) =
       {hasBeforeAfter && (
         <div className="flex flex-wrap gap-1.5 text-[11px]">
           {changes.before && (
-            <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600 font-semibold ring-1 ring-red-100">Before</span>
+            <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-600 font-semibold ring-1 ring-red-100">{isEl ? 'Πριν' : 'Before'}</span>
           )}
           {changes.after && (
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 font-semibold ring-1 ring-emerald-100">After</span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 font-semibold ring-1 ring-emerald-100">{isEl ? 'Μετά' : 'After'}</span>
           )}
         </div>
       )}
@@ -77,7 +77,7 @@ const ChangesCell: React.FC<{ changes: any; data: any }> = ({ changes, data }) =
           className="inline-flex items-center gap-1 text-[11px] text-indigo-500 hover:text-indigo-700 font-medium transition-colors"
         >
           {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-          {open ? 'Hide details' : 'View details'}
+          {open ? (isEl ? 'Απόκρυψη λεπτομερειών' : 'Hide details') : (isEl ? 'Προβολή λεπτομερειών' : 'View details')}
         </button>
       )}
 
@@ -87,7 +87,7 @@ const ChangesCell: React.FC<{ changes: any; data: any }> = ({ changes, data }) =
             <>
               {changes.before && (
                 <div className="rounded-lg bg-red-50 ring-1 ring-red-100 p-2.5">
-                  <p className="font-sans font-semibold text-red-500 mb-1 text-[10px] uppercase tracking-wide">Before</p>
+                  <p className="font-sans font-semibold text-red-500 mb-1 text-[10px] uppercase tracking-wide">{isEl ? 'Πριν' : 'Before'}</p>
                   <pre className="text-red-700 whitespace-pre-wrap break-all leading-relaxed">
                     {JSON.stringify(changes.before, null, 2)}
                   </pre>
@@ -95,7 +95,7 @@ const ChangesCell: React.FC<{ changes: any; data: any }> = ({ changes, data }) =
               )}
               {changes.after && (
                 <div className="rounded-lg bg-emerald-50 ring-1 ring-emerald-100 p-2.5">
-                  <p className="font-sans font-semibold text-emerald-500 mb-1 text-[10px] uppercase tracking-wide">After</p>
+                  <p className="font-sans font-semibold text-emerald-500 mb-1 text-[10px] uppercase tracking-wide">{isEl ? 'Μετά' : 'After'}</p>
                   <pre className="text-emerald-700 whitespace-pre-wrap break-all leading-relaxed">
                     {JSON.stringify(changes.after, null, 2)}
                   </pre>
@@ -112,7 +112,7 @@ const ChangesCell: React.FC<{ changes: any; data: any }> = ({ changes, data }) =
 
           {hasData && (
             <div className="rounded-lg bg-slate-50 ring-1 ring-slate-200 p-2.5">
-              <p className="font-sans font-semibold text-slate-500 mb-1 text-[10px] uppercase tracking-wide">Metadata</p>
+              <p className="font-sans font-semibold text-slate-500 mb-1 text-[10px] uppercase tracking-wide">{isEl ? 'Μεταδεδομένα' : 'Metadata'}</p>
               <pre className="text-slate-600 whitespace-pre-wrap break-all leading-relaxed">
                 {JSON.stringify(data, null, 2)}
               </pre>
@@ -170,7 +170,7 @@ export const AuditLogs: React.FC = () => {
       const response = await adminAuditLogsAPI.getAuditLogs(overrideFilters ?? filters);
       setLogs(response.data);
     } catch {
-      toast.error('Failed to fetch audit logs');
+      toast.error(isEl ? 'Αποτυχία φόρτωσης του αρχείου ενεργειών' : 'Failed to fetch audit logs');
     } finally {
       setIsLoading(false);
     }
@@ -298,7 +298,7 @@ export const AuditLogs: React.FC = () => {
               <Search size={14} /> {isEl ? 'Εφαρμογή' : 'Filter'}
             </button>
             <button
-              onClick={resetFilters} title="Reset filters"
+              onClick={resetFilters} title={isEl ? 'Επαναφορά φίλτρων' : 'Reset filters'}
               className="w-10 h-10 flex items-center justify-center bg-gray-100 text-gray-500 rounded-xl hover:bg-gray-200 active:scale-95 transition-all"
             >
               <RotateCcw size={15} />
@@ -344,7 +344,7 @@ export const AuditLogs: React.FC = () => {
                     ? `${log.user.firstName} ${log.user.lastName}`
                     : log.userId
                     ? log.userId.substring(0, 8) + '…'
-                    : 'System';
+                    : (isEl ? 'Σύστημα' : 'System');
                   const isSystem = !log.user && !log.userId;
 
                   return (
@@ -394,7 +394,7 @@ export const AuditLogs: React.FC = () => {
 
                       {/* Changes */}
                       <td className="px-6 py-4">
-                        <ChangesCell changes={log.changes} data={log.data} />
+                        <ChangesCell changes={log.changes} data={log.data} isEl={isEl} />
                       </td>
 
                     </tr>
@@ -409,7 +409,7 @@ export const AuditLogs: React.FC = () => {
         {!isLoading && logs.length > 0 && (
           <div className="px-6 py-3.5 border-t border-gray-50 bg-gray-50/50">
             <span className="text-xs text-gray-400">
-              Showing <span className="font-semibold text-gray-600">{logs.length}</span> log entries
+              {isEl ? 'Εμφανίζονται' : 'Showing'} <span className="font-semibold text-gray-600">{logs.length}</span> {isEl ? 'εγγραφές' : 'log entries'}
             </span>
           </div>
         )}

@@ -11,6 +11,7 @@ import { setPageMeta, stripHtmlForMeta } from "@/utils/seo";
 // Custom clinical hero visual
 import HeroBg from "@/assets/image copy.png";
 import { formatDate } from "@/utils/formatters";
+import { useLanguage } from "@/hooks/useLanguage";
 
 const sectionStyles = css`
   min-height: 100vh;
@@ -130,6 +131,7 @@ const FALLBACK_POSTS: Record<string, any> = {
 };
 
 export const BlogPost: React.FC = () => {
+  const { isGreek } = useLanguage();
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [post, setPost] = useState<any>(null);
@@ -186,7 +188,7 @@ export const BlogPost: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center gap-6">
         <div className="size-14 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-        <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] animate-pulse">Analyzing Insight</span>
+        <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] animate-pulse">{isGreek ? 'Φόρτωση άρθρου' : 'Loading article'}</span>
       </div>
     );
   }
@@ -194,7 +196,7 @@ export const BlogPost: React.FC = () => {
   if (!post) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-8">
-        <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight text-gray-900 mb-6">Article Not Found</h2>
+        <h2 className="text-4xl sm:text-5xl font-black uppercase tracking-tight text-gray-900 mb-6">{isGreek ? 'Το άρθρο δεν βρέθηκε' : 'Article Not Found'}</h2>
         <button
           onClick={() => navigate('/blog')}
           className="flex items-center gap-3 bg-black text-[#CBFF38] hover:bg-[#CBFF38] hover:text-black px-10 h-14 rounded-2xl font-black uppercase text-[10px] tracking-widest active:scale-95 transition-all shadow-2xl"
@@ -239,10 +241,10 @@ export const BlogPost: React.FC = () => {
             className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
             <Link to="/blog" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">
-              ARTICLES
+              {isGreek ? 'ΑΡΘΡΑ' : 'ARTICLES'}
             </Link>
             <ChevronRight size={12} className="text-[#84cc16]" />
-            <span className="text-[#84cc16] font-extrabold">INSIGHT & ARTICLES</span>
+            <span className="text-[#84cc16] font-extrabold">{isGreek ? 'ΕΝΗΜΕΡΩΣΗ & ΑΡΘΡΑ' : 'INSIGHT & ARTICLES'}</span>
           </motion.div>
           
           <motion.div
@@ -267,11 +269,11 @@ export const BlogPost: React.FC = () => {
               </div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 backdrop-blur-sm border border-white/85 text-[10px] font-black uppercase tracking-widest text-gray-500 shadow-xs">
                 <Clock size={13} className="text-[#84cc16]" />
-                {readingTime} MIN READ
+                {isGreek ? `${readingTime} ΛΕΠΤΑ ΑΝΑΓΝΩΣΗΣ` : `${readingTime} MIN READ`}
               </div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 backdrop-blur-sm border border-white/85 text-[10px] font-black uppercase tracking-widest text-[#84cc16] shadow-xs">
                 <Sparkles size={13} />
-                CLINICAL INSIGHT
+                {isGreek ? 'ΙΑΤΡΙΚΗ ΕΝΗΜΕΡΩΣΗ' : 'CLINICAL INSIGHT'}
               </div>
             </div>
           </motion.div>
@@ -309,7 +311,7 @@ export const BlogPost: React.FC = () => {
                       to="/blog"
                       className="flex items-center gap-3 text-[11px] font-black uppercase tracking-[0.25em] text-gray-500 hover:text-black transition-colors group"
                     >
-                      <ChevronLeft size={16} className="group-hover:-translate-x-1 transition-transform text-[#84cc16]" /> Back to Articles
+                      <ChevronLeft size={16} className="group-hover:-translate-x-1 transition-transform text-[#84cc16]" /> {isGreek ? 'Πίσω στα άρθρα' : 'Back to Articles'}
                     </Link>
                     
                     <button 
@@ -317,7 +319,7 @@ export const BlogPost: React.FC = () => {
                       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                       className="flex items-center gap-2.5 text-[11px] font-black uppercase tracking-[0.25em] text-gray-900 hover:text-[#84cc16] cursor-pointer group transition-colors"
                     >
-                      <span>Return to Top</span>
+                      <span>{isGreek ? 'Επιστροφή στην αρχή' : 'Return to Top'}</span>
                       <ArrowUp size={16} className="group-hover:-translate-y-1 transition-transform text-[#84cc16]" />
                     </button>
                   </div>
@@ -327,29 +329,6 @@ export const BlogPost: React.FC = () => {
 
             {/* Sidebar / Sidebar Metadata */}
             <aside className="w-full xl:w-80 shrink-0 space-y-6">
-              {/* Author Glass Card */}
-              {post.author && (
-                <div className="bg-white/65 hover:bg-white/75 backdrop-blur-xl border border-white/85 rounded-3xl p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.05)] transition-all">
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-6 text-center">
-                    Authored By
-                  </h4>
-                  <div className="flex flex-col items-center text-center">
-                    <div className="size-18 rounded-3xl bg-black text-[#CBFF38] flex items-center justify-center font-black text-2xl uppercase mb-4 shadow-xl shadow-black/10">
-                      {post.author.firstName?.charAt(0)}
-                    </div>
-                    <h3 className="text-lg font-black uppercase tracking-tight text-gray-900">
-                      {post.author.firstName} {post.author.lastName}
-                    </h3>
-                    <p className="text-[9px] font-extrabold text-[#84cc16] uppercase tracking-widest mt-1.5 px-3 py-1 bg-lime-500/10 rounded-full border border-lime-500/20">
-                      Senior Practitioner
-                    </p>
-                    <p className="text-gray-500 text-xs mt-4 font-medium leading-relaxed">
-                      Specializing in advanced aesthetic procedures and clinical excellence protocols.
-                    </p>
-                  </div>
-                </div>
-              )}
-
               {/* Quick CTA */}
               <div className="bg-black/90 backdrop-blur-xl rounded-[32px] p-7 sm:p-9 relative overflow-hidden group shadow-2xl min-h-[360px] flex flex-col justify-between border border-white/10">
                 <div className="relative z-10">
@@ -357,10 +336,10 @@ export const BlogPost: React.FC = () => {
                     <Sparkles size={20} />
                   </div>
                   <h4 className="text-2xl font-black uppercase text-white tracking-tight leading-tight mb-3">
-                    Experience <br /> The Difference
+                    {isGreek ? <>Ζήστε <br /> τη διαφορά</> : <>Experience <br /> The Difference</>}
                   </h4>
                   <p className="text-xs font-medium text-gray-400 leading-relaxed">
-                    Transform your aesthetic journey with our elite medical professionals.
+                    {isGreek ? 'Εμπιστευτείτε τη φροντίδα σας σε έμπειρους ιατρούς.' : 'Transform your aesthetic journey with our elite medical professionals.'}
                   </p>
                 </div>
                 
@@ -368,7 +347,7 @@ export const BlogPost: React.FC = () => {
                   onClick={() => navigate('/search')}
                   className="relative z-10 w-full bg-[#CBFF38] hover:bg-white text-black h-14 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 active:scale-95 transition-all shadow-xl cursor-pointer"
                 >
-                  <span>Book Consultation</span>
+                  <span>{isGreek ? 'Κλείστε ραντεβού' : 'Book Consultation'}</span>
                   <ArrowRight size={15} />
                 </button>
               </div>

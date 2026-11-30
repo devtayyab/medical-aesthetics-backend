@@ -15,9 +15,12 @@ import type { AppDispatch, RootState } from '@/store';
 import ImageUpload from '@/components/atoms/ImageUpload';
 
 import { getImageUrl } from "@/utils/imageUrl";
+import { useLanguage } from "@/hooks/useLanguage";
 
 export const BlogManagement: React.FC = () => {
  const dispatch = useDispatch<AppDispatch>();
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
  const { blogCategories, blogPosts, users, isLoading } = useSelector((state: RootState) => state.admin);
  const [searchTerm, setSearchTerm] = useState('');
  const [showCategoryModal, setShowCategoryModal] = useState(false);
@@ -122,21 +125,21 @@ export const BlogManagement: React.FC = () => {
  <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
  <div className="flex flex-col gap-4 md:flex-row md:justify-between md:items-center mb-8">
  <div>
- <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Blog & Content</h1>
- <p className="text-sm text-gray-500 mt-1">Manage blog articles and dynamic app content (categories, FAQs)</p>
+ <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{t('Blog & Περιεχόμενο', 'Blog & Content')}</h1>
+ <p className="text-sm text-gray-500 mt-1">{t('Διαχειριστείτε τα άρθρα του blog και το δυναμικό περιεχόμενο της εφαρμογής (κατηγορίες, συχνές ερωτήσεις)', 'Manage blog articles and dynamic app content (categories, FAQs)')}</p>
  </div>
  <div className="flex flex-wrap gap-3">
  <button
  onClick={() => setShowCategoryModal(true)}
  className="flex items-center gap-2 border border-gray-300 bg-white text-gray-700 px-4 py-2 font-bold rounded-lg hover:bg-gray-50 transition-colors"
  >
- <TagIcon className="w-5 h-5" /> New Category
+ <TagIcon className="w-5 h-5" /> {t('Νέα κατηγορία', 'New Category')}
  </button>
  <button
  onClick={handleOpenNewPostModal}
  className="flex items-center gap-2 bg-[#0B1120] text-white px-4 py-2 font-bold rounded-lg hover:bg-gray-800 transition-colors"
  >
- <Plus className="w-5 h-5" /> New Article
+ <Plus className="w-5 h-5" /> {t('Νέο άρθρο', 'New Article')}
  </button>
  </div>
  </div>
@@ -144,8 +147,8 @@ export const BlogManagement: React.FC = () => {
  <div className="bg-white rounded-xl shadow border border-gray-100 overflow-hidden">
  <div className="p-4 md:p-6 border-b border-gray-100 flex flex-col gap-4 md:flex-row md:justify-between md:items-center">
  <div>
- <h3 className="text-lg font-bold text-gray-800 mb-1">Publications List</h3>
- <p className="text-sm text-gray-500">Manage all published or draft articles</p>
+ <h3 className="text-lg font-bold text-gray-800 mb-1">{t('Λίστα δημοσιεύσεων', 'Publications List')}</h3>
+ <p className="text-sm text-gray-500">{t('Διαχειριστείτε όλα τα δημοσιευμένα ή πρόχειρα άρθρα', 'Manage all published or draft articles')}</p>
  </div>
 
  <div className="flex border border-gray-200 rounded-lg overflow-hidden max-w-sm w-full">
@@ -154,7 +157,7 @@ export const BlogManagement: React.FC = () => {
  </div>
  <input
  type="text"
- placeholder="Search titles or categories..."
+ placeholder={t('Αναζήτηση τίτλων ή κατηγοριών...', 'Search titles or categories...')}
  className="w-full px-4 py-2 outline-none"
  value={searchTerm}
  onChange={handleSearch}
@@ -166,11 +169,11 @@ export const BlogManagement: React.FC = () => {
  <table className="min-w-full divide-y divide-gray-200">
  <thead className="bg-gray-50">
  <tr>
- <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
- <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
- <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
- <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
- <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+ <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Τίτλος', 'Title')}</th>
+ <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Κατηγορία', 'Category')}</th>
+ <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Ημερομηνία', 'Date')}</th>
+ <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Κατάσταση', 'Status')}</th>
+ <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Ενέργειες', 'Actions')}</th>
  </tr>
  </thead>
  <tbody className="bg-white divide-y divide-gray-200">
@@ -181,7 +184,7 @@ export const BlogManagement: React.FC = () => {
  {post.imageUrl ? (
  <img 
  src={getImageUrl(post.imageUrl)}
- alt={post.title || 'Blog post thumbnail'}
+ alt={post.title || t('Μικρογραφία άρθρου', 'Blog post thumbnail')}
  className="w-full h-full object-contain"
  />
  ) : (
@@ -197,7 +200,7 @@ export const BlogManagement: React.FC = () => {
  </td>
  <td className="px-6 py-4 whitespace-nowrap">
  <span className="px-3 py-1 bg-gray-100 text-gray-700 text-xs font-medium rounded-full">
- {post.category?.name || 'Uncategorized'}
+ {post.category?.name || t('Χωρίς κατηγορία', 'Uncategorized')}
  </span>
  </td>
  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -206,32 +209,32 @@ export const BlogManagement: React.FC = () => {
  <td className="px-6 py-4 whitespace-nowrap">
  {post.isPublished ? (
  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
- Published
+ {t('Δημοσιευμένο', 'Published')}
  </span>
  ) : (
  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
- Draft
+ {t('Πρόχειρο', 'Draft')}
  </span>
  )}
  </td>
  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
  <div className="flex items-center justify-end gap-3 transition-opacity">
  <button
- title="Edit Post"
+ title={t('Επεξεργασία άρθρου', 'Edit Post')}
  onClick={() => handleEditPost(post)}
  className="text-gray-400 hover:text-blue-600 transition-colors"
  >
  <PenTool className="w-5 h-5" />
  </button>
  <button
- title="Toggle Visibility"
+ title={t('Εναλλαγή ορατότητας', 'Toggle Visibility')}
  onClick={() => dispatch(toggleBlogPostStatus(post))}
  className="text-gray-400 hover:text-blue-600 transition-colors"
  >
  {post.isPublished ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
  </button>
  <button
- title="Delete Post"
+ title={t('Διαγραφή άρθρου', 'Delete Post')}
  onClick={() => dispatch(deleteBlogPost(post.id))}
  className="text-gray-400 hover:text-red-600 transition-colors"
  >
@@ -247,8 +250,8 @@ export const BlogManagement: React.FC = () => {
  <td colSpan={5} className="py-20 text-center">
  <div className="flex flex-col items-center justify-center text-gray-400">
  <PenTool className="w-12 h-12 mb-4 opacity-50 text-gray-300" />
- <h3 className="text-lg font-bold text-gray-800 mb-1">Content List Empty</h3>
- <p className="text-sm">No dynamic articles are currently created.</p>
+ <h3 className="text-lg font-bold text-gray-800 mb-1">{t('Η λίστα περιεχομένου είναι κενή', 'Content List Empty')}</h3>
+ <p className="text-sm">{t('Δεν έχουν δημιουργηθεί άρθρα προς το παρόν.', 'No dynamic articles are currently created.')}</p>
  </div>
  </td>
  </tr>
@@ -262,20 +265,20 @@ export const BlogManagement: React.FC = () => {
  {showCategoryModal && (
  <div className="fixed inset-0 bg-black/50 z-[10000] flex items-center justify-center p-4">
  <div className="bg-white rounded-xl shadow-xl max-w-sm w-full p-6">
- <h3 className="text-lg font-bold text-gray-900 mb-4">New Category</h3>
+ <h3 className="text-lg font-bold text-gray-900 mb-4">{t('Νέα κατηγορία', 'New Category')}</h3>
  <div className="mb-4">
- <label className="block text-sm font-medium text-gray-700 mb-1">Category Name</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">{t('Όνομα κατηγορίας', 'Category Name')}</label>
  <input
  type="text"
  className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500"
- placeholder="e.g. Fillers, Skincare..."
+ placeholder={t('π.χ. Fillers, Περιποίηση δέρματος...', 'e.g. Fillers, Skincare...')}
  value={catName}
  onChange={(e) => setCatName(e.target.value)}
  />
  </div>
  <div className="flex justify-end gap-3 mt-6">
- <button onClick={() => setShowCategoryModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">Cancel</button>
- <button onClick={handleSaveCategory} className="px-4 py-2 bg-[#0B1120] text-white rounded-lg hover:bg-gray-800 transition-colors">Save</button>
+ <button onClick={() => setShowCategoryModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">{t('Ακύρωση', 'Cancel')}</button>
+ <button onClick={handleSaveCategory} className="px-4 py-2 bg-[#0B1120] text-white rounded-lg hover:bg-gray-800 transition-colors">{t('Αποθήκευση', 'Save')}</button>
  </div>
  </div>
  </div>
@@ -285,14 +288,14 @@ export const BlogManagement: React.FC = () => {
  {showPostModal && (
  <div className="fixed inset-0 bg-black/50 z-[10000] flex items-center justify-center p-4">
  <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
- <h3 className="text-lg font-bold text-gray-900 mb-4">{editingPostId ? 'Edit Article' : 'New Article'}</h3>
+ <h3 className="text-lg font-bold text-gray-900 mb-4">{editingPostId ? t('Επεξεργασία άρθρου', 'Edit Article') : t('Νέο άρθρο', 'New Article')}</h3>
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
  <div>
- <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">{t('Τίτλος', 'Title')}</label>
  <input
  type="text"
  className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500"
- placeholder="Article title..."
+ placeholder={t('Τίτλος άρθρου...', 'Article title...')}
  value={postTitle}
  onChange={(e) => setPostTitle(e.target.value)}
  />
@@ -311,17 +314,17 @@ export const BlogManagement: React.FC = () => {
 
  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
  <div>
- <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">{t('Κατηγορία', 'Category')}</label>
  <select
  className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500"
  value={postCategory}
  onChange={(e) => setPostCategory(e.target.value)}
  >
  {(!blogCategories || blogCategories.length === 0) ? (
- <option value="" disabled>No categories found - Create one first!</option>
+ <option value="" disabled>{t('Δεν βρέθηκαν κατηγορίες - Δημιουργήστε πρώτα μία!', 'No categories found - Create one first!')}</option>
  ) : (
  <>
- <option value="">Select a category</option>
+ <option value="">{t('Επιλέξτε κατηγορία', 'Select a category')}</option>
  {blogCategories.map((c: any) => (
  <option key={c.id} value={c.id}>{c.name}</option>
  ))}
@@ -330,13 +333,13 @@ export const BlogManagement: React.FC = () => {
  </select>
  </div>
  <div>
- <label className="block text-sm font-medium text-gray-700 mb-1">Author</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">{t('Συντάκτης', 'Author')}</label>
  <select
  className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500"
  value={postAuthorId}
  onChange={(e) => setPostAuthorId(e.target.value)}
  >
- <option value="">Select an Author</option>
+ <option value="">{t('Επιλέξτε συντάκτη', 'Select an Author')}</option>
  {users?.map((u: any) => (
  <option key={u.id} value={u.id}>{u.firstName} {u.lastName}</option>
  ))}
@@ -346,14 +349,14 @@ export const BlogManagement: React.FC = () => {
 
  <div className="mb-4">
  <ImageUpload
- label="Cover Image"
+ label={t('Εικόνα εξωφύλλου', 'Cover Image')}
  value={postImageUrl}
  onChange={(url) => setPostImageUrl(url)}
  />
  </div>
 
  <div className="mb-4">
- <label className="block text-sm font-medium text-gray-700 mb-1">Schedule Publication (Optional)</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">{t('Προγραμματισμός δημοσίευσης (προαιρετικό)', 'Schedule Publication (Optional)')}</label>
  <input
  type="datetime-local"
  className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500"
@@ -363,18 +366,18 @@ export const BlogManagement: React.FC = () => {
  </div>
 
  <div className="mb-4">
- <label className="block text-sm font-medium text-gray-700 mb-1">Content (Markdown / HTML)</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">{t('Περιεχόμενο (Markdown / HTML)', 'Content (Markdown / HTML)')}</label>
  <textarea
  rows={8}
  className="w-full border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm leading-relaxed"
- placeholder="Write the content here..."
+ placeholder={t('Γράψτε το περιεχόμενο εδώ...', 'Write the content here...')}
  value={postContent}
  onChange={(e) => setPostContent(e.target.value)}
  />
  </div>
  <div className="flex justify-end gap-3 mt-6">
- <button onClick={() => setShowPostModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">Cancel</button>
- <button onClick={handleSavePost} disabled={!postTitle || !postCategory || !postContent} className="px-4 py-2 bg-[#CBFF38] text-[#0B1120] font-bold rounded-lg hover:bg-[#A3D900] transition-colors disabled:opacity-50">{editingPostId ? 'Save Changes' : 'Save as Draft'}</button>
+ <button onClick={() => setShowPostModal(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">{t('Ακύρωση', 'Cancel')}</button>
+ <button onClick={handleSavePost} disabled={!postTitle || !postCategory || !postContent} className="px-4 py-2 bg-[#CBFF38] text-[#0B1120] font-bold rounded-lg hover:bg-[#A3D900] transition-colors disabled:opacity-50">{editingPostId ? t('Αποθήκευση αλλαγών', 'Save Changes') : t('Αποθήκευση ως πρόχειρο', 'Save as Draft')}</button>
  </div>
  </div>
  </div>

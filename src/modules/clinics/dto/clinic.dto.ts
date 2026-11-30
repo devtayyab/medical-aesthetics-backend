@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean, IsObject, IsUUID, IsArray, IsDateString, IsNumber, IsEnum, Min, Max } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsObject, IsUUID, IsArray, IsDateString, IsNumber, IsEnum, Min, Max, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AppointmentStatus } from '../../../common/enums/appointment-status.enum';
@@ -452,6 +452,26 @@ export class CreateTreatmentDto {
   @IsString()
   imageUrl?: string;
 
+  @ApiPropertyOptional({ description: 'Text shown next to the price instead of "Starts from" (Greek). Empty = default.' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsString()
+  @MaxLength(60)
+  priceLabel?: string | null;
+
+  @ApiPropertyOptional({ description: 'Text shown next to the price instead of "Starts from" (English). Empty = default.' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsString()
+  @MaxLength(60)
+  priceLabelEn?: string | null;
+
+  @ApiPropertyOptional({ description: 'Therapy that the public "Book" button books instead of this one. Empty = this therapy.' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsUUID()
+  bookAsTreatmentId?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -499,6 +519,26 @@ export class UpdateTreatmentDto {
   @IsOptional()
   @IsString()
   imageUrl?: string;
+
+  @ApiPropertyOptional({ description: 'Text shown next to the price instead of "Starts from" (Greek). Empty = default.' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsString()
+  @MaxLength(60)
+  priceLabel?: string | null;
+
+  @ApiPropertyOptional({ description: 'Text shown next to the price instead of "Starts from" (English). Empty = default.' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsString()
+  @MaxLength(60)
+  priceLabelEn?: string | null;
+
+  @ApiPropertyOptional({ description: 'Therapy that the public "Book" button books instead of this one. Empty = this therapy.' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsUUID()
+  bookAsTreatmentId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -113,6 +113,15 @@ export const Payments: React.FC = () => {
     fetchUnifiedFinancials();
   }, []);
 
+  // Display labels only; the status values themselves come from the API unchanged.
+  const statusLabelsEl: Record<string, string> = {
+    completed: "Ολοκληρώθηκε",
+    pending: "Σε εκκρεμότητα",
+    failed: "Απέτυχε",
+    refunded: "Επιστροφή χρημάτων",
+    cancelled: "Ακυρώθηκε",
+  };
+
   const totalPages = Math.ceil(payments.length / itemsPerPage);
   const paginatedPayments = payments.slice(
     (currentPage - 1) * itemsPerPage,
@@ -232,7 +241,7 @@ export const Payments: React.FC = () => {
           {loading ? (
             <div className="flex flex-col items-center py-32 gap-6">
               <div className="size-12 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-              <p className="text-gray-400 font-black text-[11px] uppercase tracking-[0.2em]">Syncing global ledger...</p>
+              <p className="text-gray-400 font-black text-[11px] uppercase tracking-[0.2em]">{isGreek ? "Φόρτωση συναλλαγών..." : "Syncing global ledger..."}</p>
             </div>
           ) : payments.length > 0 ? (
             <>
@@ -251,11 +260,11 @@ export const Payments: React.FC = () => {
                       </div>
                       <div>
                         <p className="font-black text-base sm:text-xl text-gray-900 tracking-tight leading-none uppercase">
-                          {payment.appointment?.service?.treatment?.name || payment.notes || "Treatment Payment"}
+                          {payment.appointment?.service?.treatment?.name || payment.notes || (isGreek ? "Πληρωμή θεραπείας" : "Treatment Payment")}
                         </p>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3">
                           <span className="flex items-center gap-1.5 text-[10px] text-gray-500 font-extrabold uppercase tracking-widest">
-                            <Building2 size={12} className="text-[#84cc16]" /> {payment.clinic?.name || "Clinic"}
+                            <Building2 size={12} className="text-[#84cc16]" /> {payment.clinic?.name || (isGreek ? "Κλινική" : "Clinic")}
                           </span>
                           <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
                           <span className="text-[10px] text-gray-400 font-extrabold uppercase tracking-widest">
@@ -272,7 +281,7 @@ export const Payments: React.FC = () => {
                         ? 'bg-emerald-500/15 text-emerald-800 border-emerald-500/30'
                         : 'bg-orange-500/15 text-orange-800 border-orange-500/30'
                         }`}>
-                        {payment.status}
+                        {isGreek ? (statusLabelsEl[String(payment.status || "").toLowerCase()] || payment.status) : payment.status}
                       </span>
                     </div>
                   </motion.div>
@@ -290,7 +299,7 @@ export const Payments: React.FC = () => {
                       onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                       disabled={currentPage === 1}
                       className="size-9 rounded-xl border border-white/80 bg-white/70 backdrop-blur-sm flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm"
-                      title="Previous page"
+                      title={isGreek ? "Προηγούμενη σελίδα" : "Previous page"}
                     >
                       <ChevronLeft size={16} />
                     </button>
@@ -314,7 +323,7 @@ export const Payments: React.FC = () => {
                       onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                       disabled={currentPage === totalPages}
                       className="size-9 rounded-xl border border-white/80 bg-white/70 backdrop-blur-sm flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm"
-                      title="Next page"
+                      title={isGreek ? "Επόμενη σελίδα" : "Next page"}
                     >
                       <ChevronRight size={16} />
                     </button>
@@ -327,9 +336,11 @@ export const Payments: React.FC = () => {
               <div className="size-16 rounded-full bg-white/70 border border-white/80 flex items-center justify-center mx-auto mb-4 text-gray-400">
                 <Receipt size={24} />
               </div>
-              <h4 className="text-lg font-black uppercase text-gray-900 mb-2">No Transactions Found</h4>
+              <h4 className="text-lg font-black uppercase text-gray-900 mb-2">{isGreek ? "Δεν βρέθηκαν συναλλαγές" : "No Transactions Found"}</h4>
               <p className="text-gray-500 text-xs font-medium max-w-sm mx-auto">
-                Your payment ledger is currently clean. Confirmed appointments and payments will automatically populate here.
+                {isGreek
+                  ? "Δεν υπάρχουν ακόμη συναλλαγές. Τα επιβεβαιωμένα ραντεβού και οι πληρωμές σας θα εμφανίζονται αυτόματα εδώ."
+                  : "Your payment ledger is currently clean. Confirmed appointments and payments will automatically populate here."}
               </p>
             </div>
           )}

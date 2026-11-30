@@ -2,10 +2,11 @@
 
 export const STATUS_CONFIG: Record<
   string,
-  { label: string; bg: string; border: string; text: string; dot: string }
+  { label: string; labelEl: string; bg: string; border: string; text: string; dot: string }
 > = {
   PENDING: {
     label: 'Pending',
+    labelEl: 'Σε αναμονή',
     bg: 'bg-orange-50',
     border: 'border-orange-400',
     text: 'text-orange-700',
@@ -13,6 +14,7 @@ export const STATUS_CONFIG: Record<
   },
   CONFIRMED: {
     label: 'Confirmed',
+    labelEl: 'Επιβεβαιωμένο',
     bg: 'bg-emerald-50',
     border: 'border-emerald-500',
     text: 'text-emerald-700',
@@ -20,6 +22,7 @@ export const STATUS_CONFIG: Record<
   },
   ARRIVED: {
     label: 'Arrived',
+    labelEl: 'Ο ασθενής προσήλθε',
     bg: 'bg-blue-50',
     border: 'border-blue-500',
     text: 'text-blue-700',
@@ -27,6 +30,7 @@ export const STATUS_CONFIG: Record<
   },
   IN_PROGRESS: {
     label: 'In Progress',
+    labelEl: 'Σε εξέλιξη',
     bg: 'bg-indigo-50',
     border: 'border-indigo-500',
     text: 'text-indigo-700',
@@ -34,6 +38,7 @@ export const STATUS_CONFIG: Record<
   },
   COMPLETED: {
     label: 'Completed',
+    labelEl: 'Ολοκληρωμένο',
     bg: 'bg-purple-50',
     border: 'border-purple-600',
     text: 'text-purple-700',
@@ -41,6 +46,7 @@ export const STATUS_CONFIG: Record<
   },
   CANCELLED: {
     label: 'Cancelled',
+    labelEl: 'Ακυρωμένο',
     bg: 'bg-red-50',
     border: 'border-red-500',
     text: 'text-red-700',
@@ -48,6 +54,7 @@ export const STATUS_CONFIG: Record<
   },
   NO_SHOW: {
     label: 'No Show',
+    labelEl: 'Μη εμφάνιση',
     bg: 'bg-gray-100',
     border: 'border-gray-400',
     text: 'text-gray-600',
@@ -55,6 +62,7 @@ export const STATUS_CONFIG: Record<
   },
   EXECUTED: {
     label: 'Executed',
+    labelEl: 'Εκτελεσμένο',
     bg: 'bg-purple-50',
     border: 'border-purple-500',
     text: 'text-purple-700',
@@ -64,11 +72,11 @@ export const STATUS_CONFIG: Record<
 
 export const PAYMENT_STATUS_CONFIG: Record<
   string,
-  { label: string; bg: string; text: string }
+  { label: string; labelEl: string; bg: string; text: string }
 > = {
-  UNPAID: { label: 'Unpaid', bg: 'bg-red-100', text: 'text-red-700' },
-  PAID: { label: 'Paid', bg: 'bg-emerald-100', text: 'text-emerald-700' },
-  PARTIALLY_PAID: { label: 'Partial', bg: 'bg-amber-100', text: 'text-amber-700' },
+  UNPAID: { label: 'Unpaid', labelEl: 'Ανεξόφλητο', bg: 'bg-red-100', text: 'text-red-700' },
+  PAID: { label: 'Paid', labelEl: 'Εξοφλημένο', bg: 'bg-emerald-100', text: 'text-emerald-700' },
+  PARTIALLY_PAID: { label: 'Partial', labelEl: 'Μερική εξόφληση', bg: 'bg-amber-100', text: 'text-amber-700' },
 };
 
 // ─── Time Slot Config ─────────────────────────────────────────────────────────
@@ -143,10 +151,10 @@ export const DURATION_OPTIONS = [
 // ─── Block Reason Options ─────────────────────────────────────────────────────
 
 export const BLOCK_REASON_OPTIONS = [
-  { value: 'LUNCH_BREAK', label: 'Lunch Break' },
-  { value: 'MEETING', label: 'Meeting' },
-  { value: 'HOLIDAY', label: 'Holiday' },
-  { value: 'OTHER', label: 'Other' },
+  { value: 'LUNCH_BREAK', label: 'Lunch Break', labelEl: 'Διάλειμμα' },
+  { value: 'MEETING', label: 'Meeting', labelEl: 'Συνάντηση' },
+  { value: 'HOLIDAY', label: 'Holiday', labelEl: 'Αργία' },
+  { value: 'OTHER', label: 'Other', labelEl: 'Άλλο' },
 ];
 
 // ─── Salesperson Colors (for multi-resource view) ─────────────────────────────

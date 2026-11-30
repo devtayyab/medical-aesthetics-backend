@@ -19,6 +19,23 @@ export default defineConfig({
       '@/services': path.resolve(__dirname, './src/services'),
     }
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change rarely: in their own files they stay in the browser cache across
+        // deploys, and the first page does not wait for code only other pages need.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return 'react';
+          if (/[\\/]node_modules[\\/](@reduxjs|redux|react-redux|immer|reselect)[\\/]/.test(id)) return 'state';
+          if (/[\\/]node_modules[\\/](firebase|@firebase)[\\/]/.test(id)) return 'firebase';
+          if (/[\\/]node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/.test(id)) return 'motion';
+          // Charts and Excel/PDF libraries are left to Rollup: it loads them only with the pages that use them.
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       "/api": {

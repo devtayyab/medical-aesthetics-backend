@@ -104,21 +104,21 @@ const ServicesPage: React.FC = () => {
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-32 gap-3 bg-white rounded-3xl border border-gray-100 shadow-sm">
             <div className="size-8 border-4 border-black border-t-transparent rounded-full animate-spin" />
-            <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">Processing Registry...</p>
+            <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Φόρτωση θεραπειών..." : "Processing Registry..."}</p>
           </div>
         ) : services.length === 0 ? (
           <div className="bg-white rounded-3xl p-16 text-center border border-gray-100 shadow-sm">
             <div className="size-16 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-6 text-gray-200">
               <Settings size={28} />
             </div>
-            <h3 className="text-lg font-black uppercase tracking-tighter text-gray-900 mb-2">Registry Offline</h3>
-            <p className="text-[10px] text-gray-400 font-bold mb-8 uppercase tracking-widest">No therapies provisioned yet.</p>
+            <h3 className="text-lg font-black uppercase tracking-tighter text-gray-900 mb-2">{isGreek ? "Δεν υπάρχουν θεραπείες" : "Registry Offline"}</h3>
+            <p className="text-[10px] text-gray-400 font-bold mb-8 uppercase tracking-widest">{isGreek ? "Δεν έχετε προσθέσει ακόμη θεραπείες." : "No therapies provisioned yet."}</p>
             {canManage && (
               <button
                 onClick={() => setShowModal(true)}
                 className="h-12 px-8 bg-black text-[#CBFF38] rounded-xl font-black uppercase text-[10px] tracking-widest hover:scale-105 transition-all"
               >
-                Provision Therapy
+                {isGreek ? "Προσθήκη θεραπείας" : "Provision Therapy"}
               </button>
             )}
           </div>
@@ -129,6 +129,7 @@ const ServicesPage: React.FC = () => {
                 key={service.id}
                 service={service}
                 canManage={canManage}
+                isGreek={isGreek}
                 onToggle={() => handleToggleStatus(service.id)}
                 onEdit={() => {
                   setEditingService(service);
@@ -164,7 +165,7 @@ const ServicesPage: React.FC = () => {
 
 
 
-const ServiceCard = ({ service, canManage, onToggle, onEdit }: any) => {
+const ServiceCard = ({ service, canManage, onToggle, onEdit, isGreek }: any) => {
   const isActive = service.isActive;
   const isPending = service.metadata?.approvalStatus === 'PENDING';
   const isRejected = service.metadata?.approvalStatus === 'REJECTED';
@@ -177,7 +178,7 @@ const ServiceCard = ({ service, canManage, onToggle, onEdit }: any) => {
         {service.imageUrl || service.treatment?.imageUrl ? (
           <img
             src={getImageUrl(service.imageUrl || service.treatment?.imageUrl)}
-            alt={service.treatment?.name || 'Service image'}
+            alt={service.treatment?.name || (isGreek ? 'Εικόνα θεραπείας' : 'Service image')}
             onError={(e) => { e.currentTarget.style.display = 'none'; }}
             className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-110"
           />
@@ -188,16 +189,16 @@ const ServiceCard = ({ service, canManage, onToggle, onEdit }: any) => {
         )}
         <div className="absolute top-3 left-3 flex flex-col gap-1">
           <span className="px-2.5 py-1 bg-black/80 text-[#CBFF38] text-[8px] font-black uppercase tracking-[0.2em] rounded-lg w-fit">
-            {service.treatment?.category || 'Clinical'}
+            {service.treatment?.category || (isGreek ? 'Θεραπεία' : 'Clinical')}
           </span>
           {isPending && (
             <span className="px-2.5 py-1 bg-amber-500/90 text-white text-[8px] font-black uppercase tracking-[0.2em] rounded-lg w-fit flex items-center gap-1">
-              Pending Approval
+              {isGreek ? "Σε αναμονή έγκρισης" : "Pending Approval"}
             </span>
           )}
           {isRejected && (
             <span className="px-2.5 py-1 bg-red-500/90 text-white text-[8px] font-black uppercase tracking-[0.2em] rounded-lg w-fit flex items-center gap-1">
-              Rejected
+              {isGreek ? "Απορρίφθηκε" : "Rejected"}
             </span>
           )}
         </div>
@@ -227,7 +228,7 @@ const ServiceCard = ({ service, canManage, onToggle, onEdit }: any) => {
           <div className="flex items-center gap-4 py-3 border-y border-gray-50/50">
             <div className="flex items-center gap-1.5 min-w-0">
               <Clock size={12} className="text-gray-300" />
-              <span className="text-[10px] font-black text-gray-900 uppercase">{service.durationMinutes}m</span>
+              <span className="text-[10px] font-black text-gray-900 uppercase">{service.durationMinutes}{isGreek ? "λ" : "m"}</span>
             </div>
             <div className="text-lg font-black tracking-tighter text-gray-900">
               €{service.price}
@@ -241,7 +242,7 @@ const ServiceCard = ({ service, canManage, onToggle, onEdit }: any) => {
             className="mt-4 w-full h-10 bg-gray-50 hover:bg-black hover:text-[#CBFF38] rounded-xl flex items-center justify-center gap-2 transition-all font-black uppercase text-[9px] tracking-widest"
           >
             <Edit2 size={12} />
-            Parameters
+            {isGreek ? "Επεξεργασία" : "Parameters"}
           </button>
         )}
       </div>
@@ -410,9 +411,9 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
-              {service ? "Edit Service" : "Add New Service"}
+              {service ? (isGreek ? "Επεξεργασία θεραπείας" : "Edit Service") : (isGreek ? "Προσθήκη νέας θεραπείας" : "Add New Service")}
             </h2>
-            <p className="text-sm text-gray-500">Configure your treatment offering</p>
+            <p className="text-sm text-gray-500">{isGreek ? "Ορίστε τα στοιχεία της θεραπείας που προσφέρετε" : "Configure your treatment offering"}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
             <X className="w-6 h-6 text-gray-400" />
@@ -426,12 +427,12 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
               <div className="size-6 bg-blue-600 rounded-lg flex items-center justify-center text-white">
                 <Settings className="w-3.5 h-3.5" />
               </div>
-              <h3 className="text-sm font-black text-blue-900 uppercase tracking-tighter">Selection Workflow</h3>
+              <h3 className="text-sm font-black text-blue-900 uppercase tracking-tighter">{isGreek ? "Επιλογή θεραπείας" : "Selection Workflow"}</h3>
             </div>
 
             {/* Category Dropdown */}
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-blue-600 uppercase tracking-widest pl-1">1. Professional Category</label>
+              <label className="text-[10px] font-black text-blue-600 uppercase tracking-widest pl-1">{isGreek ? "1. Κατηγορία" : "1. Professional Category"}</label>
               <select
                 value={selectedCategoryId}
                 onChange={(e) => {
@@ -455,32 +456,32 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                 className="w-full px-4 py-3 border-2 border-white rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 outline-none bg-white font-bold text-gray-800 shadow-sm transition-all"
                 required
               >
-                <option value="">Select Medical Category...</option>
+                <option value="">{isGreek ? "Επιλέξτε κατηγορία..." : "Select Medical Category..."}</option>
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>{cat.name}</option>
                 ))}
-                <option value="manual_cat" className="font-bold text-blue-600">+ Add New Category (Needs Approval)</option>
+                <option value="manual_cat" className="font-bold text-blue-600">{isGreek ? "+ Προσθήκη νέας κατηγορίας (απαιτείται έγκριση)" : "+ Add New Category (Needs Approval)"}</option>
               </select>
             </div>
 
             {isManualCategory && (
               <div className="space-y-1.5 animate-in fade-in duration-300 relative">
                 <div className="absolute -left-3 top-1/2 -mt-px w-2 h-0.5 bg-blue-300"></div>
-                <label className="text-[10px] font-black text-blue-600 uppercase tracking-widest pl-1">New Category Name</label>
+                <label className="text-[10px] font-black text-blue-600 uppercase tracking-widest pl-1">{isGreek ? "Όνομα νέας κατηγορίας" : "New Category Name"}</label>
                 <input
                   type="text"
                   value={manualCategoryName}
                   onChange={(e) => setManualCategoryName(e.target.value)}
                   className="w-full px-4 py-3 border-2 border-blue-100 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-400 outline-none bg-blue-50/30 font-bold"
                   required
-                  placeholder="e.g. Advanced Laser Types..."
+                  placeholder={isGreek ? "π.χ. Προηγμένες θεραπείες laser..." : "e.g. Advanced Laser Types..."}
                 />
               </div>
             )}
 
             {/* Treatment Dropdown (Show context even if disabled) */}
             <div className={`space-y-1.5 transition-all duration-300 ${(!selectedCategoryId || isManualCategory) ? 'opacity-50' : 'opacity-100'}`}>
-              <label className="text-[10px] font-black text-blue-600 uppercase tracking-widest pl-1">2. Specific Therapy Name</label>
+              <label className="text-[10px] font-black text-blue-600 uppercase tracking-widest pl-1">{isGreek ? "2. Όνομα θεραπείας" : "2. Specific Therapy Name"}</label>
               <select
                 value={selectedTreatmentId}
                 onChange={(e) => handleTreatmentChange(e.target.value)}
@@ -488,11 +489,13 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                 disabled={!selectedCategoryId || isManualCategory}
                 required
               >
-                <option value="">{selectedCategoryId ? 'Choose Treatment...' : '--- Select Category First ---'}</option>
+                <option value="">{selectedCategoryId
+                  ? (isGreek ? 'Επιλέξτε θεραπεία...' : 'Choose Treatment...')
+                  : (isGreek ? '--- Επιλέξτε πρώτα κατηγορία ---' : '--- Select Category First ---')}</option>
                 {treatments.map((t) => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
-                <option value="manual" className="font-bold text-blue-600">+ Add Custom Therapy (Needs Approval)</option>
+                <option value="manual" className="font-bold text-blue-600">{isGreek ? "+ Προσθήκη δικής σας θεραπείας (απαιτείται έγκριση)" : "+ Add Custom Therapy (Needs Approval)"}</option>
               </select>
             </div>
           </div>
@@ -501,40 +504,40 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
             <div className="space-y-4 p-5 bg-amber-50/50 rounded-2xl border-2 border-dashed border-amber-200 animate-in zoom-in-95 duration-300">
               <div className="flex items-center gap-2 mb-2 text-amber-800 font-black text-[10px] uppercase tracking-widest">
                 <ToggleLeft className="w-4 h-4" />
-                <span>Manual Therapy Request</span>
+                <span>{isGreek ? "Αίτημα νέας θεραπείας" : "Manual Therapy Request"}</span>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-500 uppercase ml-1">Proposed Therapy Name</label>
+                <label className="text-xs font-bold text-gray-500 uppercase ml-1">{isGreek ? "Προτεινόμενο όνομα θεραπείας" : "Proposed Therapy Name"}</label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="w-full px-4 py-2 border-2 border-white rounded-lg focus:ring-4 focus:ring-amber-100 focus:border-amber-300 outline-none bg-white font-medium"
                   required
-                  placeholder="e.g. Advanced Bio-Filler"
+                  placeholder={isGreek ? "π.χ. Advanced Bio-Filler" : "e.g. Advanced Bio-Filler"}
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-500 uppercase ml-1">Short Preview</label>
+                <label className="text-xs font-bold text-gray-500 uppercase ml-1">{isGreek ? "Σύντομη περιγραφή" : "Short Preview"}</label>
                 <input
                   type="text"
                   value={formData.shortDescription}
                   onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
                   className="w-full px-4 py-2 border-2 border-white rounded-lg focus:ring-4 focus:ring-amber-100 focus:border-amber-300 outline-none bg-white font-medium"
-                  placeholder="Brief 1-sentence summary..."
+                  placeholder={isGreek ? "Σύντομη περίληψη σε μία πρόταση..." : "Brief 1-sentence summary..."}
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-500 uppercase ml-1">Complete Details</label>
+                <label className="text-xs font-bold text-gray-500 uppercase ml-1">{isGreek ? "Αναλυτική περιγραφή" : "Complete Details"}</label>
                 <textarea
                   value={formData.fullDescription}
                   onChange={(e) => setFormData({ ...formData, fullDescription: e.target.value })}
                   rows={2}
                   className="w-full px-4 py-2 border-2 border-white rounded-lg focus:ring-4 focus:ring-amber-100 focus:border-amber-300 outline-none bg-white resize-none font-medium"
-                  placeholder="Tell admin about this treatment..."
+                  placeholder={isGreek ? "Περιγράψτε τη θεραπεία στον διαχειριστή..." : "Tell admin about this treatment..."}
                 />
               </div>
             </div>
@@ -543,7 +546,7 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
           {/* Price & Duration */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Pricing (€)</label>
+              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">{isGreek ? "Τιμή (€)" : "Pricing (€)"}</label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold">€</span>
                 <input
@@ -558,9 +561,9 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Time (MIN)</label>
+              <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">{isGreek ? "Διάρκεια (λεπτά)" : "Time (MIN)"}</label>
               <div className="relative">
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs uppercase">Min</span>
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xs uppercase">{isGreek ? "Λεπτά" : "Min"}</span>
                 <input
                   type="number"
                   min="5"
@@ -582,7 +585,7 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                       : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
                       }`}
                   >
-                    {m}m
+                    {m}{isGreek ? "λ" : "m"}
                   </button>
                 ))}
               </div>
@@ -591,7 +594,7 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
 
           {/* Image Upload */}
           <ImageUpload
-            label="Representation Image"
+            label={isGreek ? "Εικόνα θεραπείας" : "Representation Image"}
             value={formData.imageUrl}
             onChange={(url) => setFormData({ ...formData, imageUrl: url })}
           />
@@ -604,7 +607,7 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
               className="flex-1 h-14 bg-gray-50 text-gray-600 rounded-2xl hover:bg-gray-100 transition-all font-black uppercase text-xs tracking-widest border border-gray-100"
               disabled={isSubmitting}
             >
-              Cancel
+              {isGreek ? "Ακύρωση" : "Cancel"}
             </button>
             <button
               type="submit"
@@ -617,7 +620,13 @@ const ServiceModal: React.FC<ServiceModalProps> = ({
                 (selectedCategoryId && selectedCategoryId !== "manual_cat" && !selectedTreatmentId)
               }
             >
-              {isSubmitting ? "Syncing..." : (service ? "Update Service Offer" : ((isManualEntry || isManualCategory) ? "Submit Request" : "Publish Online Service"))}
+              {isSubmitting
+                ? (isGreek ? "Αποθήκευση..." : "Syncing...")
+                : (service
+                  ? (isGreek ? "Ενημέρωση θεραπείας" : "Update Service Offer")
+                  : ((isManualEntry || isManualCategory)
+                    ? (isGreek ? "Υποβολή αιτήματος" : "Submit Request")
+                    : (isGreek ? "Δημοσίευση θεραπείας" : "Publish Online Service")))}
             </button>
           </div>
         </form>

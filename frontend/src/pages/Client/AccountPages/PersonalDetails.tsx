@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import type { RootState, AppDispatch } from "@/store";
 import { css } from "@emotion/css";
-import { updateProfile, logout } from "@/store/slices/authSlice";
+import { updateProfile, logout, clearSessionLocally } from "@/store/slices/authSlice";
 import { fetchUserAppointments } from "@/store/slices/clientSlice";
 import { userService } from "@/services/features/user.service";
 import { motion, AnimatePresence } from "framer-motion";
@@ -174,15 +174,18 @@ export const PersonalDetails: React.FC = () => {
     try {
       setIsDeleting(true);
       await userService.permanentDelete();
+      // Clear the session locally first (no API call): the account no longer exists, so any
+      // authenticated call made before logout finishes would end in "session expired".
+      await dispatch(clearSessionLocally());
+      dispatch(logout());
       toast.success(
         isGreek
-          ? "Ο λογαριασμός σας διαγράφηκε επιτυχώς"
+          ? "Ο λογαριασμός σας διαγράφηκε"
           : "Your account has been deleted"
       );
-      await dispatch(logout());
-      navigate("/");
+      navigate("/", { replace: true });
     } catch (err: any) {
-      toast.error(err?.message || "Failed to delete account");
+      toast.error(err?.message || (isGreek ? "Η διαγραφή του λογαριασμού απέτυχε" : "Failed to delete account"));
     } finally {
       setIsDeleting(false);
       setShowDeleteModal(false);
@@ -201,19 +204,19 @@ export const PersonalDetails: React.FC = () => {
     e.preventDefault();
     
     if (!firstName.trim()) {
-      toast.error("First name is required");
+      toast.error(isGreek ? "Το όνομα είναι υποχρεωτικό" : "First name is required");
       return;
     }
     if (!lastName.trim()) {
-      toast.error("Last name is required");
+      toast.error(isGreek ? "Το επώνυμο είναι υποχρεωτικό" : "Last name is required");
       return;
     }
     if (!phone.trim()) {
-      toast.error("Phone number is required");
+      toast.error(isGreek ? "Το τηλέφωνο είναι υποχρεωτικό" : "Phone number is required");
       return;
     }
     if (!/^\+?\d{10,15}$/.test(phone)) {
-      toast.error("Please enter a valid phone number");
+      toast.error(isGreek ? "Συμπληρώστε έναν έγκυρο αριθμό τηλεφώνου" : "Please enter a valid phone number");
       return;
     }
 
@@ -223,10 +226,10 @@ export const PersonalDetails: React.FC = () => {
       // The shared API client sends the session cookie and refreshes it when needed.
       await dispatch(updateProfile({ firstName, lastName, phone })).unwrap();
 
-      toast.success("Profile updated successfully");
+      toast.success(isGreek ? "Τα στοιχεία σας ενημερώθηκαν" : "Profile updated successfully");
       setIsEditing(false);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || (typeof err === "string" ? err : "Failed to update profile"));
+      toast.error(err?.response?.data?.message || (typeof err === "string" ? err : (isGreek ? "Η ενημέρωση των στοιχείων απέτυχε" : "Failed to update profile")));
     } finally {
       setIsLoading(false);
     }
@@ -356,7 +359,7 @@ export const PersonalDetails: React.FC = () => {
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     disabled={!isEditing}
-                    placeholder="First Name"
+                    placeholder={isGreek ? "Όνομα" : "First Name"}
                   />
                 </div>
               </div>
@@ -370,7 +373,7 @@ export const PersonalDetails: React.FC = () => {
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     disabled={!isEditing}
-                    placeholder="Last Name"
+                    placeholder={isGreek ? "Επώνυμο" : "Last Name"}
                   />
                 </div>
               </div>
@@ -383,7 +386,7 @@ export const PersonalDetails: React.FC = () => {
                     type="email"
                     value={user?.email || ""}
                     disabled
-                    placeholder="Email Address"
+                    placeholder={isGreek ? "Διεύθυνση email" : "Email Address"}
                   />
                   <Lock className="lock-icon" size={16} />
                 </div>
@@ -398,7 +401,7 @@ export const PersonalDetails: React.FC = () => {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     disabled={!isEditing}
-                    placeholder="Phone Number"
+                    placeholder={isGreek ? "Τηλέφωνο επικοινωνίας" : "Phone Number"}
                   />
                 </div>
               </div>
@@ -408,13 +411,13 @@ export const PersonalDetails: React.FC = () => {
               <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/70 border border-white/85 shadow-sm backdrop-blur-sm">
                 <div className="size-2 rounded-full bg-[#CBFF38] animate-pulse" />
                 <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.15em] text-gray-500">
-                  JOINED {user?.createdAt ? formatDate(user.createdAt) : ''}
+                  {isGreek ? "Μέλος από" : "JOINED"} {user?.createdAt ? formatDate(user.createdAt) : ''}
                 </p>
               </div>
 
               <div className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-gray-400">
                 <ShieldCheck size={14} className="text-[#84cc16]" />
-                <span>Verified Client Profile</span>
+                <span>{isGreek ? "Επαληθευμένο προφίλ πελάτη" : "Verified Client Profile"}</span>
               </div>
             </div>
           </form>

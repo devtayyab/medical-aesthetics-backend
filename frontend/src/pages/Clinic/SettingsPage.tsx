@@ -202,7 +202,7 @@ const SettingsPage: React.FC = () => {
  type="text"
  value={formData.name ||""}
  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
- placeholder="Clinic Name"
+ placeholder={isGreek ? "Επωνυμία κλινικής" : "Clinic Name"}
  className="w-full h-14 px-5 bg-gray-50 border border-gray-100 rounded-xl font-bold text-sm text-gray-900 focus:bg-white focus:border-black transition-all outline-none"
  required
  />
@@ -276,12 +276,12 @@ const SettingsPage: React.FC = () => {
  <div className="space-y-8">
  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
  <div className="space-y-4">
- <p className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400 mb-3 ml-1">Clinic Profile Photo</p>
+ <p className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400 mb-3 ml-1">{isGreek ? "Φωτογραφία προφίλ κλινικής" : "Clinic Profile Photo"}</p>
  <ImageUpload 
  value={formData.photoUrl ||""} 
  onChange={(url) => setFormData({ ...formData, photoUrl: url })} 
  />
- <p className="text-[9px] text-gray-400 font-medium">This image will represent your clinic in search results.</p>
+ <p className="text-[9px] text-gray-400 font-medium">{isGreek ? "Αυτή η εικόνα θα εμφανίζεται για την κλινική σας στα αποτελέσματα αναζήτησης." : "This image will represent your clinic in search results."}</p>
  </div>
  
  <div className="space-y-4">
@@ -335,7 +335,7 @@ const SettingsPage: React.FC = () => {
  />
  </div>
  <div className="relative group">
- <p className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400 mb-3 ml-1">Postal Code</p>
+ <p className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400 mb-3 ml-1">{isGreek ? "Ταχυδρομικός κώδικας" : "Postal Code"}</p>
  <input
  type="text"
  value={formData.address?.zipCode ||""}
@@ -399,7 +399,7 @@ const SettingsPage: React.FC = () => {
  type="text"
  value={bankData.bankIban}
  onChange={(e) => setBankData({ ...bankData, bankIban: e.target.value.toUpperCase() })}
- placeholder="π.χ. GR16 0110 1250 0000 0001 2300 695"
+ placeholder={isGreek ? "π.χ. GR16 0110 1250 0000 0001 2300 695" : "e.g. GR16 0110 1250 0000 0001 2300 695"}
  className="w-full h-14 px-5 bg-gray-50 border border-gray-100 rounded-xl font-bold text-sm text-gray-900 focus:bg-white focus:border-black transition-all outline-none tracking-widest"
  />
  </div>
@@ -442,7 +442,7 @@ const SettingsPage: React.FC = () => {
  type="text"
  value={bankData.bankBic}
  onChange={(e) => setBankData({ ...bankData, bankBic: e.target.value.toUpperCase() })}
- placeholder="π.χ. ETHNGRAA"
+ placeholder={isGreek ? "π.χ. ETHNGRAA" : "e.g. ETHNGRAA"}
  className="w-full h-14 px-5 bg-gray-50 border border-gray-100 rounded-xl font-bold text-sm text-gray-900 focus:bg-white focus:border-black transition-all outline-none tracking-widest"
  />
  </div>

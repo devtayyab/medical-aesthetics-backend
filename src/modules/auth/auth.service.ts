@@ -262,6 +262,11 @@ export class AuthService {
   // Tokens
   // ---------------------------------------------------------------------------
 
+  /** Records a real login (password accepted). Token refreshes do not count. */
+  async markLoggedIn(userId: string): Promise<void> {
+    await this.usersService.updateLastLogin(userId);
+  }
+
   /** Issues the access + refresh token pair. Only called after both login steps. */
   async login(user: User, replacesTokenHash?: string): Promise<IssuedSession> {
     const payload = { email: user.email, sub: user.id, role: user.role };
@@ -471,6 +476,18 @@ export class AuthService {
     }
 
     await this.accountLinks.sendVerificationLink(user, redirect);
+
+    // Admins see every new customer registration in the bell.
+    try {
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || email;
+      await this.notificationsService.notifyAdmins(
+        "Νέα εγγραφή πελάτη",
+        [fullName, email, rawPhone].filter(Boolean).join(" · "),
+        { type: "client_registered", userId: user.id, link: "/admin/users" },
+      );
+    } catch (error) {
+      console.error("[AuthService] Admin notification for the new registration failed:", error?.message);
+    }
 
     return {
       requiresVerification: true,

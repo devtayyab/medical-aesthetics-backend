@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import { APPOINTMENT_STATUS_OPTIONS, STATUS_CONFIG, PAYMENT_STATUS_CONFIG } from './constants';
+import { useLanguage } from '@/hooks/useLanguage';
 import type { CalendarFilters } from './types';
 
 interface FiltersPanelProps {
@@ -16,10 +17,10 @@ interface FiltersPanelProps {
 }
 
 const PAYMENT_STATUS_OPTIONS = [
-  { value: 'all', label: 'All' },
-  { value: 'UNPAID', label: 'Unpaid' },
-  { value: 'PAID', label: 'Paid' },
-  { value: 'PARTIALLY_PAID', label: 'Partial' },
+  { value: 'all', label: 'All', labelEl: 'Όλα' },
+  { value: 'UNPAID', label: 'Unpaid', labelEl: 'Ανεξόφλητο' },
+  { value: 'PAID', label: 'Paid', labelEl: 'Εξοφλημένο' },
+  { value: 'PARTIALLY_PAID', label: 'Partial', labelEl: 'Μερική εξόφληση' },
 ];
 
 export const FiltersPanel: React.FC<FiltersPanelProps> = ({
@@ -32,7 +33,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
   hideCancelled,
   onHideCancelledChange,
 }) => {
-  const isGreek = typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el';
+  const { isGreek } = useLanguage();
 
   const update = (key: keyof CalendarFilters, value: string) => {
     onFiltersChange({ ...filters, [key]: value });
@@ -75,9 +76,9 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
               <SlidersHorizontal className="w-4 h-4 text-indigo-600" />
             </div>
             <div>
-              <h3 className="text-[13px] font-black text-slate-800">Filters</h3>
+              <h3 className="text-[13px] font-black text-slate-800">{isGreek ? 'Φίλτρα' : 'Filters'}</h3>
               {activeCount > 0 && (
-                <p className="text-[10px] text-indigo-600 font-bold">{activeCount} active</p>
+                <p className="text-[10px] text-indigo-600 font-bold">{activeCount} {isGreek ? 'ενεργά' : 'active'}</p>
               )}
             </div>
           </div>
@@ -87,7 +88,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
                 onClick={resetAll}
                 className="flex items-center gap-1 px-2 py-1.5 text-[10px] font-bold text-slate-500 hover:text-slate-700 bg-slate-50 rounded-lg transition-colors"
               >
-                <RotateCcw className="w-3 h-3" /> Reset
+                <RotateCcw className="w-3 h-3" /> {isGreek ? 'Επαναφορά' : 'Reset'}
               </button>
             )}
             <button
@@ -104,12 +105,12 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
           {/* Clinic Filter */}
           <div>
             <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
-              Clinic
+              {isGreek ? 'Κλινική' : 'Clinic'}
             </label>
             <div className="space-y-1.5">
               <FilterOption
                 value="all"
-                label="All Clinics"
+                label={isGreek ? 'Όλες οι κλινικές' : 'All Clinics'}
                 isSelected={filters.clinicId === 'all'}
                 onClick={() => update('clinicId', 'all')}
               />
@@ -201,7 +202,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
           {/* Payment Status Filter */}
           <div>
             <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">
-              Payment Status
+              {isGreek ? 'Κατάσταση πληρωμής' : 'Payment Status'}
             </label>
             <div className="grid grid-cols-2 gap-1.5">
               {PAYMENT_STATUS_OPTIONS.map(opt => {
@@ -218,7 +219,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
                         : 'bg-slate-50 border-slate-200 text-slate-500 hover:border-slate-300'
                       }`}
                   >
-                    {opt.label}
+                    {isGreek ? opt.labelEl : opt.label}
                   </button>
                 );
               })}
@@ -232,7 +233,7 @@ export const FiltersPanel: React.FC<FiltersPanelProps> = ({
             onClick={onClose}
             className="w-full py-3 bg-indigo-600 text-white text-[12px] font-black rounded-xl hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200"
           >
-            Apply Filters {activeCount > 0 && `(${activeCount})`}
+            {isGreek ? 'Εφαρμογή φίλτρων' : 'Apply Filters'} {activeCount > 0 && `(${activeCount})`}
           </button>
         </div>
       </div>

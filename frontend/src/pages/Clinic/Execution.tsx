@@ -6,9 +6,11 @@ import { AppDispatch } from"@/store";
 import { Button } from"@/components/atoms/Button/Button";
 import { Input } from"@/components/atoms/Input/Input";
 import { formatTime } from "@/utils/formatters";
+import { useLanguage } from "@/hooks/useLanguage";
 
 export const Execution: React.FC = () => {
  const dispatch = useDispatch<AppDispatch>();
+ const { isGreek } = useLanguage();
  const { appointments, isLoading, error } = useSelector(
  (state: RootState) => state.clinic
  );
@@ -35,14 +37,14 @@ export const Execution: React.FC = () => {
 
  return (
  <div className="p-4 max-w-2xl mx-auto">
- <h2 className="text-2xl font-bold mb-4">Record Execution</h2>
+ <h2 className="text-2xl font-bold mb-4">{isGreek ? "Καταγραφή εκτέλεσης" : "Record Execution"}</h2>
  {error && <p className="text-red-500 mb-4">{error}</p>}
  <div className="mb-4">
  <label
  htmlFor="appointment-select"
  className="block text-sm font-medium text-gray-700"
  >
- Select Appointment
+ {isGreek ? "Επιλέξτε ραντεβού" : "Select Appointment"}
  </label>
  <select
  id="appointment-select"
@@ -51,7 +53,7 @@ export const Execution: React.FC = () => {
  className="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
  >
  <option value="" disabled>
- Select Appointment
+ {isGreek ? "Επιλέξτε ραντεβού" : "Select Appointment"}
  </option>
  {appointments.map((a) => (
  <option key={a.id} value={a.id}>
@@ -63,14 +65,14 @@ export const Execution: React.FC = () => {
  <Input
  value={paymentMethod}
  onChange={(e) => setPaymentMethod(e.target.value)}
- placeholder="Payment Method (e.g., credit_card)"
+ placeholder={isGreek ? "Τρόπος πληρωμής (π.χ. credit_card)" : "Payment Method (e.g., credit_card)"}
  className="mt-4"
  />
  <Input
  type="number"
  value={finalAmount}
  onChange={(e) => setFinalAmount(Number(e.target.value))}
- placeholder="Final Amount"
+ placeholder={isGreek ? "Τελικό ποσό" : "Final Amount"}
  className="mt-4"
  />
  <Button
@@ -78,7 +80,7 @@ export const Execution: React.FC = () => {
  disabled={isLoading}
  className="mt-4"
  >
- Record Execution
+ {isGreek ? "Καταγραφή εκτέλεσης" : "Record Execution"}
  </Button>
  </div>
  );

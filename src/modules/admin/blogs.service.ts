@@ -44,6 +44,29 @@ export class BlogsService {
         return post;
     }
 
+    /**
+     * What an anonymous visitor may see of a post: the author is reduced to a name, never the
+     * account (email, role, last login, referral code...).
+     */
+    private toPublicPost(post: BlogPost) {
+        const { author, authorId, ...rest } = post as any;
+        return {
+            ...rest,
+            author: author ? { firstName: author.firstName || '', lastName: author.lastName || '' } : null,
+        };
+    }
+
+    /** Categories with their PUBLISHED posts only (drafts never leave the admin). */
+    async getPublicCategories() {
+        const categories = await this.blogCategoryRepository.find({ relations: ['posts'] });
+        return categories.map((category) => ({
+            ...category,
+            posts: (category.posts || [])
+                .filter((p) => p.isPublished)
+                .map((p) => ({ id: p.id, title: p.title, slug: p.slug })),
+        }));
+    }
+
     async getPublicPosts(query?: { search?: string; categoryId?: string }) {
         const qb = this.blogPostRepository.createQueryBuilder('post')
             .leftJoinAndSelect('post.category', 'category')
@@ -60,7 +83,7 @@ export class BlogsService {
             qb.andWhere('post.categoryId = :categoryId', { categoryId: query.categoryId });
         }
 
-        return qb.getMany();
+        return (await qb.getMany()).map((post) => this.toPublicPost(post));
     }
 
     async getPublicPostBySlug(slug: string) {
@@ -69,7 +92,7 @@ export class BlogsService {
             relations: ['category', 'author']
         });
         if (!post) throw new NotFoundException('Post not found');
-        return post;
+        return this.toPublicPost(post);
     }
 
     async createPost(data: any) {

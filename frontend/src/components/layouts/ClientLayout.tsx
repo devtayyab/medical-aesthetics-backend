@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { PageLoader } from '@/components/atoms/PageLoader';
 import { NavLink } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -101,7 +102,7 @@ const ClientLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   }, []);
 
   if (!isAuthenticated || user?.role !== 'client') {
-    return <>{children}</>;
+    return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
   }
 
   const menuItems = [
@@ -138,7 +139,7 @@ const ClientLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         </div>
       </div>
       <main className="w-full min-w-0">
-        {children}
+        <Suspense fallback={<PageLoader />}>{children}</Suspense>
       </main>
     </div>
   );

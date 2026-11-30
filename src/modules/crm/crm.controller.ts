@@ -60,8 +60,9 @@ export class CrmController {
   }
 
   @Post('leads/bulk')
-  @ApiOperation({ summary: 'Create multiple leads' })
-  @Roles(UserRole.SALESPERSON, UserRole.MANAGER, UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Create multiple leads (CSV import, admins only)' })
+  // Importing leads in bulk is an admin task: salespeople and managers add leads one by one.
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @UseGuards(RolesGuard)
   bulkCreate(@Body() leads: CreateLeadDto[]) {
     return this.crmService.bulkCreate(leads);

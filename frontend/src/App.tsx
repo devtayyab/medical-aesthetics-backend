@@ -13,115 +13,20 @@ import { store, AppDispatch } from"@/store";
 import { restoreSession, clearSessionLocally, AUTH_EVENT_KEY } from "@/store/slices/authSlice";
 import { Header } from"@/components/organisms/Header/Header";
 import { Footer } from"@/components/organisms/Footer/Footer";
+import { PageLoader } from "@/components/atoms/PageLoader";
 import { HomePage } from"@/pages/HomePage/HomePage";
-import { Booking } from"@/pages/Booking/Booking";
 import { Login } from"@/pages/Login/Login";
-import { Register } from"@/pages/Register/Register";
 import { ProtectedLayout } from"@/components/organisms/ProtectedLayout";
-import { Search } from"@/pages/Client/Search";
-import { ClinicDetails } from"@/pages/Client/ClinicDetails";
-import { TreatmentDetails } from"@/pages/Client/TreatmentDetails";
-import { AppointmentBooking } from"@/pages/Client/AppointmentBooking";
-import { Appointments } from"@/pages/Client/Appointments";
-import { History } from"@/pages/Client/History";
-import { Profile as ClinicProfile } from"@/pages/Clinic/Profile";
-import { Diary } from"@/pages/Clinic/Diary";
-import { SalesDiaryPage } from"./pages/CRM/SalesDiaryPage";
-import { Availability } from"@/pages/Clinic/Availability";
-import { Execution } from"@/pages/Clinic/Execution";
-import { Reports } from"@/pages/Clinic/Reports";
-import ClinicLayout from"@/pages/Clinic/ClinicLayout";
-import ClinicDashboard from"@/pages/Clinic/ClinicDashboard";
-import AppointmentsPage from"@/pages/Clinic/AppointmentsPage";
-import ServicesPage from"@/pages/Clinic/ServicesPage";
-import AvailabilityPage from"@/pages/Clinic/AvailabilityPage";
-import AnalyticsPage from"@/pages/Clinic/AnalyticsPage";
-import ClientsPage from"@/pages/Clinic/ClientsPage";
-import ReviewsPage from"@/pages/Clinic/ReviewsPage";
-import NotificationsPage from"@/pages/Clinic/NotificationsPage";
-import BroadcastPage from"@/pages/Admin/BroadcastPage";
-import ContactMessages from"@/pages/Admin/ContactMessages";
-import SettingsPage from"@/pages/Clinic/SettingsPage";
-import GoogleCalendarPage from"@/pages/Clinic/GoogleCalendarPage";
-import StaffPage from"@/pages/Clinic/StaffPage";
-import { Customers } from "@/pages/CRM/Customers";
-import { LostLeadsPage } from "@/pages/CRM/LostLeads";
-import { CustomerDetails } from"@/pages/CRM/CustomerDetails";
-import { Tasks } from"@/pages/CRM/Tasks";
-import { Actions } from"@/pages/CRM/Action";
-import { RepeatManagement } from"@/pages/CRM/RepeatManagement";
-import { Dashboard as AdminDashboard } from"@/pages/Admin/Dashboard";
-import { ManagerDashboard } from"./pages/Admin/ManagerDashboard/ManagerDashboard";
-import { Users as AdminUsers } from"@/pages/Admin/Users";
-import { Clinics as AdminClinics } from"@/pages/Admin/Clinics";
 import { NotFound } from"@/pages/NotFound/NotFound";
-import { ReviewModeration } from"@/pages/Admin/ReviewModeration";
-import { TherapyCatalog as AdminTherapyCatalog } from"@/pages/Admin/TherapyCatalog";
-import { Monitor } from"@/pages/Admin/Monitor";
-import { Wallet as AdminWallet } from"@/pages/Admin/Wallet";
-import { Payments as AdminPayments } from"@/pages/Admin/Payments";
-import { GiftCards as AdminGiftCards } from"@/pages/Admin/GiftCards";
-import { BlogManagement as AdminBlogManagement } from"@/pages/Admin/BlogManagement";
-import { Integrations as AdminIntegrations } from"@/pages/Admin/Integrations";
-import { AccountInvitations } from"@/pages/Admin/AccountInvitations";
-import { NotificationSettings as AdminNotificationSettings } from"@/pages/Admin/NotificationSettings";
-import { AuditLogs as AdminAuditLogs } from"@/pages/Admin/AuditLogs";
-import { SystemLists } from './pages/Admin/SystemLists';
 
-import { MyAccount } from"@/pages/Client/MyAccount";
-import { PersonalDetails } from"@/pages/Client/AccountPages/PersonalDetails";
-import { Payments } from"@/pages/Client/AccountPages/Payments";
-import { GiftCard } from"@/pages/Client/AccountPages/GiftCard";
-import { Blog } from"@/pages/Client/Blog";
-import { BlogPost } from"@/pages/Client/BlogPost";
-import { Treatments } from"@/pages/Client/Treatments";
-import { Services } from"@/pages/Client/Services";
-import { Legal, SupportCenter, ChatSupport } from"@/pages/Client/InfoPages/InfoPages";
-import { AboutUs } from "@/pages/Client/InfoPages/AboutUs";
-import { TermsOfUse } from "@/pages/Client/InfoPages/TermsOfUse";
-import { PrivacyPolicy } from "@/pages/Client/InfoPages/PrivacyPolicy";
-import { MedicalDisclaimer } from "@/pages/Client/InfoPages/MedicalDisclaimer";
-import { GiftCardTerms } from "@/pages/Client/InfoPages/GiftCardTerms";
-import { CookiePolicy } from "@/pages/Client/InfoPages/CookiePolicy";
-import ProviderTerms from "@/pages/Client/InfoPages/ProviderTerms";
-import { ContactUs } from "@/pages/Client/InfoPages/ContactUs";
-import { ForClinics } from "@/pages/Client/ForClinics";
-import { InviteFriend } from"@/pages/Client/AccountPages/InviteFriend";
-import { Settings } from "@/pages/Client/AccountPages/Settings";
-import { Reviews } from "@/pages/Client/Reviews";
 import type { RootState } from "@/store";
 import"@/styles/globals.css";
 
 import SiteLogo from"@/assets/SiteLogo.png";
-import { CRM } from"./pages/CRM/CRM";
-import { CheckoutPage } from"./pages/Client/CheckoutPage";
-import BookingConfirmation from"./pages/Client/BookingConfirmation";
-import { PaymentResultPage } from"./pages/Client/PaymentResultPage";
 import AdminLayout from"@/components/layouts/AdminLayout";
 import ClientLayout from"@/components/layouts/ClientLayout";
-import { Calls as ManagerCrmCalls } from"@/pages/Admin/ManagerCRM/Calls";
-import { Reports as ManagerCrmReports } from"@/pages/Admin/ManagerCRM/Reports";
-import { Advertising as ManagerCrmAdvertising } from"@/pages/Admin/ManagerCRM/Advertising";
-import { AccessControl as ManagerCrmAccessControl } from"@/pages/Admin/ManagerCRM/AccessControl";
-import { Benefits as ManagerCrmBenefits } from"@/pages/Admin/ManagerCRM/Benefits";
-import { NoShowAlerts as ManagerCrmNoShowAlerts } from"@/pages/Admin/ManagerCRM/NoShowAlerts";
-import { ClinicStats as ManagerCrmClinicStats } from"@/pages/Admin/ManagerCRM/ClinicStats";
-import { LeadsPage } from"./pages/CRM/Leads";
-import { Communication } from"./pages/CRM/Communication";
-import { Analytics } from"./pages/CRM/Analytics";
-import { Tags } from"./pages/CRM/Tags";
-import { FacebookIntegration } from"./pages/CRM/FacebookIntegration";
-import { Settings as CrmSettings } from"./pages/CRM/Settings";
-import { Notifications as NotificationsCrm } from"./pages/CRM/Notifications";
-import { ClientNotifications } from "@/pages/Client/Notifications";
-import { SalesAnalyticsDashboard } from"./pages/CRM/SalesAnalyticsDashboard";
-import ClinicAnalyticsPage from"./pages/Admin/ClinicAnalyticsPage";
-import { ChangePassword } from"@/pages/Account/ChangePassword";
 import { Toaster } from"react-hot-toast";
 import { ConfirmDialogHost } from "@/components/molecules/ConfirmDialog";
-import { MessagesPage } from"@/pages/Messages/MessagesPage";
-import { AppointmentCalendar } from"./pages/CRM/AppointmentCalendar";
-import { AdminSuperCalendar } from"./pages/Admin/AdminSuperCalendar";
 import { initializeFirebase } from"@/services/firebase";
 import { fetchUnreadCount } from "@/store/slices/notificationsSlice";
 import { playNotificationSound } from "@/utils/notificationSound";
@@ -129,6 +34,107 @@ import { isSafeRedirect } from "@/services/client";
 import { applyRouteMeta } from "@/utils/seo";
 import { GlobalDialer } from"./components/crm/GlobalDialer";
 
+// Every page is its own chunk: a visitor downloads only the screens they open.
+
+// Every page is its own chunk: a visitor downloads only the screens they open.
+const Booking = lazy(() => import("@/pages/Booking/Booking").then((m) => ({ default: m.Booking })));
+const Search = lazy(() => import("@/pages/Client/Search").then((m) => ({ default: m.Search })));
+const ClinicDetails = lazy(() => import("@/pages/Client/ClinicDetails").then((m) => ({ default: m.ClinicDetails })));
+const TreatmentDetails = lazy(() => import("@/pages/Client/TreatmentDetails").then((m) => ({ default: m.TreatmentDetails })));
+const AppointmentBooking = lazy(() => import("@/pages/Client/AppointmentBooking").then((m) => ({ default: m.AppointmentBooking })));
+const Appointments = lazy(() => import("@/pages/Client/Appointments").then((m) => ({ default: m.Appointments })));
+const History = lazy(() => import("@/pages/Client/History").then((m) => ({ default: m.History })));
+const ClinicProfile = lazy(() => import("@/pages/Clinic/Profile").then((m) => ({ default: m.Profile })));
+const Diary = lazy(() => import("@/pages/Clinic/Diary").then((m) => ({ default: m.Diary })));
+const SalesDiaryPage = lazy(() => import("./pages/CRM/SalesDiaryPage").then((m) => ({ default: m.SalesDiaryPage })));
+const Availability = lazy(() => import("@/pages/Clinic/Availability").then((m) => ({ default: m.Availability })));
+const Execution = lazy(() => import("@/pages/Clinic/Execution").then((m) => ({ default: m.Execution })));
+const ClinicLayout = lazy(() => import("@/pages/Clinic/ClinicLayout"));
+const ClinicDashboard = lazy(() => import("@/pages/Clinic/ClinicDashboard"));
+const AppointmentsPage = lazy(() => import("@/pages/Clinic/AppointmentsPage"));
+const ServicesPage = lazy(() => import("@/pages/Clinic/ServicesPage"));
+const AvailabilityPage = lazy(() => import("@/pages/Clinic/AvailabilityPage"));
+const AnalyticsPage = lazy(() => import("@/pages/Clinic/AnalyticsPage"));
+const ClientsPage = lazy(() => import("@/pages/Clinic/ClientsPage"));
+const ReviewsPage = lazy(() => import("@/pages/Clinic/ReviewsPage"));
+const NotificationsPage = lazy(() => import("@/pages/Clinic/NotificationsPage"));
+const BroadcastPage = lazy(() => import("@/pages/Admin/BroadcastPage"));
+const ContactMessages = lazy(() => import("@/pages/Admin/ContactMessages"));
+const SettingsPage = lazy(() => import("@/pages/Clinic/SettingsPage"));
+const GoogleCalendarPage = lazy(() => import("@/pages/Clinic/GoogleCalendarPage"));
+const StaffPage = lazy(() => import("@/pages/Clinic/StaffPage"));
+const Customers = lazy(() => import("@/pages/CRM/Customers").then((m) => ({ default: m.Customers })));
+const LostLeadsPage = lazy(() => import("@/pages/CRM/LostLeads").then((m) => ({ default: m.LostLeadsPage })));
+const CustomerDetails = lazy(() => import("@/pages/CRM/CustomerDetails").then((m) => ({ default: m.CustomerDetails })));
+const Tasks = lazy(() => import("@/pages/CRM/Tasks").then((m) => ({ default: m.Tasks })));
+const Actions = lazy(() => import("@/pages/CRM/Action").then((m) => ({ default: m.Actions })));
+const RepeatManagement = lazy(() => import("@/pages/CRM/RepeatManagement").then((m) => ({ default: m.RepeatManagement })));
+const AdminDashboard = lazy(() => import("@/pages/Admin/Dashboard").then((m) => ({ default: m.Dashboard })));
+const ManagerDashboard = lazy(() => import("./pages/Admin/ManagerDashboard/ManagerDashboard").then((m) => ({ default: m.ManagerDashboard })));
+const AdminUsers = lazy(() => import("@/pages/Admin/Users").then((m) => ({ default: m.Users })));
+const AdminClinics = lazy(() => import("@/pages/Admin/Clinics").then((m) => ({ default: m.Clinics })));
+const ReviewModeration = lazy(() => import("@/pages/Admin/ReviewModeration").then((m) => ({ default: m.ReviewModeration })));
+const AdminTherapyCatalog = lazy(() => import("@/pages/Admin/TherapyCatalog").then((m) => ({ default: m.TherapyCatalog })));
+const Monitor = lazy(() => import("@/pages/Admin/Monitor").then((m) => ({ default: m.Monitor })));
+const AdminWallet = lazy(() => import("@/pages/Admin/Wallet").then((m) => ({ default: m.Wallet })));
+const AdminPayments = lazy(() => import("@/pages/Admin/Payments").then((m) => ({ default: m.Payments })));
+const AdminGiftCards = lazy(() => import("@/pages/Admin/GiftCards").then((m) => ({ default: m.GiftCards })));
+const AdminBlogManagement = lazy(() => import("@/pages/Admin/BlogManagement").then((m) => ({ default: m.BlogManagement })));
+const AdminIntegrations = lazy(() => import("@/pages/Admin/Integrations").then((m) => ({ default: m.Integrations })));
+const AccountInvitations = lazy(() => import("@/pages/Admin/AccountInvitations").then((m) => ({ default: m.AccountInvitations })));
+const AdminNotificationSettings = lazy(() => import("@/pages/Admin/NotificationSettings").then((m) => ({ default: m.NotificationSettings })));
+const AdminAuditLogs = lazy(() => import("@/pages/Admin/AuditLogs").then((m) => ({ default: m.AuditLogs })));
+const SystemLists = lazy(() => import("./pages/Admin/SystemLists").then((m) => ({ default: m.SystemLists })));
+const MyAccount = lazy(() => import("@/pages/Client/MyAccount").then((m) => ({ default: m.MyAccount })));
+const PersonalDetails = lazy(() => import("@/pages/Client/AccountPages/PersonalDetails").then((m) => ({ default: m.PersonalDetails })));
+const GiftCard = lazy(() => import("@/pages/Client/AccountPages/GiftCard").then((m) => ({ default: m.GiftCard })));
+const Blog = lazy(() => import("@/pages/Client/Blog").then((m) => ({ default: m.Blog })));
+const BlogPost = lazy(() => import("@/pages/Client/BlogPost").then((m) => ({ default: m.BlogPost })));
+const Treatments = lazy(() => import("@/pages/Client/Treatments").then((m) => ({ default: m.Treatments })));
+const Services = lazy(() => import("@/pages/Client/Services").then((m) => ({ default: m.Services })));
+const AboutUs = lazy(() => import("@/pages/Client/InfoPages/AboutUs").then((m) => ({ default: m.AboutUs })));
+const TermsOfUse = lazy(() => import("@/pages/Client/InfoPages/TermsOfUse").then((m) => ({ default: m.TermsOfUse })));
+const PrivacyPolicy = lazy(() => import("@/pages/Client/InfoPages/PrivacyPolicy").then((m) => ({ default: m.PrivacyPolicy })));
+const MedicalDisclaimer = lazy(() => import("@/pages/Client/InfoPages/MedicalDisclaimer").then((m) => ({ default: m.MedicalDisclaimer })));
+const GiftCardTerms = lazy(() => import("@/pages/Client/InfoPages/GiftCardTerms").then((m) => ({ default: m.GiftCardTerms })));
+const CookiePolicy = lazy(() => import("@/pages/Client/InfoPages/CookiePolicy").then((m) => ({ default: m.CookiePolicy })));
+const ProviderTerms = lazy(() => import("@/pages/Client/InfoPages/ProviderTerms"));
+const ContactUs = lazy(() => import("@/pages/Client/InfoPages/ContactUs").then((m) => ({ default: m.ContactUs })));
+const ForClinics = lazy(() => import("@/pages/Client/ForClinics").then((m) => ({ default: m.ForClinics })));
+const InviteFriend = lazy(() => import("@/pages/Client/AccountPages/InviteFriend").then((m) => ({ default: m.InviteFriend })));
+const Reviews = lazy(() => import("@/pages/Client/Reviews").then((m) => ({ default: m.Reviews })));
+const CheckoutPage = lazy(() => import("./pages/Client/CheckoutPage").then((m) => ({ default: m.CheckoutPage })));
+const BookingConfirmation = lazy(() => import("./pages/Client/BookingConfirmation"));
+const PaymentResultPage = lazy(() => import("./pages/Client/PaymentResultPage").then((m) => ({ default: m.PaymentResultPage })));
+const ManagerCrmCalls = lazy(() => import("@/pages/Admin/ManagerCRM/Calls").then((m) => ({ default: m.Calls })));
+const ManagerCrmReports = lazy(() => import("@/pages/Admin/ManagerCRM/Reports").then((m) => ({ default: m.Reports })));
+const ManagerCrmAdvertising = lazy(() => import("@/pages/Admin/ManagerCRM/Advertising").then((m) => ({ default: m.Advertising })));
+const ManagerCrmAccessControl = lazy(() => import("@/pages/Admin/ManagerCRM/AccessControl").then((m) => ({ default: m.AccessControl })));
+const ManagerCrmBenefits = lazy(() => import("@/pages/Admin/ManagerCRM/Benefits").then((m) => ({ default: m.Benefits })));
+const ManagerCrmNoShowAlerts = lazy(() => import("@/pages/Admin/ManagerCRM/NoShowAlerts").then((m) => ({ default: m.NoShowAlerts })));
+const ManagerCrmClinicStats = lazy(() => import("@/pages/Admin/ManagerCRM/ClinicStats").then((m) => ({ default: m.ClinicStats })));
+const LeadsPage = lazy(() => import("./pages/CRM/Leads").then((m) => ({ default: m.LeadsPage })));
+const Communication = lazy(() => import("./pages/CRM/Communication").then((m) => ({ default: m.Communication })));
+const Analytics = lazy(() => import("./pages/CRM/Analytics").then((m) => ({ default: m.Analytics })));
+const Tags = lazy(() => import("./pages/CRM/Tags").then((m) => ({ default: m.Tags })));
+const FacebookIntegration = lazy(() => import("./pages/CRM/FacebookIntegration").then((m) => ({ default: m.FacebookIntegration })));
+const CrmSettings = lazy(() => import("./pages/CRM/Settings").then((m) => ({ default: m.Settings })));
+const NotificationsCrm = lazy(() => import("./pages/CRM/Notifications").then((m) => ({ default: m.Notifications })));
+const ClientNotifications = lazy(() => import("@/pages/Client/Notifications").then((m) => ({ default: m.ClientNotifications })));
+const SalesAnalyticsDashboard = lazy(() => import("./pages/CRM/SalesAnalyticsDashboard").then((m) => ({ default: m.SalesAnalyticsDashboard })));
+const ClinicAnalyticsPage = lazy(() => import("./pages/Admin/ClinicAnalyticsPage"));
+const ChangePassword = lazy(() => import("@/pages/Account/ChangePassword").then((m) => ({ default: m.ChangePassword })));
+const MessagesPage = lazy(() => import("@/pages/Messages/MessagesPage").then((m) => ({ default: m.MessagesPage })));
+const AppointmentCalendar = lazy(() => import("./pages/CRM/AppointmentCalendar").then((m) => ({ default: m.AppointmentCalendar })));
+const AdminSuperCalendar = lazy(() => import("./pages/Admin/AdminSuperCalendar").then((m) => ({ default: m.AdminSuperCalendar })));
+const Register = lazy(() => import("@/pages/Register/Register").then((m) => ({ default: m.Register })));
+const Reports = lazy(() => import("@/pages/Clinic/Reports").then((m) => ({ default: m.Reports })));
+const Payments = lazy(() => import("@/pages/Client/AccountPages/Payments").then((m) => ({ default: m.Payments })));
+const Settings = lazy(() => import("@/pages/Client/AccountPages/Settings").then((m) => ({ default: m.Settings })));
+const CRM = lazy(() => import("./pages/CRM/CRM").then((m) => ({ default: m.CRM })));
+const Legal = lazy(() => import("@/pages/Client/InfoPages/InfoPages").then((m) => ({ default: m.Legal })));
+const SupportCenter = lazy(() => import("@/pages/Client/InfoPages/InfoPages").then((m) => ({ default: m.SupportCenter })));
+const ChatSupport = lazy(() => import("@/pages/Client/InfoPages/InfoPages").then((m) => ({ default: m.ChatSupport })));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword/ResetPassword'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail/VerifyEmail'));
@@ -242,8 +248,12 @@ function AppContent() {
  // the tab is visible, and play a sound when the unread count goes up.
  const unreadCount = useSelector((state: RootState) => state.notifications.unreadCount);
  const lastUnreadRef = useRef<number | null>(null);
+ // Sound whenever the counter goes up, whichever way the new count arrived (poll or push).
+ // lastUnreadRef stays null until the first count after login, so logging in is silent.
  useEffect(() => {
- if (lastUnreadRef.current !== null) lastUnreadRef.current = unreadCount;
+ if (lastUnreadRef.current === null) return;
+ if (unreadCount > lastUnreadRef.current) playNotificationSound();
+ lastUnreadRef.current = unreadCount;
  }, [unreadCount]);
  useEffect(() => {
  if (!isAuthenticated) {
@@ -255,9 +265,8 @@ function AppContent() {
  dispatch(fetchUnreadCount())
  .unwrap()
  .then((res: any) => {
- const count = Number(res?.count || 0);
- if (lastUnreadRef.current !== null && count > lastUnreadRef.current) playNotificationSound();
- lastUnreadRef.current = count;
+ // Only the starting point is set here; later changes are handled by the effect above.
+ if (lastUnreadRef.current === null) lastUnreadRef.current = Number(res?.count || 0);
  })
  .catch(() => undefined);
  };
@@ -351,6 +360,14 @@ function AppContent() {
  location.pathname ==="/set-password" ||
  location.pathname ==="/verify-email";
 
+ // Staff panels: admin, CRM and the clinic portal (public clinic pages are /clinic/<id>).
+ const CLINIC_PORTAL_PAGES = ["analytics","appointments","availability","availability-settings","calendar","clients","dashboard","diary","execution","my-notifications","notifications","patients","profile","reports","reviews","services","settings","staff"];
+ const pathParts = location.pathname.split("/").filter(Boolean);
+ const isPanelPage =
+ pathParts[0] ==="admin" ||
+ pathParts[0] ==="crm" ||
+ (pathParts[0] ==="clinic" && (pathParts.length === 1 || CLINIC_PORTAL_PAGES.includes(pathParts[1])));
+
  return (
  <div className="App">
  {isAuthPage ? (
@@ -359,6 +376,7 @@ function AppContent() {
  <Header />
  )}
  <main>
+ <Suspense fallback={<PageLoader />}>
  <Routes>
  <Route path="/" element={<ClientLayout><HomePage /></ClientLayout>} />
  <Route path="/booking" element={<ClientLayout><Booking /></ClientLayout>} />
@@ -1264,8 +1282,10 @@ function AppContent() {
  {/* Unknown routes: friendly Greek/English 404 instead of a blank page */}
  <Route path="*" element={<NotFound />} />
  </Routes>
+ </Suspense>
  </main>
- {!isAuthPage && (
+ {/* The public website footer has no place inside the staff panels. */}
+ {!isAuthPage && !isPanelPage && (
  <Footer />
  )}
  </div>

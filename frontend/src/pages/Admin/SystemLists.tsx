@@ -4,6 +4,7 @@ import { List, Plus, Edit2, Trash2, Search, Filter, Stethoscope, Tag as TagIcon,
 import { adminSystemListsAPI } from '@/services/api';
 import { toast } from 'react-hot-toast';
 import { invalidateCategoryTree } from '@/hooks/useCategoryTree';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface Category {
  id: string;
@@ -20,6 +21,8 @@ interface Treatment {
 }
 
 export const SystemLists: React.FC = () => {
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
  const [activeTab, setActiveTab] = useState<'categories' | 'treatments'>('categories');
  const [categories, setCategories] = useState<Category[]>([]);
  const [treatments, setTreatments] = useState<Treatment[]>([]);
@@ -43,7 +46,7 @@ export const SystemLists: React.FC = () => {
  setCategories(catRes.data);
  if (trRes) setTreatments(trRes.data);
  } catch (error) {
- toast.error('Failed to load data');
+ toast.error(t('Αποτυχία φόρτωσης δεδομένων', 'Failed to load data'));
  } finally {
  setIsLoading(false);
  }
@@ -62,18 +65,18 @@ export const SystemLists: React.FC = () => {
  if (activeTab === 'categories') {
  if (editingItem) {
  await adminSystemListsAPI.updateCategory(editingItem.id, data);
- toast.success('Category updated');
+ toast.success(t('Η κατηγορία ενημερώθηκε', 'Category updated'));
  } else {
  await adminSystemListsAPI.createCategory(data);
- toast.success('Category created');
+ toast.success(t('Η κατηγορία δημιουργήθηκε', 'Category created'));
  }
  } else {
  if (editingItem) {
  await adminSystemListsAPI.updateTreatment(editingItem.id, data);
- toast.success('Treatment updated');
+ toast.success(t('Η θεραπεία ενημερώθηκε', 'Treatment updated'));
  } else {
  await adminSystemListsAPI.createTreatment(data);
- toast.success('Treatment created');
+ toast.success(t('Η θεραπεία δημιουργήθηκε', 'Treatment created'));
  }
  }
  setIsModalOpen(false);
@@ -81,25 +84,25 @@ export const SystemLists: React.FC = () => {
  invalidateCategoryTree();
  fetchData();
  } catch (error) {
- toast.error('Operation failed');
+ toast.error(t('Η ενέργεια απέτυχε', 'Operation failed'));
  } finally {
  setIsSaving(false);
  }
  };
 
  const handleDelete = async (id: string) => {
- if (!(await confirmDialog({ message: 'Are you sure you want to delete this?', danger: true }))) return;
+ if (!(await confirmDialog({ message: t('Είστε βέβαιοι ότι θέλετε να διαγράψετε αυτή την εγγραφή;', 'Are you sure you want to delete this?'), danger: true }))) return;
  try {
  if (activeTab === 'categories') {
  await adminSystemListsAPI.deleteCategory(id);
  } else {
  await adminSystemListsAPI.deleteTreatment(id);
  }
- toast.success('Deleted successfully');
+ toast.success(t('Διαγράφηκε επιτυχώς', 'Deleted successfully'));
  invalidateCategoryTree();
  fetchData();
  } catch (error) {
- toast.error('Failed to delete. It might be in use.');
+ toast.error(t('Αποτυχία διαγραφής. Ενδέχεται να χρησιμοποιείται.', 'Failed to delete. It might be in use.'));
  }
  };
 
@@ -112,15 +115,15 @@ export const SystemLists: React.FC = () => {
  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
  <div>
  <h1 className="text-2xl md:text-3xl font-bold text-gray-900 flex items-center gap-3">
- System-wide Lists
+ {t('Λίστες συστήματος', 'System-wide Lists')}
  </h1>
- <p className="text-sm text-gray-500 mt-1">Manage global dropdowns, therapy catalogs, and treatment categories</p>
+ <p className="text-sm text-gray-500 mt-1">{t('Διαχείριση των κοινών λιστών επιλογής, του καταλόγου θεραπειών και των κατηγοριών θεραπειών', 'Manage global dropdowns, therapy catalogs, and treatment categories')}</p>
  </div>
  <button 
  onClick={() => { setEditingItem(null); setIsModalOpen(true); }}
  className="flex items-center gap-2 px-6 py-3 bg-[#CBFF38] text-gray-900 font-bold rounded-2xl shadow-lg shadow-[#CBFF38]/20 hover:scale-[1.02] transition-transform"
  >
- <Plus size={20} /> Add New {activeTab === 'categories' ? 'Category' : 'Therapy'}
+ <Plus size={20} /> {activeTab === 'categories' ? t('Προσθήκη νέας κατηγορίας', 'Add New Category') : t('Προσθήκη νέας θεραπείας', 'Add New Therapy')}
  </button>
  </div>
 
@@ -130,13 +133,13 @@ export const SystemLists: React.FC = () => {
  onClick={() => setActiveTab('categories')}
  className={`flex items-center gap-2 px-4 md:px-6 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'categories' ? 'bg-[#0B1120] text-white shadow-lg' : 'text-gray-500 hover:text-gray-900 hover:bg-white'}`}
  >
- <TagIcon size={18} /> Categories
+ <TagIcon size={18} /> {t('Κατηγορίες', 'Categories')}
  </button>
  <button
  onClick={() => setActiveTab('treatments')}
  className={`flex items-center gap-2 px-4 md:px-6 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${activeTab === 'treatments' ? 'bg-[#0B1120] text-white shadow-lg' : 'text-gray-500 hover:text-gray-900 hover:bg-white'}`}
  >
- <Stethoscope size={18} /> Therapy Catalog
+ <Stethoscope size={18} /> {t('Κατάλογος θεραπειών', 'Therapy Catalog')}
  </button>
  </div>
 
@@ -146,14 +149,14 @@ export const SystemLists: React.FC = () => {
  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
  <input 
  type="text"
- placeholder="Search list..."
+ placeholder={t('Αναζήτηση στη λίστα...', 'Search list...')}
  value={searchTerm}
  onChange={(e) => setSearchTerm(e.target.value)}
  className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#CBFF38] transition-all"
  />
  </div>
  <button className="flex items-center justify-center gap-2 px-6 py-3 bg-gray-50 text-gray-600 font-bold rounded-xl border border-gray-100">
- <Filter size={18} /> Advanced Filter
+ <Filter size={18} /> {t('Σύνθετο φίλτρο', 'Advanced Filter')}
  </button>
  </div>
 
@@ -162,22 +165,22 @@ export const SystemLists: React.FC = () => {
  {isLoading ? (
  <div className="flex flex-col items-center justify-center py-24 text-gray-400 gap-4">
  <Loader2 className="animate-spin text-[#CBFF38]" size={40} />
- <p className="font-medium">Loading system records...</p>
+ <p className="font-medium">{t('Φόρτωση εγγραφών συστήματος...', 'Loading system records...')}</p>
  </div>
  ) : filteredData.length === 0 ? (
  <div className="py-24 text-center">
  <List className="w-16 h-16 text-gray-100 mx-auto mb-4" />
- <p className="text-gray-400 font-medium">No results found in {activeTab}</p>
+ <p className="text-gray-400 font-medium">{isGreek ? (activeTab === 'categories' ? 'Δεν βρέθηκαν αποτελέσματα στις κατηγορίες' : 'Δεν βρέθηκαν αποτελέσματα στις θεραπείες') : `No results found in ${activeTab}`}</p>
  </div>
  ) : (
  <div className="overflow-x-auto">
  <table className="w-full text-left border-collapse">
  <thead>
  <tr className="bg-gray-50 border-b border-gray-100">
- <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Record Name</th>
- <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Description / Info</th>
- {activeTab === 'treatments' && <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider">Category</th>}
- <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+ <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider">{t('Όνομα εγγραφής', 'Record Name')}</th>
+ <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider">{t('Περιγραφή / Πληροφορίες', 'Description / Info')}</th>
+ {activeTab === 'treatments' && <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider">{t('Κατηγορία', 'Category')}</th>}
+ <th className="px-8 py-5 text-xs font-extrabold text-gray-500 uppercase tracking-wider text-right">{t('Ενέργειες', 'Actions')}</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-gray-50">
@@ -189,13 +192,13 @@ export const SystemLists: React.FC = () => {
  </td>
  <td className="px-8 py-5">
  <p className="text-sm text-gray-500 max-w-md line-clamp-2 leading-relaxed">
- {item.description || 'No description provided for this global record.'}
+ {item.description || t('Δεν έχει δοθεί περιγραφή για αυτή την εγγραφή.', 'No description provided for this global record.')}
  </p>
  </td>
  {activeTab === 'treatments' && (
  <td className="px-8 py-5">
  <span className="px-3 py-1 bg-blue-50 text-blue-700 text-[10px] font-extrabold rounded-lg border border-blue-100">
- {((item as Treatment).categoryRef?.name) || 'Uncategorized'}
+ {((item as Treatment).categoryRef?.name) || t('Χωρίς κατηγορία', 'Uncategorized')}
  </span>
  </td>
  )}
@@ -204,12 +207,14 @@ export const SystemLists: React.FC = () => {
  <button 
  onClick={() => { setEditingItem(item); setIsModalOpen(true); }}
  className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+ title={t('Επεξεργασία', 'Edit')}
  >
  <Edit2 size={16} />
  </button>
  <button 
  onClick={() => handleDelete(item.id)}
  className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+ title={t('Διαγραφή', 'Delete')}
  >
  <Trash2 size={16} />
  </button>
@@ -228,44 +233,46 @@ export const SystemLists: React.FC = () => {
  <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
  <div className="bg-white rounded-[2rem] w-full max-w-lg shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
  <div className="p-4 md:p-8 border-b border-gray-100 bg-[#0B1120] text-white">
- <h2 className="text-2xl font-bold">{editingItem ? 'Edit Existing' : 'Add New'} {activeTab === 'categories' ? 'Category' : 'Therapy'}</h2>
- <p className="text-sm text-gray-400 mt-1">Updates will propagate across all clinics instantly</p>
+ <h2 className="text-2xl font-bold">{isGreek
+ ? `${editingItem ? 'Επεξεργασία' : 'Προσθήκη νέας'} ${activeTab === 'categories' ? 'κατηγορίας' : 'θεραπείας'}`
+ : `${editingItem ? 'Edit Existing' : 'Add New'} ${activeTab === 'categories' ? 'Category' : 'Therapy'}`}</h2>
+ <p className="text-sm text-gray-400 mt-1">{t('Οι αλλαγές εφαρμόζονται άμεσα σε όλες τις κλινικές', 'Updates will propagate across all clinics instantly')}</p>
  </div>
 
  <form onSubmit={handleCreateOrUpdate}>
  <div className="p-4 md:p-8 space-y-6">
  <div className="space-y-2">
- <label className="text-xs font-extrabold text-gray-500 uppercase tracking-widest pl-1">Name</label>
+ <label className="text-xs font-extrabold text-gray-500 uppercase tracking-widest pl-1">{t('Όνομα', 'Name')}</label>
  <input 
  name="name"
  required
  defaultValue={editingItem?.name}
  className="w-full px-5 py-4 bg-gray-50 border-2 border-transparent focus:border-[#CBFF38] focus:bg-white rounded-2xl transition-all outline-none font-bold"
- placeholder="Enter name..."
+ placeholder={t('Εισαγάγετε όνομα...', 'Enter name...')}
  />
  </div>
 
  <div className="space-y-2">
- <label className="text-xs font-extrabold text-gray-500 uppercase tracking-widest pl-1">Description</label>
+ <label className="text-xs font-extrabold text-gray-500 uppercase tracking-widest pl-1">{t('Περιγραφή', 'Description')}</label>
  <textarea 
  name="description"
  defaultValue={editingItem?.description}
  rows={4}
  className="w-full px-5 py-4 bg-gray-50 border-2 border-transparent focus:border-[#CBFF38] focus:bg-white rounded-2xl transition-all outline-none text-sm leading-relaxed"
- placeholder="Provide details for this list item..."
+ placeholder={t('Προσθέστε λεπτομέρειες για αυτή την εγγραφή...', 'Provide details for this list item...')}
  />
  </div>
 
  {activeTab === 'treatments' && (
  <div className="space-y-2">
- <label className="text-xs font-extrabold text-gray-500 uppercase tracking-widest pl-1">Category</label>
+ <label className="text-xs font-extrabold text-gray-500 uppercase tracking-widest pl-1">{t('Κατηγορία', 'Category')}</label>
  <select 
  name="categoryId"
  required
  defaultValue={editingItem?.categoryId}
  className="w-full px-5 py-4 bg-gray-50 border-2 border-transparent focus:border-[#CBFF38] focus:bg-white rounded-2xl transition-all outline-none font-bold"
  >
- <option value="">Select a category</option>
+ <option value="">{t('Επιλέξτε κατηγορία', 'Select a category')}</option>
  {categories.map(cat => (
  <option key={cat.id} value={cat.id}>{cat.name}</option>
  ))}
@@ -280,14 +287,14 @@ export const SystemLists: React.FC = () => {
  onClick={() => setIsModalOpen(false)}
  className="flex-1 px-6 py-4 bg-white border-2 border-gray-200 text-gray-600 font-extrabold rounded-2xl hover:bg-gray-100 transition-all active:scale-95"
  >
- Discard
+ {t('Απόρριψη', 'Discard')}
  </button>
  <button
  type="submit"
  disabled={isSaving}
  className="flex-1 px-6 py-4 bg-[#CBFF38] text-gray-900 font-extrabold rounded-2xl shadow-xl shadow-[#CBFF38]/30 hover:shadow-[#CBFF38]/50 hover:-translate-y-0.5 transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
  >
- {isSaving ? 'Saving…' : 'Save Global Record'}
+ {isSaving ? t('Αποθήκευση…', 'Saving…') : t('Αποθήκευση εγγραφής', 'Save Global Record')}
  </button>
  </div>
  </form>

@@ -242,15 +242,15 @@ export class NotificationsController {
   @Post('templates')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER)
   @UseGuards(RolesGuard)
-  createTemplate(@Body() data: any) {
-    return this.notificationsService.createTemplate(data);
+  createTemplate(@Body() data: any, @Request() req) {
+    return this.notificationsService.createTemplate(data, req.user?.id);
   }
 
   @Patch('templates/:id')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER)
   @UseGuards(RolesGuard)
-  updateTemplate(@Param('id') id: string, @Body() data: any) {
-    return this.notificationsService.updateTemplate(id, data);
+  updateTemplate(@Param('id') id: string, @Body() data: any, @Request() req) {
+    return this.notificationsService.updateTemplate(id, data, req.user?.id);
   }
 
   @Post('templates/reset-defaults')

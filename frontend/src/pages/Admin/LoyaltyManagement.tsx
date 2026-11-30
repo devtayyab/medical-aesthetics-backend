@@ -11,8 +11,11 @@ import {
 } from"@/store/slices/adminSlice";
 import type { RootState, AppDispatch } from"@/store";
 import type { LoyaltyTier } from"@/types";
+import { useLanguage } from "@/hooks/useLanguage";
 
 export const LoyaltyManagement: React.FC = () => {
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
  const dispatch = useDispatch<AppDispatch>();
  const { loyaltyTiers, isLoading, error } = useSelector(
  (state: RootState) => state.admin
@@ -31,7 +34,7 @@ export const LoyaltyManagement: React.FC = () => {
  }, [loyaltyTiers]);
 
  const handleAddTier = () => {
- setTiers([...tiers, { name:"New Tier", points: 0, rewards: [] }]);
+ setTiers([...tiers, { name: t('Νέο επίπεδο', 'New Tier'), points: 0, rewards: [] }]);
  setHasChanges(true);
  };
 
@@ -62,9 +65,9 @@ export const LoyaltyManagement: React.FC = () => {
  <div className="space-y-6">
  <div className="flex flex-col gap-4 md:flex-row md:justify-between md:items-center">
  <div>
- <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">Loyalty Management</h1>
+ <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900">{t('Διαχείριση Επιβράβευσης', 'Loyalty Management')}</h1>
  <p className="text-muted-foreground mt-2 text-gray-500">
- Configure customer loyalty tiers, point thresholds, and rewards.
+ {t('Ρυθμίστε τα επίπεδα επιβράβευσης πελατών, τα όρια πόντων και τις ανταμοιβές.', 'Configure customer loyalty tiers, point thresholds, and rewards.')}
  </p>
  </div>
  <Button
@@ -73,11 +76,11 @@ export const LoyaltyManagement: React.FC = () => {
  className="flex items-center gap-2"
  >
  <Save className="w-4 h-4" />
- Save Changes
+ {t('Αποθήκευση αλλαγών', 'Save Changes')}
  </Button>
  </div>
 
- {isLoading && <p>Loading...</p>}
+ {isLoading && <p>{t('Φόρτωση...', 'Loading...')}</p>}
  {error && <p className="text-red-600">{error}</p>}
 
  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -92,14 +95,14 @@ export const LoyaltyManagement: React.FC = () => {
  className="font-bold text-lg border-transparent hover:border-gray-200 focus:border-blue-500 transition-colors bg-transparent px-2 -ml-2 w-full"
  value={tier.name}
  onChange={(e) => handleTierChange(index,"name", e.target.value)}
- placeholder="Tier Name"
+ placeholder={t('Όνομα επιπέδου', 'Tier Name')}
  />
  </CardTitle>
  </CardHeader>
  <CardContent className="space-y-4">
  <div>
  <label className="text-sm font-medium text-gray-500 mb-1 block">
- Points Required
+ {t('Απαιτούμενοι πόντοι', 'Points Required')}
  </label>
  <div className="flex items-center gap-2">
  <Award className="w-4 h-4 text-purple-500" />
@@ -116,7 +119,7 @@ export const LoyaltyManagement: React.FC = () => {
 
  <div>
  <label className="text-sm font-medium text-gray-500 mb-1 block">
- Rewards (Comma separated)
+ {t('Ανταμοιβές (χωρισμένες με κόμμα)', 'Rewards (Comma separated)')}
  </label>
  <div className="flex items-start gap-2">
  <Gift className="w-4 h-4 text-green-500 mt-2" />
@@ -124,7 +127,7 @@ export const LoyaltyManagement: React.FC = () => {
  <Input
  value={tier.rewards?.join(",")}
  onChange={(e) => handleTierChange(index,"rewards", e.target.value.split(",").map(s => s.trim()))}
- placeholder="e.g. 5% Discount, Free Consultation"
+ placeholder={t('π.χ. Έκπτωση 5%, Δωρεάν συμβουλευτική', 'e.g. 5% Discount, Free Consultation')}
  />
  <div className="flex flex-wrap gap-1 mt-2">
  {tier.rewards?.map((reward, i) => (
@@ -143,7 +146,7 @@ export const LoyaltyManagement: React.FC = () => {
  className="text-red-500 hover:bg-red-50 hover:text-red-600"
  >
  <Trash2 className="w-4 h-4 mr-1" />
- Remove
+ {t('Αφαίρεση', 'Remove')}
  </Button>
  </CardFooter>
  </Card>
@@ -157,7 +160,7 @@ export const LoyaltyManagement: React.FC = () => {
  <div className="p-4 rounded-full bg-gray-100 group-hover:bg-blue-100 transition-colors mb-4">
  <Plus className="w-8 h-8 text-gray-500 group-hover:text-blue-600" />
  </div>
- <span className="font-medium text-gray-600 group-hover:text-blue-600">Add New Tier</span>
+ <span className="font-medium text-gray-600 group-hover:text-blue-600">{t('Προσθήκη νέου επιπέδου', 'Add New Tier')}</span>
  </button>
  </div>
  </div>

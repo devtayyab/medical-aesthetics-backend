@@ -1,4 +1,7 @@
-import { Controller, Get, Header, Headers, Query } from '@nestjs/common';
+import { Controller, Get, Header, Headers, Logger, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import axios from 'axios';
+import { classifyRoute, injectMeta, ShellMeta, trailingUuid, treatmentPath } from './seo-shell.util';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Public } from '../../common/decorators/public.decorator';
@@ -150,7 +153,7 @@ export class SeoController {
     const [treatments, categories, posts] = await Promise.all([
       this.treatmentsRepo
         .createQueryBuilder('t')
-        .select(['t.id', 't.updatedAt'])
+        .select(['t.id', 't.name', 't.updatedAt'])
         .where('t.isActive = :active', { active: true })
         .andWhere("LOWER(CAST(t.status AS text)) = 'approved'")
         .orderBy('t.name', 'ASC')
@@ -202,7 +205,7 @@ export class SeoController {
     for (const t of treatments) {
       const lastmod = t.updatedAt ? new Date(t.updatedAt).toISOString().split('T')[0] : today;
       urls.push({
-        loc: `${SITE_URL}/treatment/${encodeURIComponent(t.id)}`,
+        loc: `${SITE_URL}${encodeURI(treatmentPath(t))}`,
         lastmod,
         changefreq: 'weekly',
         priority: '0.85',
@@ -232,19 +235,8 @@ export class SeoController {
     ].join('\n');
   }
 
-  /**
-   * Serves lightweight server-rendered OpenGraph / Twitter / Meta HTML for link preview crawlers
-   * (Facebook, Viber, WhatsApp, Twitter, LinkedIn, Telegram) that do not execute client JS.
-   */
-  @Public()
-  @Get('og-preview')
-  @Header('Content-Type', 'text/html; charset=utf-8')
-  @Header('Cache-Control', 'public, max-age=300')
-  async getOgPreview(
-    @Query('path') queryPath?: string,
-    @Headers('x-original-uri') originalUri?: string,
-  ): Promise<string> {
-    const rawPath = queryPath || originalUri || '/';
+  /** Title, description, image and existence of one web app URL. */
+  private async resolvePageMeta(rawPath: string): Promise<ShellMeta & { found: boolean }> {
     let pathname = '/';
     let searchParams = new URLSearchParams();
 
@@ -260,17 +252,22 @@ export class SeoController {
     let description = DEFAULT_DESC;
     let image = DEFAULT_OG_IMAGE;
     let ogType = 'website';
-    const canonicalUrl = `${SITE_URL}${pathname === '/' ? '/' : pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+    let canonicalUrl = `${SITE_URL}${pathname === '/' ? '/' : pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
 
     const treatmentMatch = pathname.match(/^\/treatment\/([^/]+)$/);
+    const treatmentId = treatmentMatch ? trailingUuid(treatmentMatch[1]) : null;
+    let found = classifyRoute(pathname) !== 'unknown';
     const blogMatch = pathname.match(/^\/(?:blog|articles)\/([^/]+)$/);
 
-    if (treatmentMatch && UUID_REGEX.test(treatmentMatch[1])) {
-      const treatment = await this.treatmentsRepo.findOne({
-        where: { id: treatmentMatch[1] },
+    if (treatmentMatch) {
+      found = false;
+      const treatment = !treatmentId ? null : await this.treatmentsRepo.findOne({
+        where: { id: treatmentId || undefined },
         relations: ['categoryRef'],
       });
       if (treatment && treatment.isActive) {
+        found = true;
+        canonicalUrl = `${SITE_URL}${encodeURI(treatmentPath(treatment))}`;
         const cat = treatment.categoryRef?.name || treatment.category;
         title = `${treatment.name} | BeautyDoctors`;
         description =
@@ -279,9 +276,11 @@ export class SeoController {
         image = resolveAbsoluteImage(treatment.imageUrl);
       }
     } else if (blogMatch) {
+      found = false;
       const slug = decodeURIComponent(blogMatch[1]);
       const post = await this.blogRepo.findOne({ where: { slug, isPublished: true } }).catch(() => null);
       if (post) {
+        found = true;
         title = `${post.title} | BeautyDoctors`;
         description = stripHtmlAndTruncate(post.content, 160) || DEFAULT_DESC;
         image = resolveAbsoluteImage(post.imageUrl);
@@ -295,6 +294,62 @@ export class SeoController {
       title = STATIC_PAGE_META[pathname].title;
       description = STATIC_PAGE_META[pathname].description;
     }
+
+    return { title, description, image, ogType, canonicalUrl, found };
+  }
+
+  private readonly logger = new Logger(SeoController.name);
+  private shellCache: { html: string; at: number } | null = null;
+
+  /** The built index.html of the web app, read from the web container and kept for a minute. */
+  private async loadShell(): Promise<string> {
+    if (this.shellCache && Date.now() - this.shellCache.at < 60_000) return this.shellCache.html;
+    const url = process.env.SPA_SHELL_URL || 'http://frontend/index.html';
+    const response = await axios.get<string>(url, { timeout: 3000, responseType: 'text', transformResponse: (data) => data });
+    const html = String(response.data || '');
+    if (!html.includes('<div id="root"')) throw new Error('unexpected shell content');
+    this.shellCache = { html, at: Date.now() };
+    return html;
+  }
+
+  /**
+   * The web app's HTML for one URL, with that page's own title and description and a real 404
+   * status for pages that do not exist (the app then shows its "not found" screen).
+   * nginx sends page requests here and falls back to the plain index.html if this fails.
+   */
+  @Public()
+  @Get('shell')
+  async getShell(
+    @Res() res: Response,
+    @Query('path') queryPath?: string,
+    @Headers('x-original-uri') originalUri?: string,
+  ): Promise<void> {
+    try {
+      const [html, meta] = await Promise.all([this.loadShell(), this.resolvePageMeta(queryPath || originalUri || '/')]);
+      const { found, ...shellMeta } = meta;
+      res
+        .status(found ? 200 : 404)
+        .set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })
+        .send(injectMeta(html, found ? shellMeta : { ...shellMeta, title: 'Η σελίδα δεν βρέθηκε | BeautyDoctors', noindex: true }));
+    } catch (error: any) {
+      this.logger.warn(`Shell for "${queryPath || originalUri}" not served: ${error?.message || error}`);
+      res.status(502).set('Content-Type', 'text/plain; charset=utf-8').send('shell unavailable');
+    }
+  }
+
+  /**
+   * Serves lightweight server-rendered OpenGraph / Twitter / Meta HTML for link preview crawlers
+   * (Facebook, Viber, WhatsApp, Twitter, LinkedIn, Telegram) that do not execute client JS.
+   */
+  @Public()
+  @Get('og-preview')
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  @Header('Cache-Control', 'public, max-age=300')
+  async getOgPreview(
+    @Query('path') queryPath?: string,
+    @Headers('x-original-uri') originalUri?: string,
+  ): Promise<string> {
+    const { title, description, image, ogType, canonicalUrl } = await this.resolvePageMeta(queryPath || originalUri || '/');
 
     return `<!doctype html>
 <html lang="el">

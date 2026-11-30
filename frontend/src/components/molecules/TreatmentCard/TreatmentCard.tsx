@@ -151,7 +151,7 @@ export const TreatmentCard: React.FC<TreatmentCardProps> = ({
                   <>
                     <p className="text-[8px] font-black text-[#CBFF38] uppercase tracking-[0.2em] mb-0.5">
                       {(treatment as any).fromPrice > 0
-                        ? (isGreek ? "Ξεκινά από" : "Starts From")
+                        ? ((isGreek ? treatment.priceLabel : (treatment.priceLabelEn || treatment.priceLabel)) || (isGreek ? "Ξεκινά από" : "Starts From"))
                         : (isGreek ? "Θεραπεία" : "Treatment")}
                     </p>
                     <p className="text-lg sm:text-xl font-black text-white tracking-tighter leading-none">

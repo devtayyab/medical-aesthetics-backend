@@ -74,6 +74,36 @@ const isClinicClosedOn = (businessHours: any, day: Date): boolean => {
  return !(cfg && cfg.isOpen !== false && cfg.open && cfg.close);
 };
 
+// Weekday with its article in the accusative ("on Sunday" = «την Κυριακή»), keyed like WEEKDAY_KEYS.
+const GREEK_WEEKDAY_ACCUSATIVE: Record<string, string> = {
+ sunday: "την Κυριακή",
+ monday: "τη Δευτέρα",
+ tuesday: "την Τρίτη",
+ wednesday: "την Τετάρτη",
+ thursday: "την Πέμπτη",
+ friday: "την Παρασκευή",
+ saturday: "το Σάββατο",
+};
+
+// The availability API explains an empty day in English only; show it in Greek when Greek is selected.
+// An explanation that is not recognised is hidden in Greek (the "no availability" line above it stays).
+const localizeAvailabilityReason = (reason: string | null | undefined, isGreek: boolean): string | null => {
+ if (!reason) return null;
+ if (!isGreek) return reason;
+ const text = reason.trim();
+ const weekday = (name: string) => GREEK_WEEKDAY_ACCUSATIVE[name.toLowerCase()];
+ let m = text.match(/^Clinic is closed on (\w+)\.?$/i);
+ if (m && weekday(m[1])) return `Η κλινική είναι κλειστή ${weekday(m[1])}`;
+ m = text.match(/^(?:No business hours configured|Business hours missing open\/close times) for (\w+)\.?$/i);
+ if (m && weekday(m[1])) return `Η κλινική δεν έχει ορίσει ωράριο για ${weekday(m[1])}`;
+ m = text.match(/^Service duration \((\d+) min\) is too long for the available time window \((.+)\)$/i);
+ if (m) return `Η διάρκεια της θεραπείας (${m[1]} λεπτά) δεν χωράει στο ωράριο της κλινικής (${m[2]})`;
+ if (/^No doctors or practitioners available at this clinic yet/i.test(text)) return "Δεν υπάρχουν ακόμη διαθέσιμοι γιατροί σε αυτή την κλινική.";
+ if (/^All available slots are in the past/i.test(text)) return "Οι διαθέσιμες ώρες αυτής της ημέρας έχουν περάσει. Επιλέξτε μελλοντική ημερομηνία.";
+ if (/^No doctors are available for the selected date/i.test(text)) return "Δεν υπάρχει διαθέσιμος γιατρός για την επιλεγμένη ημερομηνία. Επιλέξτε άλλη ημέρα.";
+ return null;
+};
+
 const containerStyle = css`
  max-width: 1100px;
  margin: 0 auto;
@@ -415,8 +445,8 @@ export const AppointmentBooking: React.FC = () => {
  ) : (
  <div className="text-center py-12 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
  <p className="text-sm font-black uppercase text-gray-400">{isGreek ? 'Δεν υπάρχει διαθεσιμότητα αυτή τη μέρα. Δοκιμάστε άλλη ημέρα.' : 'No availability for this date. Try another day.'}</p>
- {availabilityReason && (
- <p className="text-[10px] font-black uppercase text-red-500 mt-2">{availabilityReason}</p>
+ {localizeAvailabilityReason(availabilityReason, isGreek) && (
+ <p className="text-[10px] font-black uppercase text-red-500 mt-2">{localizeAvailabilityReason(availabilityReason, isGreek)}</p>
  )}
  </div>
  )}
@@ -441,7 +471,7 @@ export const AppointmentBooking: React.FC = () => {
  <div className="space-y-2">
  {selectedServices.map(s => (
  <div key={s.id} className="flex justify-between items-center bg-white/5 border border-white/10 p-4 rounded-xl">
- <span className="text-[10px] font-black text-white tracking-widest">{s.treatment?.name || s.name || 'Treatment'}</span>
+ <span className="text-[10px] font-black text-white tracking-widest">{s.treatment?.name || s.name || (isGreek ? 'Θεραπεία' : 'Treatment')}</span>
  <span className="text-[12px] font-black text-[#CBFF38]"><span className="font-sans font-medium">€</span>{Number(s.price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
  </div>
  ))}

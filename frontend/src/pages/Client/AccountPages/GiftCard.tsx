@@ -225,7 +225,7 @@ export const GiftCard: React.FC = () => {
                     <Gift size={16} />
                   </div>
                   <span className="text-[11px] font-black uppercase tracking-[0.25em] text-gray-500">
-                    BEAUTYDOCTORS · DIGITAL EXPERIENCE
+                    {isGreek ? "BEAUTYDOCTORS · Ψηφιακή εμπειρία" : "BEAUTYDOCTORS · DIGITAL EXPERIENCE"}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-gray-700">
@@ -291,9 +291,9 @@ export const GiftCard: React.FC = () => {
                       <div className="size-8 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center shadow-2xs">
                         <Gift size={16} />
                       </div>
-                      <h4 className="text-xs font-black uppercase tracking-tight text-gray-900">Custom Values</h4>
+                      <h4 className="text-xs font-black uppercase tracking-tight text-gray-900">{isGreek ? "Ευέλικτα ποσά" : "Custom Values"}</h4>
                       <p className="text-[11px] text-gray-500 leading-normal font-medium">
-                        Flexible amounts tailored for any occasion or package.
+                        {isGreek ? "Ποσά της επιλογής σας, για κάθε περίσταση ή πακέτο." : "Flexible amounts tailored for any occasion or package."}
                       </p>
                     </div>
 
@@ -301,9 +301,9 @@ export const GiftCard: React.FC = () => {
                       <div className="size-8 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center shadow-2xs">
                         <Sparkles size={16} />
                       </div>
-                      <h4 className="text-xs font-black uppercase tracking-tight text-gray-900">Instant Delivery</h4>
+                      <h4 className="text-xs font-black uppercase tracking-tight text-gray-900">{isGreek ? "Άμεση αποστολή" : "Instant Delivery"}</h4>
                       <p className="text-[11px] text-gray-500 leading-normal font-medium">
-                        Send digital vouchers directly with a personalized message.
+                        {isGreek ? "Στείλτε ψηφιακές δωροκάρτες απευθείας, με προσωπικό μήνυμα." : "Send digital vouchers directly with a personalized message."}
                       </p>
                     </div>
 
@@ -311,9 +311,9 @@ export const GiftCard: React.FC = () => {
                       <div className="size-8 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center shadow-2xs">
                         <ShieldCheck size={16} />
                       </div>
-                      <h4 className="text-xs font-black uppercase tracking-tight text-gray-900">Verified Network</h4>
+                      <h4 className="text-xs font-black uppercase tracking-tight text-gray-900">{isGreek ? "Επαληθευμένο δίκτυο" : "Verified Network"}</h4>
                       <p className="text-[11px] text-gray-500 leading-normal font-medium">
-                        Redeemable with ease at participating aesthetic clinics.
+                        {isGreek ? "Εύκολη εξαργύρωση σε συμμετέχουσες κλινικές αισθητικής." : "Redeemable with ease at participating aesthetic clinics."}
                       </p>
                     </div>
                   </div>
@@ -322,17 +322,19 @@ export const GiftCard: React.FC = () => {
                   <div className="p-5 sm:p-6 rounded-3xl bg-white/50 backdrop-blur-sm border border-white/80">
                     <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight text-gray-900 mb-1 flex items-center gap-2">
                       <Bell size={15} className="text-[#84cc16]" />
-                      Be the First to Know
+                      {isGreek ? "Μάθετέ το πρώτοι" : "Be the First to Know"}
                     </h4>
                     <p className="text-[11px] sm:text-xs text-gray-500 font-medium mb-4">
-                      Enter your email to receive early access and an exclusive launch offer when Gift Cards go live.
+                      {isGreek
+                        ? "Συμπληρώστε το email σας για να αποκτήσετε πρώιμη πρόσβαση και μια αποκλειστική προσφορά όταν ξεκινήσουν οι δωροκάρτες."
+                        : "Enter your email to receive early access and an exclusive launch offer when Gift Cards go live."}
                     </p>
 
                     {isSubscribed ? (
                       <div className="p-3.5 bg-white border border-[#CBFF38] rounded-2xl flex items-center gap-3 text-black">
                         <CheckCircle size={18} className="text-[#84cc16] shrink-0" />
                         <span className="text-xs font-black uppercase tracking-wider">
-                          Thank you! We will notify you at launch.
+                          {isGreek ? "Σας ευχαριστούμε! Θα σας ειδοποιήσουμε μόλις ξεκινήσουν." : "Thank you! We will notify you at launch."}
                         </span>
                       </div>
                     ) : (
@@ -341,14 +343,14 @@ export const GiftCard: React.FC = () => {
                           type="email"
                           value={notifyEmail}
                           onChange={(e) => setNotifyEmail(e.target.value)}
-                          placeholder="Enter your email address"
+                          placeholder={isGreek ? "Συμπληρώστε το email σας" : "Enter your email address"}
                           className="flex-1 px-4 h-12 bg-white/80 backdrop-blur-sm rounded-xl border border-white/90 text-xs font-semibold text-gray-900 outline-none focus:border-black transition-colors"
                         />
                         <button
                           type="submit"
                           className="px-6 h-12 bg-black hover:bg-[#CBFF38] hover:text-black text-[#CBFF38] rounded-xl font-black text-[10px] sm:text-xs uppercase tracking-widest transition-all cursor-pointer shadow-md active:scale-95"
                         >
-                          NOTIFY ME
+                          {isGreek ? "Ειδοποιήστε με" : "NOTIFY ME"}
                         </button>
                       </form>
                     )}
@@ -386,7 +388,7 @@ export const GiftCard: React.FC = () => {
                           <Gift size={28} />
                         </div>
                         <span className="px-3 py-1 rounded-full bg-white/10 text-[#CBFF38] text-[9px] font-black uppercase tracking-widest border border-[#CBFF38]/30">
-                          COMING SOON
+                          {isGreek ? "Σύντομα διαθέσιμο" : "COMING SOON"}
                         </span>
                       </div>
 
@@ -394,13 +396,15 @@ export const GiftCard: React.FC = () => {
                         BEAUTY DOCTORS
                       </p>
                       <h4 className="text-2xl sm:text-3xl font-black uppercase leading-tight tracking-[0.02em] text-white">
-                        THE GIFT OF <br />EXCELLENCE
+                        {isGreek ? <>Ένα δώρο <br />ξεχωριστό</> : <>THE GIFT OF <br />EXCELLENCE</>}
                       </h4>
 
                       <div className="w-full h-px bg-white/10 my-6" />
 
                       <p className="text-[11px] text-gray-400 leading-relaxed font-medium">
-                        A curated digital gifting experience designed for sophisticated aesthetic wellness.
+                        {isGreek
+                          ? "Μια ψηφιακή εμπειρία δώρου, σχεδιασμένη για υπηρεσίες αισθητικής υψηλού επιπέδου."
+                          : "A curated digital gifting experience designed for sophisticated aesthetic wellness."}
                       </p>
                     </div>
 
@@ -410,7 +414,7 @@ export const GiftCard: React.FC = () => {
                         onClick={() => navigate('/treatments')}
                         className="w-full bg-[#CBFF38] hover:bg-white text-black h-14 rounded-2xl text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg active:scale-95"
                       >
-                        <span>EXPLORE TREATMENTS</span>
+                        <span>{isGreek ? "Δείτε τις θεραπείες" : "EXPLORE TREATMENTS"}</span>
                         <ArrowRight size={14} />
                       </button>
 
@@ -418,7 +422,7 @@ export const GiftCard: React.FC = () => {
                         to="/my-account"
                         className="w-full bg-white/10 hover:bg-white/15 text-white h-12 rounded-xl text-[10px] font-black uppercase tracking-[0.18em] flex items-center justify-center gap-2 transition-all"
                       >
-                        RETURN TO ACCOUNT
+                        {isGreek ? "Επιστροφή στον λογαριασμό" : "RETURN TO ACCOUNT"}
                       </Link>
                     </div>
                   </div>
@@ -476,12 +480,14 @@ export const GiftCard: React.FC = () => {
                 <div className="mt-16 flex flex-col sm:flex-row justify-between items-center sm:items-end gap-10 relative z-10">
                   <div className="text-center sm:text-left">
                     <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500 max-w-[350px] leading-relaxed">
-                      THIS DIGITAL VOUCHER IS REDEEMABLE EXCLUSIVELY FOR ELIGIBLE NON-MEDICAL AESTHETIC SERVICES WITHIN THE BEAUTY DOCTORS NETWORK.
+                      {isGreek
+                        ? "Η ψηφιακή αυτή δωροκάρτα εξαργυρώνεται αποκλειστικά για επιλέξιμες μη ιατρικές υπηρεσίες αισθητικής στο δίκτυο της BeautyDoctors."
+                        : "THIS DIGITAL VOUCHER IS REDEEMABLE EXCLUSIVELY FOR ELIGIBLE NON-MEDICAL AESTHETIC SERVICES WITHIN THE BEAUTY DOCTORS NETWORK."}
                     </p>
                   </div>
                   <div className="text-center sm:text-right border-l-2 border-[#CBFF38] pl-6 py-2">
                     <p className="text-[11px] font-black uppercase tracking-widest text-[#CBFF38]">BeautyDoctors</p>
-                    <p className="text-[10px] font-bold text-gray-600 mt-1">Verification Required at Checkout</p>
+                    <p className="text-[10px] font-bold text-gray-600 mt-1">{isGreek ? "Απαιτείται επαλήθευση κατά την πληρωμή" : "Verification Required at Checkout"}</p>
                   </div>
                 </div>
               </div>
@@ -491,7 +497,7 @@ export const GiftCard: React.FC = () => {
                   to="/treatments"
                   className="flex-1 h-16 bg-black text-[#CBFF38] rounded-2xl text-xs font-black uppercase tracking-[0.2em] hover:bg-gray-900 transition-all flex items-center justify-center gap-3 shadow-xl"
                 >
-                  <Sparkles size={18} /> Explore Treatments
+                  <Sparkles size={18} /> {isGreek ? "Δείτε τις θεραπείες" : "Explore Treatments"}
                 </Link>
                 <Link
                   to="/my-account"

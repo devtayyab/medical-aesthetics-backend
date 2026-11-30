@@ -263,6 +263,7 @@ export class AdminService {
         'user.email',
         'user.firstName',
         'user.lastName',
+        'user.phone',
         'user.role',
         'user.isActive',
         'user.assignedClinicId',
@@ -415,12 +416,29 @@ export class AdminService {
     }
 
     // Filter to only included properties in the entity to avoid crashes
-    const validProperties = ['name', 'shortDescription', 'fullDescription', 'categoryId', 'status', 'imageUrl', 'isActive'];
+    const validProperties = ['name', 'shortDescription', 'fullDescription', 'categoryId', 'status', 'imageUrl', 'isActive', 'priceLabel', 'priceLabelEn', 'bookAsTreatmentId'];
     const filteredData: any = {};
     for (const key of validProperties) {
       if (finalData[key] !== undefined) {
         filteredData[key] = finalData[key];
       }
+    }
+
+    // Price label: optional short text, empty string is stored as null (= default "Starts from")
+    for (const key of ['priceLabel', 'priceLabelEn']) {
+      if (filteredData[key] === undefined) continue;
+      const label = typeof filteredData[key] === 'string' ? filteredData[key].trim() : '';
+      if (label.length > 60) throw new BadRequestException('Price label must be at most 60 characters');
+      filteredData[key] = label || null;
+    }
+
+    // Book-as therapy: empty string is stored as null, must be a UUID, never the therapy itself
+    if (filteredData.bookAsTreatmentId !== undefined) {
+      const bookAs = typeof filteredData.bookAsTreatmentId === 'string' ? filteredData.bookAsTreatmentId.trim() : '';
+      if (bookAs && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookAs)) {
+        throw new BadRequestException('bookAsTreatmentId must be a UUID');
+      }
+      filteredData.bookAsTreatmentId = bookAs && bookAs !== id ? bookAs : null;
     }
 
     if (Object.keys(filteredData).length > 0) {
@@ -771,8 +789,8 @@ export class AdminService {
     return this.clinicsService.createClinic(clinicData);
   }
 
-  async updateClinic(id: string, clinicData: any): Promise<Clinic> {
-    return this.clinicsService.updateClinicById(id, clinicData);
+  async updateClinic(id: string, clinicData: any, actorId?: string): Promise<Clinic> {
+    return this.clinicsService.updateClinicById(id, clinicData, actorId);
   }
 
   async getClinicAnalytics(id: string, dateRange?: { startDate: string; endDate: string }): Promise<any> {

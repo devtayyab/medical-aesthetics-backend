@@ -2,6 +2,7 @@ import React from 'react';
 import { Users, Stethoscope } from 'lucide-react';
 import { PROVIDER_COLORS } from './constants';
 import type { ProviderResource } from './types';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface StaffSidebarProps {
   providers: ProviderResource[];
@@ -30,6 +31,8 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
   onClinicChange,
 }) => {
   const isDoctor = userRole?.toLowerCase() === 'doctor';
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
 
   const displayedProviders = React.useMemo(() => {
     if (!isDoctor) return providers;
@@ -38,20 +41,20 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
     if (currentUserId) {
       return [{
         id: currentUserId,
-        name: currentUserName || 'Doctor',
+        name: currentUserName || (isGreek ? 'Γιατρός' : 'Doctor'),
         initials: (currentUserName ? currentUserName.split(' ').map(n => n[0]).join('') : 'DR').toUpperCase(),
         role: 'doctor',
         colorIndex: 0,
       }];
     }
     return providers;
-  }, [isDoctor, providers, currentUserId, currentUserName]);
+  }, [isDoctor, providers, currentUserId, currentUserName, isGreek]);
   return (
     <div className="hidden lg:flex w-52 flex-shrink-0 bg-white border-r border-gray-100 flex-col h-full">
       {/* Clinic Selector Header */}
       <div className="p-4 border-b border-gray-100 bg-gradient-to-b from-slate-50 to-white">
         <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-          Select Clinic
+          {t('Επιλογή κλινικής', 'Select Clinic')}
         </h3>
         <select
           value={selectedClinicId}
@@ -69,10 +72,10 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
       {/* Staff Header */}
       <div className="px-4 pt-4 pb-2">
         <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">
-          Clinic Staff
+          {t('Προσωπικό κλινικής', 'Clinic Staff')}
         </h3>
         <p className="text-[9px] text-slate-400 font-semibold uppercase tracking-wide">
-          {displayedProviders.length} Active
+          {displayedProviders.length} {t('Ενεργοί', 'Active')}
         </p>
       </div>
 
@@ -103,14 +106,14 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
                   selectedId === 'all' ? 'text-white' : 'text-slate-700'
                 }`}
               >
-                All Staff
+                {t('Όλο το προσωπικό', 'All Staff')}
               </p>
               <p
                 className={`text-[9px] ${
                   selectedId === 'all' ? 'text-white/70' : 'text-slate-400'
                 }`}
               >
-                Full roster
+                {t('Πλήρης λίστα', 'Full roster')}
               </p>
             </div>
           </button>
@@ -164,7 +167,7 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
                           : 'bg-slate-100 text-slate-500'
                       }`}
                     >
-                      YOU
+                      {t('ΕΣΕΙΣ', 'YOU')}
                     </span>
                   )}
                 </div>
@@ -173,7 +176,7 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
                     isSelected ? 'text-white/70' : 'text-slate-400'
                   }`}
                 >
-                  Provider
+                  {t('Επαγγελματίας', 'Provider')}
                 </p>
               </div>
 
@@ -190,7 +193,7 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
         {providers.length === 0 && (
           <div className="px-3 py-4 text-center">
             <Stethoscope className="w-6 h-6 text-slate-200 mx-auto mb-2" />
-            <p className="text-[10px] text-slate-400 font-medium">No staff members found</p>
+            <p className="text-[10px] text-slate-400 font-medium">{t('Δεν βρέθηκαν μέλη προσωπικού', 'No staff members found')}</p>
           </div>
         )}
       </div>

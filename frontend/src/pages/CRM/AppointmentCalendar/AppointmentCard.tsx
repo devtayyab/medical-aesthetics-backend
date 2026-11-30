@@ -2,7 +2,18 @@ import React, { useEffect } from 'react';
 import { Clock, Phone, Building2, User, Sparkles, StickyNote, X, Check, CalendarClock, Ban } from 'lucide-react';
 import { STATUS_CONFIG } from './constants';
 import { getClinicLocalTime, getClinicLocalDate } from './useCalendarData';
-import { appointmentClientName, cardStyleFor, isBusyCard, pad2 } from './calendarRows';
+import { useLanguage } from '@/hooks/useLanguage';
+import {
+  BUSY_LABEL,
+  BUSY_LABEL_EL,
+  UNKNOWN_CLIENT_LABEL,
+  UNKNOWN_CLIENT_LABEL_EL,
+  appointmentClientName,
+  cardStyleFor,
+  cardStyleLabel,
+  isBusyCard,
+  pad2,
+} from './calendarRows';
 import type { CalendarAppointment } from './types';
 
 const timeLabel = (iso: string, timezone: string): string => {
@@ -21,8 +32,9 @@ interface AppointmentCardProps {
 }
 
 export const AppointmentCard: React.FC<AppointmentCardProps> = ({ appointment: apt, timezone, style, onOpen }) => {
+  const { isGreek } = useLanguage();
   const cfg = cardStyleFor(apt);
-  const name = appointmentClientName(apt);
+  const name = appointmentClientName(apt, isGreek);
   const start = timeLabel(apt.startTime, timezone);
 
   return (
@@ -78,6 +90,9 @@ export const AppointmentPopover: React.FC<AppointmentPopoverProps> = ({
   onReschedule,
   onCancel,
 }) => {
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -89,11 +104,16 @@ export const AppointmentPopover: React.FC<AppointmentPopoverProps> = ({
   const cfg = cardStyleFor(apt);
   const masked = Boolean(apt.isMaskedPrivate);
   const status = String(apt.status || 'PENDING').toUpperCase();
-  const statusLabel = isBusyCard(apt) && masked ? 'Busy' : STATUS_CONFIG[status]?.label || cfg.label;
+  const busyLabel = t(BUSY_LABEL_EL, BUSY_LABEL);
+  const statusCfg = STATUS_CONFIG[status];
+  const statusLabel =
+    isBusyCard(apt) && masked
+      ? busyLabel
+      : (statusCfg ? (isGreek ? statusCfg.labelEl : statusCfg.label) : '') || cardStyleLabel(cfg, isGreek);
 
-  const name = masked ? 'Busy' : apt.client?.firstName
+  const name = masked ? busyLabel : apt.client?.firstName
     ? `${apt.client.firstName} ${apt.client.lastName || ''}`.trim()
-    : apt.clientDetails?.fullName || 'Unknown';
+    : apt.clientDetails?.fullName || t(UNKNOWN_CLIENT_LABEL_EL, UNKNOWN_CLIENT_LABEL);
   const treatment =
     apt.treatmentLabel ||
     [apt.serviceName || apt.service?.treatment?.name || apt.service?.name, ...(apt.additionalServices || []).map((s: any) => s?.name)]
@@ -137,7 +157,7 @@ export const AppointmentPopover: React.FC<AppointmentPopoverProps> = ({
             <span className="text-[9px] font-black uppercase tracking-wide px-2 py-0.5 rounded-full bg-white/80" style={{ color: cfg.text }}>
               {statusLabel}
             </span>
-            <button type="button" onClick={onClose} aria-label="Close" className="w-6 h-6 rounded-md flex items-center justify-center hover:bg-black/10" style={{ color: cfg.text }}>
+            <button type="button" onClick={onClose} aria-label={t('Κλείσιμο', 'Close')} className="w-6 h-6 rounded-md flex items-center justify-center hover:bg-black/10" style={{ color: cfg.text }}>
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -147,19 +167,21 @@ export const AppointmentPopover: React.FC<AppointmentPopoverProps> = ({
         <div className="px-4 py-3 flex flex-col gap-2.5 overflow-y-auto">
           {masked ? (
             <p className="text-[12px] text-slate-500">
-              Clinic appointment. This time is taken{clinicName ? ` at ${clinicName}` : ''}.
+              {isGreek
+                ? `Ραντεβού κλινικής. Η ώρα αυτή είναι κατειλημμένη${clinicName ? ` στην κλινική ${clinicName}` : ''}.`
+                : `Clinic appointment. This time is taken${clinicName ? ` at ${clinicName}` : ''}.`}
             </p>
           ) : (
             <>
-              <DetailRow icon={<Sparkles className="w-3.5 h-3.5" />} label="Treatment" value={treatment || '-'} />
-              <DetailRow icon={<Building2 className="w-3.5 h-3.5" />} label="Clinic" value={clinicName || '-'} />
-              <DetailRow icon={<User className="w-3.5 h-3.5" />} label="Salesperson" value={salespersonName || '-'} />
+              <DetailRow icon={<Sparkles className="w-3.5 h-3.5" />} label={t('Θεραπεία', 'Treatment')} value={treatment || '-'} />
+              <DetailRow icon={<Building2 className="w-3.5 h-3.5" />} label={t('Κλινική', 'Clinic')} value={clinicName || '-'} />
+              <DetailRow icon={<User className="w-3.5 h-3.5" />} label={t('Πωλητής', 'Salesperson')} value={salespersonName || '-'} />
               <DetailRow
                 icon={<Phone className="w-3.5 h-3.5" />}
-                label="Phone"
+                label={t('Τηλέφωνο', 'Phone')}
                 value={phone ? <a href={`tel:${phone}`} className="text-indigo-600 hover:underline">{phone}</a> : '-'}
               />
-              <DetailRow icon={<StickyNote className="w-3.5 h-3.5" />} label="Notes" value={notes || '-'} multiline />
+              <DetailRow icon={<StickyNote className="w-3.5 h-3.5" />} label={t('Σημειώσεις', 'Notes')} value={notes || '-'} multiline />
             </>
           )}
         </div>
@@ -169,21 +191,21 @@ export const AppointmentPopover: React.FC<AppointmentPopoverProps> = ({
           <div className="px-4 py-3 border-t border-slate-100 flex flex-col gap-2">
             <div className="grid grid-cols-3 gap-2">
               <ActionButton
-                label={busyAction === 'confirm' ? '...' : 'Confirm'}
+                label={busyAction === 'confirm' ? '...' : t('Επιβεβαίωση', 'Confirm')}
                 icon={<Check className="w-3.5 h-3.5" />}
                 disabled={!canConfirm || !!busyAction}
                 className="bg-sky-600 text-white hover:bg-sky-700"
                 onClick={() => onConfirm(apt)}
               />
               <ActionButton
-                label="Reschedule"
+                label={t('Αλλαγή ώρας', 'Reschedule')}
                 icon={<CalendarClock className="w-3.5 h-3.5" />}
                 disabled={!canChange || !!busyAction}
                 className="bg-slate-100 text-slate-700 hover:bg-slate-200"
                 onClick={() => onReschedule(apt)}
               />
               <ActionButton
-                label={busyAction === 'cancel' ? '...' : 'Cancel'}
+                label={busyAction === 'cancel' ? '...' : t('Ακύρωση', 'Cancel')}
                 icon={<Ban className="w-3.5 h-3.5" />}
                 disabled={!canChange || !!busyAction}
                 className="bg-red-50 text-red-700 hover:bg-red-100"
@@ -195,7 +217,7 @@ export const AppointmentPopover: React.FC<AppointmentPopoverProps> = ({
               onClick={() => onReschedule(apt)}
               className="text-[11px] font-bold text-slate-500 hover:text-indigo-600 flex items-center justify-center gap-1"
             >
-              <Clock className="w-3 h-3" /> Open full details
+              <Clock className="w-3 h-3" /> {t('Άνοιγμα πλήρων στοιχείων', 'Open full details')}
             </button>
           </div>
         )}

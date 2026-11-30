@@ -10,10 +10,21 @@ export const CLINIC_ROW_KEY = '__clinic__';
 export interface CalendarRow {
   key: string;
   label: string;
+  /** Greek label; absent for a salesperson row, which shows the person's own name. */
+  labelEl?: string;
   kind: 'salesperson' | 'app' | 'clinic';
   /** Set only for salesperson rows. */
   salesPersonId?: string;
 }
+
+export const APP_ROW_LABEL = 'App / Without Salesperson';
+export const APP_ROW_LABEL_EL = 'Εφαρμογή / Χωρίς πωλητή';
+export const CLINIC_ROW_LABEL = 'Clinic';
+export const CLINIC_ROW_LABEL_EL = 'Κλινική';
+
+/** Row name in the selected language. */
+export const calendarRowLabel = (row: CalendarRow, isGreek: boolean): string =>
+  isGreek && row.labelEl ? row.labelEl : row.label;
 
 export const buildCalendarRows = (
   salespersons: SalesPersonResource[],
@@ -22,6 +33,7 @@ export const buildCalendarRows = (
   const salesRows: CalendarRow[] = salespersons.map(sp => ({
     key: sp.id,
     label: sp.name || 'Salesperson',
+    labelEl: sp.name ? undefined : 'Πωλητής',
     kind: 'salesperson',
     salesPersonId: sp.id,
   }));
@@ -32,8 +44,8 @@ export const buildCalendarRows = (
   }
   return [
     ...salesRows,
-    { key: APP_ROW_KEY, label: 'App / Without Salesperson', kind: 'app' },
-    { key: CLINIC_ROW_KEY, label: 'Clinic', kind: 'clinic' },
+    { key: APP_ROW_KEY, label: APP_ROW_LABEL, labelEl: APP_ROW_LABEL_EL, kind: 'app' },
+    { key: CLINIC_ROW_KEY, label: CLINIC_ROW_LABEL, labelEl: CLINIC_ROW_LABEL_EL, kind: 'clinic' },
   ];
 };
 
@@ -63,6 +75,7 @@ export const rowKeyForAppointment = (apt: CalendarAppointment, salespersonIds: S
 export interface CardStyle {
   key: 'unconfirmed' | 'confirmed' | 'completed' | 'noShow' | 'cancelled' | 'busy';
   label: string;
+  labelEl: string;
   bg: string;
   border: string;
   text: string;
@@ -71,13 +84,17 @@ export interface CardStyle {
 }
 
 export const CARD_STYLES: Record<CardStyle['key'], CardStyle> = {
-  unconfirmed: { key: 'unconfirmed', label: 'Unconfirmed', bg: '#FEF08A', border: '#EAB308', text: '#713F12' },
-  confirmed: { key: 'confirmed', label: 'Confirmed', bg: '#BAE6FD', border: '#38BDF8', text: '#0C4A6E' },
-  completed: { key: 'completed', label: 'Completed / Paid', bg: '#D1D5DB', border: '#9CA3AF', text: '#1F2937' },
-  noShow: { key: 'noShow', label: 'No-show', bg: '#FECACA', border: '#EF4444', text: '#7F1D1D' },
-  cancelled: { key: 'cancelled', label: 'Cancelled', bg: '#F8FAFC', border: '#E2E8F0', text: '#94A3B8', strike: true },
-  busy: { key: 'busy', label: 'Busy (clinic)', bg: '#F3F4F6', border: '#9CA3AF', text: '#6B7280', dashed: true },
+  unconfirmed: { key: 'unconfirmed', label: 'Unconfirmed', labelEl: 'Μη επιβεβαιωμένο', bg: '#FEF08A', border: '#EAB308', text: '#713F12' },
+  confirmed: { key: 'confirmed', label: 'Confirmed', labelEl: 'Επιβεβαιωμένο', bg: '#BAE6FD', border: '#38BDF8', text: '#0C4A6E' },
+  completed: { key: 'completed', label: 'Completed / Paid', labelEl: 'Ολοκληρωμένο / Εξοφλημένο', bg: '#D1D5DB', border: '#9CA3AF', text: '#1F2937' },
+  noShow: { key: 'noShow', label: 'No-show', labelEl: 'Μη εμφάνιση', bg: '#FECACA', border: '#EF4444', text: '#7F1D1D' },
+  cancelled: { key: 'cancelled', label: 'Cancelled', labelEl: 'Ακυρωμένο', bg: '#F8FAFC', border: '#E2E8F0', text: '#94A3B8', strike: true },
+  busy: { key: 'busy', label: 'Busy (clinic)', labelEl: 'Κατειλημμένο (κλινική)', bg: '#F3F4F6', border: '#9CA3AF', text: '#6B7280', dashed: true },
 };
+
+/** Card / legend label in the selected language. */
+export const cardStyleLabel = (style: CardStyle, isGreek: boolean): string =>
+  isGreek ? style.labelEl : style.label;
 
 /** Shown in the legend above the calendar, in this order. */
 export const LEGEND_STYLES: CardStyle[] = [
@@ -113,10 +130,15 @@ export const STRIPED_BACKGROUND: React.CSSProperties = {
     'repeating-linear-gradient(135deg, rgba(100,116,139,0.16) 0px, rgba(100,116,139,0.16) 6px, transparent 6px, transparent 12px)',
 };
 
-export const appointmentClientName = (apt: CalendarAppointment): string => {
-  if (isBusyCard(apt)) return 'Busy';
+export const BUSY_LABEL = 'Busy';
+export const BUSY_LABEL_EL = 'Κατειλημμένο';
+export const UNKNOWN_CLIENT_LABEL = 'Unknown';
+export const UNKNOWN_CLIENT_LABEL_EL = 'Άγνωστο';
+
+export const appointmentClientName = (apt: CalendarAppointment, isGreek = false): string => {
+  if (isBusyCard(apt)) return isGreek ? BUSY_LABEL_EL : BUSY_LABEL;
   if (apt.client?.firstName) return `${apt.client.firstName} ${apt.client.lastName || ''}`.trim();
-  return apt.clientDetails?.fullName || 'Unknown';
+  return apt.clientDetails?.fullName || (isGreek ? UNKNOWN_CLIENT_LABEL_EL : UNKNOWN_CLIENT_LABEL);
 };
 
 export const pad2 = (n: number): string => n.toString().padStart(2, '0');

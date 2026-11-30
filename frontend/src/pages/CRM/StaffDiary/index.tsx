@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { CheckCircle2, XCircle, Clock, Calendar, TrendingUp } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
+import { useLanguage } from '@/hooks/useLanguage';
 
 import { CalendarToolbar } from '../AppointmentCalendar/CalendarToolbar';
 import { StaffSidebar } from './StaffSidebar';
@@ -39,6 +40,8 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onClinicChange
   const { user } = useSelector((state: RootState) => state.auth);
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const isDoctor = user?.role?.toLowerCase() === 'doctor';
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
 
   // ── View State ──────────────────────────────────────────────────────────────
   const [viewDate, setViewDate] = useState(new Date());
@@ -248,35 +251,35 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onClinicChange
         <div className="bg-white border-b border-slate-100 px-4 py-2.5 flex items-center gap-3 overflow-x-auto">
           <StatBadge
             icon={<Calendar className="w-3.5 h-3.5" />}
-            label="Total"
+            label={t('Σύνολο', 'Total')}
             value={stats.total}
             bg="bg-slate-100"
             text="text-slate-700"
           />
           <StatBadge
             icon={<CheckCircle2 className="w-3.5 h-3.5" />}
-            label="Confirmed"
+            label={t('Επιβεβαιωμένα', 'Confirmed')}
             value={stats.confirmed}
             bg="bg-emerald-100"
             text="text-emerald-700"
           />
           <StatBadge
             icon={<TrendingUp className="w-3.5 h-3.5" />}
-            label="Completed"
+            label={t('Ολοκληρωμένα', 'Completed')}
             value={stats.completed}
             bg="bg-purple-100"
             text="text-purple-700"
           />
           <StatBadge
             icon={<XCircle className="w-3.5 h-3.5" />}
-            label="Cancelled"
+            label={t('Ακυρωμένα', 'Cancelled')}
             value={stats.cancelled}
             bg="bg-red-100"
             text="text-red-700"
           />
           <StatBadge
             icon={<Clock className="w-3.5 h-3.5" />}
-            label="No Show"
+            label={t('Μη προσέλευση', 'No Show')}
             value={stats.noShow}
             bg="bg-gray-100"
             text="text-gray-600"

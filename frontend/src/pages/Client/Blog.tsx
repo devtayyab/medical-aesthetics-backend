@@ -124,10 +124,10 @@ export const Blog: React.FC = () => {
             className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
             <Link to="/" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">
-              HOME
+              {isGreek ? 'ΑΡΧΙΚΗ' : 'HOME'}
             </Link>
             <ChevronRight size={12} className="text-[#84cc16]" />
-            <span className="text-[#84cc16] font-extrabold">ARTICLES & INSIGHTS</span>
+            <span className="text-[#84cc16] font-extrabold">{isGreek ? 'ΑΡΘΡΑ & ΕΝΗΜΕΡΩΣΗ' : 'ARTICLES & INSIGHTS'}</span>
           </motion.div>
 
           <motion.h1 
@@ -173,7 +173,7 @@ export const Blog: React.FC = () => {
                           : 'text-gray-600 hover:text-black hover:bg-white/60'
                       }`}
                     >
-                      <span>All Articles</span>
+                      <span>{isGreek ? 'Όλα τα άρθρα' : 'All Articles'}</span>
                       <ChevronRight size={12} className={selectedCategoryId === "All" ? "text-[#CBFF38]" : "opacity-0 group-hover:opacity-100"} />
                     </button>
                     {categories.map(cat => (
@@ -216,14 +216,14 @@ export const Blog: React.FC = () => {
               {isLoading ? (
                 <div className="flex flex-col items-center justify-center py-40 gap-6">
                   <div className="size-14 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] animate-pulse">Syncing Insights</span>
+                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] animate-pulse">{isGreek ? 'Φόρτωση άρθρων' : 'Loading articles'}</span>
                 </div>
               ) : filteredPosts.length === 0 ? (
                 <div className={`${glassCard} py-32 text-center px-6`}>
                   <div className="size-16 rounded-2xl bg-white/80 border border-white/90 flex items-center justify-center mx-auto mb-6 text-gray-300 shadow-sm">
                     <BookOpen size={30} />
                   </div>
-                  <h3 className="text-xl font-black uppercase text-gray-900 mb-2">No Matches Found</h3>
+                  <h3 className="text-xl font-black uppercase text-gray-900 mb-2">{isGreek ? 'Δεν βρέθηκαν άρθρα' : 'No Matches Found'}</h3>
                   <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Adjust search or filters.</p>
                 </div>
               ) : (

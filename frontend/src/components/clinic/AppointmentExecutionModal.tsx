@@ -2,6 +2,7 @@ import React from 'react';
 import { PaymentMethod, Appointment, AppointmentStatus } from '../../types/clinic.types';
 import { X, Euro, CreditCard, Banknote, Building2, Gift, RefreshCw, AlertTriangle, CheckCircle } from 'lucide-react';
 import { useAppointmentExecution } from '@/hooks/useAppointmentExecution';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface AppointmentExecutionModalProps {
   appointment: Appointment;
@@ -42,11 +43,14 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
     onComplete,
   });
 
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
+
   const paymentMethods = [
-    { value: PaymentMethod.CASH, label: 'Cash', icon: <Banknote className="w-5 h-5" /> },
+    { value: PaymentMethod.CASH, label: t('Μετρητά', 'Cash'), icon: <Banknote className="w-5 h-5" /> },
     { value: PaymentMethod.POS, label: 'POS', icon: <CreditCard className="w-5 h-5" /> },
-    { value: PaymentMethod.CARD, label: 'Card', icon: <CreditCard className="w-5 h-5" /> },
-    { value: PaymentMethod.BANK_TRANSFER, label: 'Bank Transfer', icon: <Building2 className="w-5 h-5" /> },
+    { value: PaymentMethod.CARD, label: t('Κάρτα', 'Card'), icon: <CreditCard className="w-5 h-5" /> },
+    { value: PaymentMethod.BANK_TRANSFER, label: t('Τραπεζική μεταφορά', 'Bank Transfer'), icon: <Building2 className="w-5 h-5" /> },
   ];
 
   const isVenuePayment = String(appointment.paymentMethod || '').toLowerCase() === 'venue';
@@ -57,7 +61,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
   // Completion / no-show / payment only from the appointment start time.
  const notStarted = new Date(appointment.startTime).getTime() > Date.now();
  const isAlreadyPaid = !isVenuePayment && (hasActualPayment || isOnlineCardPaid);
-  const bookedByName = (appointment as any).bookedByInfo?.name || 'System';
+  const bookedByName = (appointment as any).bookedByInfo?.name || t('Σύστημα', 'System');
   const isOnline = appointment.appointmentSource === 'platform_broker' && appointment.paymentMethod === 'CARD';
 
  return (
@@ -66,8 +70,8 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {/* Header */}
  <div className="flex items-center justify-between p-6 border-b border-gray-100">
  <div>
- <h2 className="text-2xl font-bold text-gray-900">Execute Appointment</h2>
- <p className="text-sm text-gray-500">Record treatment details and payment</p>
+ <h2 className="text-2xl font-bold text-gray-900">{t('Εκτέλεση ραντεβού', 'Execute Appointment')}</h2>
+ <p className="text-sm text-gray-500">{t('Καταχωρίστε τα στοιχεία της θεραπείας και την πληρωμή', 'Record treatment details and payment')}</p>
  </div>
  <button
  onClick={onClose}
@@ -81,7 +85,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  <form onSubmit={handleSubmit} className="p-6 space-y-6">
  {/* Appointment/Service Edit */}
  <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
- <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4">Select Treatments Performed</h3>
+ <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4">{t('Επιλέξτε τις θεραπείες που πραγματοποιήθηκαν', 'Select Treatments Performed')}</h3>
  <div className="space-y-4">
  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
  {services.map(s => (
@@ -97,7 +101,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  >
  <div className="flex-1">
  <p className={`text-xs font-black uppercase ${selectedServiceIds.includes(s.id) ? 'text-green-900' : 'text-gray-900'}`}>
- {s.treatment?.name || 'Service'}
+ {s.treatment?.name || t('Υπηρεσία', 'Service')}
  </p>
  <p className="text-[10px] font-bold text-gray-400">€{s.price}</p>
  </div>
@@ -109,7 +113,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {!isAlreadyPaid && (
  <div className="pt-4 border-t border-gray-200">
  <div className="flex items-center justify-between">
- <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Base Price Adjustment</label>
+ <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('Προσαρμογή βασικής τιμής', 'Base Price Adjustment')}</label>
  <div className="relative w-32">
  <Euro className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400" />
  <input
@@ -128,12 +132,12 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {isAlreadyPaid ? (
  <div className="bg-emerald-50 rounded-xl p-6 border border-emerald-200 flex flex-col items-center justify-center text-center space-y-2">
  <CheckCircle className="w-10 h-10 text-emerald-500" />
- <h3 className="text-lg font-black text-emerald-800 uppercase tracking-widest">Payment Complete</h3>
+ <h3 className="text-lg font-black text-emerald-800 uppercase tracking-widest">{t('Η πληρωμή ολοκληρώθηκε', 'Payment Complete')}</h3>
  <p className="text-emerald-600 font-bold">
- {isOnline ? 'Paid Online' : `Received by ${bookedByName}`}
+ {isOnline ? t('Πληρώθηκε online', 'Paid Online') : t(`Εισπράχθηκε από ${bookedByName}`, `Received by ${bookedByName}`)}
  </p>
  <p className="text-[10px] text-emerald-500 font-black uppercase tracking-widest pt-2">
- Amount Paid: €{Number(appointment.amountPaid || appointment.appointmentCompletionReport?.amountPaid || appointment.totalAmount || 0).toFixed(2)}
+ {t('Καταβληθέν ποσό', 'Amount Paid')}: €{Number(appointment.amountPaid || appointment.appointmentCompletionReport?.amountPaid || appointment.totalAmount || 0).toFixed(2)}
  </p>
  </div>
  ) : (
@@ -144,8 +148,8 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  <div className="flex items-center gap-2">
  <Gift className="w-5 h-5 text-lime-600" />
  <div>
- <h3 className="text-sm font-bold text-lime-800 uppercase tracking-wider">Gift Card Applied</h3>
- <p className="text-[10px] text-lime-600 font-bold uppercase tracking-widest mt-1">Applied during booking</p>
+ <h3 className="text-sm font-bold text-lime-800 uppercase tracking-wider">{t('Εφαρμόστηκε δωροκάρτα', 'Gift Card Applied')}</h3>
+ <p className="text-[10px] text-lime-600 font-bold uppercase tracking-widest mt-1">{t('Εφαρμόστηκε κατά την κράτηση', 'Applied during booking')}</p>
  </div>
  </div>
  <span className="text-lg font-black text-lime-700">-€{Number(appointment.giftCardAmountRedeemed).toFixed(2)}</span>
@@ -157,17 +161,17 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  <div className="flex items-center justify-between mb-3">
  <div className="flex items-center gap-2">
  <Gift className="w-5 h-5 text-amber-600" />
- <h3 className="text-sm font-bold text-amber-800 uppercase tracking-wider">Reward Points</h3>
+ <h3 className="text-sm font-bold text-amber-800 uppercase tracking-wider">{t('Πόντοι επιβράβευσης', 'Reward Points')}</h3>
  </div>
  <span className="bg-amber-200 text-amber-900 px-2 py-0.5 rounded text-xs font-bold whitespace-nowrap">
- {pointsBalance} pts Available
+ {pointsBalance} {t('πόντοι διαθέσιμοι', 'pts Available')}
  </span>
  </div>
 
  <div className="space-y-4">
  <div className="flex items-center gap-4">
  <div className="flex-1">
- <p className="text-xs text-amber-700 mb-2">Redeem points for a discount (€1 = 1pt)</p>
+ <p className="text-xs text-amber-700 mb-2">{t('Εξαργυρώστε πόντους για έκπτωση (€1 = 1 πόντος)', 'Redeem points for a discount (€1 = 1pt)')}</p>
  <input
  type="range"
  min="0"
@@ -178,7 +182,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  />
  </div>
  <div className="w-32">
- <p className="text-[10px] font-bold text-amber-600 uppercase mb-1">Points to use</p>
+ <p className="text-[10px] font-bold text-amber-600 uppercase mb-1">{t('Πόντοι προς χρήση', 'Points to use')}</p>
  <div className="relative">
  <input
  type="number"
@@ -192,7 +196,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  pointsToRedeem > pointsBalance ? 'border-red-500 text-red-600 focus:ring-red-500' : 'border-amber-200 text-amber-900 focus:ring-amber-500'
  }`}
  />
- <div className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-black text-amber-300 uppercase">pts</div>
+ <div className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-black text-amber-300 uppercase">{t('πόντ.', 'pts')}</div>
  </div>
  </div>
  </div>
@@ -200,12 +204,12 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {pointsToRedeem > pointsBalance && (
  <div className="flex items-center gap-2 text-red-600 text-[10px] font-bold uppercase animate-pulse">
  <AlertTriangle size={12} />
- <span>Insufficient balance (Only {pointsBalance} pts available)</span>
+ <span>{t(`Ανεπαρκές υπόλοιπο (διαθέσιμοι μόνο ${pointsBalance} πόντοι)`, `Insufficient balance (Only ${pointsBalance} pts available)`)}</span>
  </div>
  )}
  
  <div className="flex items-center justify-between p-3 bg-white/50 rounded-lg border border-amber-100">
- <span className="text-[10px] font-bold text-amber-700 uppercase">Redemption Impact</span>
+ <span className="text-[10px] font-bold text-amber-700 uppercase">{t('Αξία εξαργύρωσης', 'Redemption Impact')}</span>
  <span className="text-sm font-black text-amber-900">-€{pointsToRedeem.toFixed(2)}</span>
  </div>
  </div>
@@ -215,12 +219,12 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {/* Payment Method Selection */}
  <div className="space-y-3">
  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">
- Payment Method
+ {t('Τρόπος πληρωμής', 'Payment Method')}
  </label>
  {calculateTotal() > 0 && (
  <>
  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mt-4">
- Remaining Balance Payment Method
+ {t('Τρόπος πληρωμής υπολοίπου', 'Remaining Balance Payment Method')}
  </label>
  <div className="grid grid-cols-2 gap-2">
  {paymentMethods.map((method) => (
@@ -250,7 +254,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {/* Add New Gift Card Section */}
  <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
- Apply Gift Card
+ {t('Εφαρμογή δωροκάρτας', 'Apply Gift Card')}
  </label>
  {appliedGiftCard ? (
  <div className="flex items-center justify-between p-3 bg-lime-50 border border-lime-200 rounded-lg">
@@ -258,7 +262,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  <Gift className="w-4 h-4 text-lime-600" />
  <div>
  <p className="text-xs font-bold text-lime-800">{appliedGiftCard.code}</p>
- <p className="text-[10px] text-lime-600 uppercase font-bold">Balance: €{appliedGiftCard.balance.toFixed(2)}</p>
+ <p className="text-[10px] text-lime-600 uppercase font-bold">{t('Υπόλοιπο', 'Balance')}: €{appliedGiftCard.balance.toFixed(2)}</p>
  </div>
  </div>
  <button
@@ -266,14 +270,14 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  onClick={() => setAppliedGiftCard(null)}
  className="text-[10px] text-red-500 font-bold uppercase hover:underline"
  >
- Remove
+ {t('Αφαίρεση', 'Remove')}
  </button>
  </div>
  ) : (
  <div className="flex gap-2">
  <input
  type="text"
- placeholder="Enter code..."
+ placeholder={t('Εισαγάγετε κωδικό...', 'Enter code...')}
  value={giftCardCodeInput}
  onChange={(e) => setGiftCardCodeInput(e.target.value.toUpperCase())}
  className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-green-500 uppercase"
@@ -284,7 +288,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  disabled={isValidatingCard || !giftCardCodeInput.trim()}
  className="px-4 py-2 bg-gray-900 text-white text-xs font-bold uppercase rounded-lg hover:bg-gray-800 disabled:opacity-50"
  >
- {isValidatingCard ? '...' : 'Apply'}
+ {isValidatingCard ? '...' : t('Εφαρμογή', 'Apply')}
  </button>
  </div>
  )}
@@ -293,17 +297,17 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {/* Total Summary */}
  <div className="bg-[#0f172a] rounded-xl p-5 text-white">
  <div className="flex justify-between items-end mb-1">
- <p className="text-xs font-bold text-slate-400">Sum Recalculated</p>
+ <p className="text-xs font-bold text-slate-400">{t('Επανυπολογισμός συνόλου', 'Sum Recalculated')}</p>
  <RefreshCw className="w-3 h-3 text-slate-500" />
  </div>
  <div className="flex items-baseline gap-2">
- <span className="text-2xl font-bold">Total Due:</span>
+ <span className="text-2xl font-bold">{t('Σύνολο προς πληρωμή:', 'Total Due:')}</span>
  <span className="text-3xl font-black text-[#10b981]">
  €{calculateTotal().toFixed(2)}
  </span>
  </div>
  <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest mt-2 text-right">
- (Inc. all taxes & discounts)
+ {t('(Συμπ. όλων των φόρων & εκπτώσεων)', '(Inc. all taxes & discounts)')}
  </p>
  </div>
  </div>
@@ -314,20 +318,20 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  {/* Treatment Notes */}
  <div className="space-y-2">
  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">
- Treatment & Clinical Notes
+ {t('Σημειώσεις θεραπείας & κλινικές σημειώσεις', 'Treatment & Clinical Notes')}
  </label>
  <textarea
  value={treatmentNotes}
  onChange={(e) => setTreatmentNotes(e.target.value)}
  rows={3}
- placeholder="Add any medical notes, follow-up advice, or variations from original booked service..."
+ placeholder={t('Προσθέστε ιατρικές σημειώσεις, οδηγίες παρακολούθησης ή αποκλίσεις από την αρχικά κλεισμένη υπηρεσία...', 'Add any medical notes, follow-up advice, or variations from original booked service...')}
  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none bg-gray-50"
  />
  </div>
 
  {notStarted && (
  <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
- Completion, no-show and payment are possible from the appointment start time.
+ {t('Η ολοκλήρωση, η μη προσέλευση και η πληρωμή είναι δυνατές από την ώρα έναρξης του ραντεβού.', 'Completion, no-show and payment are possible from the appointment start time.')}
  </p>
  )}
  {/* Actions */}
@@ -338,7 +342,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  className="flex-1 px-6 py-4 bg-gray-100 text-gray-600 rounded-xl hover:bg-gray-200 transition-all font-bold"
  disabled={isSubmitting}
  >
- Back
+ {t('Πίσω', 'Back')}
  </button>
  <button
  type="button"
@@ -346,16 +350,16 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  className="px-6 py-4 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-all font-bold flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
  disabled={isSubmitting || notStarted}
  >
- <AlertTriangle size={16} /> No Show
+ <AlertTriangle size={16} /> {t('Μη προσέλευση', 'No Show')}
  </button>
  <button
  type="submit"
  className="flex-1 px-6 py-4 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-all font-bold shadow-lg shadow-green-200 flex items-center justify-center gap-2 group disabled:opacity-40 disabled:cursor-not-allowed"
  disabled={isSubmitting || notStarted}
  >
- {isSubmitting ? 'Finalizing...' : (
+ {isSubmitting ? t('Ολοκλήρωση...', 'Finalizing...') : (
  <>
- {isAlreadyPaid ? 'Complete Appointment' : 'Complete & Pay'}
+ {isAlreadyPaid ? t('Ολοκλήρωση ραντεβού', 'Complete Appointment') : t('Ολοκλήρωση & πληρωμή', 'Complete & Pay')}
  <RefreshCw className={`w-5 h-5 ${isSubmitting ? 'animate-spin' : 'group-hover:rotate-180 transition-transform duration-500'}`} />
  </>
  )}

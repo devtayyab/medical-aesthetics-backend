@@ -47,7 +47,7 @@ export const NotificationSettings: React.FC = () => {
  const res = await notificationsAPI.getTemplates();
  setTemplates(res.data);
  } catch (error) {
- toast.error("Failed to load notification templates");
+ toast.error(isEl ? 'Αποτυχία φόρτωσης των προτύπων ειδοποιήσεων' : "Failed to load notification templates");
  } finally {
  setIsLoading(false);
  }
@@ -64,11 +64,11 @@ export const NotificationSettings: React.FC = () => {
  try {
  setIsSaving(true);
  await notificationsAPI.updateTemplate(editingTemplate.id, editingTemplate);
- toast.success("Template updated successfully");
+ toast.success(isEl ? 'Το πρότυπο ενημερώθηκε επιτυχώς' : "Template updated successfully");
  setEditingTemplate(null);
  fetchTemplates();
  } catch (error) {
- toast.error("Failed to update template");
+ toast.error(isEl ? 'Αποτυχία ενημέρωσης του προτύπου' : "Failed to update template");
  } finally {
  setIsSaving(false);
  }
@@ -79,25 +79,25 @@ export const NotificationSettings: React.FC = () => {
  try {
  setIsSaving(true);
  await notificationsAPI.createTemplate(newTemplate);
- toast.success("Template created successfully");
+ toast.success(isEl ? 'Το πρότυπο δημιουργήθηκε επιτυχώς' : "Template created successfully");
  setIsCreating(false);
  setNewTemplate({ trigger: 'APPOINTMENT_BOOKED', type: 'email', subject: '', content: '', isActive: true });
  fetchTemplates();
  } catch (error: any) {
- toast.error(error?.response?.data?.message ||"Failed to create template");
+ toast.error(error?.response?.data?.message || (isEl ? 'Αποτυχία δημιουργίας του προτύπου' : "Failed to create template"));
  } finally {
  setIsSaving(false);
  }
  };
 
  const handleReset = async () => {
- if (!(await confirmDialog({ message: "Are you sure you want to reset templates to defaults? This will not delete your custom templates but will add missing defaults." }))) return;
+ if (!(await confirmDialog({ message: isEl ? 'Είστε βέβαιοι ότι θέλετε να επαναφέρετε τα πρότυπα στις προεπιλογές; Τα προσαρμοσμένα πρότυπά σας δεν θα διαγραφούν, αλλά θα προστεθούν οι προεπιλογές που λείπουν.' : "Are you sure you want to reset templates to defaults? This will not delete your custom templates but will add missing defaults." }))) return;
  try {
  await notificationsAPI.resetDefaultTemplates();
- toast.success("Templates reset/seeded successfully");
+ toast.success(isEl ? 'Η επαναφορά των προτύπων ολοκληρώθηκε επιτυχώς' : "Templates reset/seeded successfully");
  fetchTemplates();
  } catch (error) {
- toast.error("Failed to reset templates");
+ toast.error(isEl ? 'Αποτυχία επαναφοράς των προτύπων' : "Failed to reset templates");
  }
  };
 
@@ -154,14 +154,14 @@ export const NotificationSettings: React.FC = () => {
  className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-semibold"
  >
  <RefreshCcw size={18} />
- Reset Defaults
+ {isEl ? 'Επαναφορά προεπιλογών' : 'Reset Defaults'}
  </button>
  <button
  onClick={() => setIsCreating(true)}
  className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-semibold shadow-sm"
  >
  <Plus size={18} />
- Create Notification
+ {isEl ? 'Δημιουργία ειδοποίησης' : 'Create Notification'}
  </button>
  </div>
  </div>
@@ -243,6 +243,7 @@ export const NotificationSettings: React.FC = () => {
  <button
  onClick={() => setEditingTemplate(template)}
  className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+ title={isEl ? 'Επεξεργασία' : 'Edit'}
  >
  <Edit2 size={18} />
  </button>
@@ -296,7 +297,7 @@ export const NotificationSettings: React.FC = () => {
  value={editingTemplate.subject}
  onChange={(e) => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
  className="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
- placeholder="Enter subject or title"
+ placeholder={isEl ? 'Εισαγάγετε θέμα ή τίτλο' : 'Enter subject or title'}
  required
  />
  </div>
@@ -307,7 +308,7 @@ export const NotificationSettings: React.FC = () => {
  value={editingTemplate.content}
  onChange={(e) => setEditingTemplate({ ...editingTemplate, content: e.target.value })}
  className="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none min-h-[150px]"
- placeholder="Enter message content"
+ placeholder={isEl ? 'Εισαγάγετε το περιεχόμενο του μηνύματος' : 'Enter message content'}
  required
  />
  </div>
@@ -329,7 +330,7 @@ export const NotificationSettings: React.FC = () => {
  onClick={() => setEditingTemplate(null)}
  className="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
  >
- Cancel
+ {isEl ? 'Ακύρωση' : 'Cancel'}
  </button>
  <button
  type="submit"
@@ -337,7 +338,7 @@ export const NotificationSettings: React.FC = () => {
  className="flex items-center gap-2 px-8 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-200 active:scale-95 disabled:opacity-50"
  >
  {isSaving ? <RefreshCcw className="animate-spin" size={20} /> : <Save size={20} />}
- Save Changes
+ {isEl ? 'Αποθήκευση αλλαγών' : 'Save Changes'}
  </button>
  </div>
  </form>
@@ -366,39 +367,39 @@ export const NotificationSettings: React.FC = () => {
  <form onSubmit={handleCreate} className="p-6 space-y-5">
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
  <div>
- <label className="block text-sm font-bold text-gray-700 mb-1">Trigger Event</label>
+ <label className="block text-sm font-bold text-gray-700 mb-1">{isEl ? 'Συμβάν ενεργοποίησης' : 'Trigger Event'}</label>
  <select
  value={newTemplate.trigger}
  onChange={(e) => setNewTemplate({ ...newTemplate, trigger: e.target.value })}
  className="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
  required
  >
- <option value="ACCOUNT_INVITATION">Account Invitation (Set Your Password – Client)</option>
- <option value="STAFF_ACCOUNT_INVITATION">Staff Account Invitation (Set Password)</option>
- <option value="EMAIL_VERIFICATION">Email Verification</option>
- <option value="PASSWORD_RESET">Password Reset</option>
- <option value="LOGIN_CODE">Login Code (2FA)</option>
- <option value="WEEKLY_CRM_REPORT">Weekly CRM Report</option>
- <option value="APPOINTMENT_BOOKED">Appointment Booked</option>
- <option value="APPOINTMENT_CONFIRMED">Appointment Confirmed</option>
- <option value="APPOINTMENT_RESCHEDULED">Appointment Rescheduled</option>
- <option value="APPOINTMENT_CANCELED">Appointment Canceled</option>
- <option value="APPOINTMENT_REMINDER">Appointment Reminder (24h)</option>
- <option value="APPOINTMENT_REMINDER_SAME_DAY">Appointment Reminder (Same Day / 2h)</option>
- <option value="POST_VISIT_THANK_YOU">Post Visit Thank You</option>
- <option value="REVIEW_REQUEST">Review Request</option>
- <option value="PAYMENT_RECEIPT">Payment Receipt</option>
- <option value="REFUND_ISSUED">Refund Issued</option>
- <option value="CLINIC_NEW_APPOINTMENT">Clinic New Appointment</option>
- <option value="CLINIC_APPOINTMENT_CANCELLED">Clinic Appointment Cancelled</option>
- <option value="ADMIN_ALERT">Admin Alert</option>
- <option value="TASK_REMINDER">Task Reminder</option>
- <option value="EXECUTION_NOTIFICATION">Execution Notification</option>
- <option value="WELCOME_CREDENTIALS">Welcome Credentials</option>
+ <option value="ACCOUNT_INVITATION">{getTriggerLabel('ACCOUNT_INVITATION')}</option>
+ <option value="STAFF_ACCOUNT_INVITATION">{getTriggerLabel('STAFF_ACCOUNT_INVITATION')}</option>
+ <option value="EMAIL_VERIFICATION">{getTriggerLabel('EMAIL_VERIFICATION')}</option>
+ <option value="PASSWORD_RESET">{getTriggerLabel('PASSWORD_RESET')}</option>
+ <option value="LOGIN_CODE">{getTriggerLabel('LOGIN_CODE')}</option>
+ <option value="WEEKLY_CRM_REPORT">{getTriggerLabel('WEEKLY_CRM_REPORT')}</option>
+ <option value="APPOINTMENT_BOOKED">{getTriggerLabel('APPOINTMENT_BOOKED')}</option>
+ <option value="APPOINTMENT_CONFIRMED">{getTriggerLabel('APPOINTMENT_CONFIRMED')}</option>
+ <option value="APPOINTMENT_RESCHEDULED">{getTriggerLabel('APPOINTMENT_RESCHEDULED')}</option>
+ <option value="APPOINTMENT_CANCELED">{getTriggerLabel('APPOINTMENT_CANCELED')}</option>
+ <option value="APPOINTMENT_REMINDER">{getTriggerLabel('APPOINTMENT_REMINDER')}</option>
+ <option value="APPOINTMENT_REMINDER_SAME_DAY">{getTriggerLabel('APPOINTMENT_REMINDER_SAME_DAY')}</option>
+ <option value="POST_VISIT_THANK_YOU">{getTriggerLabel('POST_VISIT_THANK_YOU')}</option>
+ <option value="REVIEW_REQUEST">{getTriggerLabel('REVIEW_REQUEST')}</option>
+ <option value="PAYMENT_RECEIPT">{getTriggerLabel('PAYMENT_RECEIPT')}</option>
+ <option value="REFUND_ISSUED">{getTriggerLabel('REFUND_ISSUED')}</option>
+ <option value="CLINIC_NEW_APPOINTMENT">{getTriggerLabel('CLINIC_NEW_APPOINTMENT')}</option>
+ <option value="CLINIC_APPOINTMENT_CANCELLED">{getTriggerLabel('CLINIC_APPOINTMENT_CANCELLED')}</option>
+ <option value="ADMIN_ALERT">{getTriggerLabel('ADMIN_ALERT')}</option>
+ <option value="TASK_REMINDER">{getTriggerLabel('TASK_REMINDER')}</option>
+ <option value="EXECUTION_NOTIFICATION">{getTriggerLabel('EXECUTION_NOTIFICATION')}</option>
+ <option value="WELCOME_CREDENTIALS">{getTriggerLabel('WELCOME_CREDENTIALS')}</option>
  </select>
  </div>
  <div>
- <label className="block text-sm font-bold text-gray-700 mb-1">Channel (Type)</label>
+ <label className="block text-sm font-bold text-gray-700 mb-1">{isEl ? 'Κανάλι (Τύπος)' : 'Channel (Type)'}</label>
  <select
  value={newTemplate.type}
  onChange={(e) => setNewTemplate({ ...newTemplate, type: e.target.value as 'email' | 'push' })}
@@ -406,32 +407,32 @@ export const NotificationSettings: React.FC = () => {
  required
  >
  <option value="email">Email</option>
- <option value="push">Push Notification</option>
+ <option value="push">{isEl ? 'Ειδοποίηση Push' : 'Push Notification'}</option>
  </select>
  </div>
  </div>
 
  <div>
  <label className="block text-sm font-bold text-gray-700 mb-1">
- {newTemplate.type === 'email' ? 'Email Subject' : 'Push Title'}
+ {newTemplate.type === 'email' ? (isEl ? 'Θέμα Email' : 'Email Subject') : (isEl ? 'Τίτλος Push' : 'Push Title')}
  </label>
  <input
  type="text"
  value={newTemplate.subject}
  onChange={(e) => setNewTemplate({ ...newTemplate, subject: e.target.value })}
  className="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
- placeholder="Enter subject or title"
+ placeholder={isEl ? 'Εισαγάγετε θέμα ή τίτλο' : 'Enter subject or title'}
  required
  />
  </div>
 
  <div>
- <label className="block text-sm font-bold text-gray-700 mb-1">Content / Message</label>
+ <label className="block text-sm font-bold text-gray-700 mb-1">{isEl ? 'Περιεχόμενο / Μήνυμα' : 'Content / Message'}</label>
  <textarea
  value={newTemplate.content}
  onChange={(e) => setNewTemplate({ ...newTemplate, content: e.target.value })}
  className="w-full px-4 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none min-h-[150px]"
- placeholder="Enter message content"
+ placeholder={isEl ? 'Εισαγάγετε το περιεχόμενο του μηνύματος' : 'Enter message content'}
  required
  />
  </div>
@@ -444,7 +445,7 @@ export const NotificationSettings: React.FC = () => {
  onChange={(e) => setNewTemplate({ ...newTemplate, isActive: e.target.checked })}
  className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
  />
- <label htmlFor="newIsActive" className="text-sm font-bold text-gray-700">Enable notification immediately</label>
+ <label htmlFor="newIsActive" className="text-sm font-bold text-gray-700">{isEl ? 'Άμεση ενεργοποίηση της ειδοποίησης' : 'Enable notification immediately'}</label>
  </div>
 
  <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 mt-6">
@@ -453,7 +454,7 @@ export const NotificationSettings: React.FC = () => {
  onClick={() => setIsCreating(false)}
  className="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-xl transition-colors font-semibold"
  >
- Cancel
+ {isEl ? 'Ακύρωση' : 'Cancel'}
  </button>
  <button
  type="submit"
@@ -461,7 +462,7 @@ export const NotificationSettings: React.FC = () => {
  className="flex items-center gap-2 px-8 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-200 active:scale-95 disabled:opacity-50"
  >
  {isSaving ? <RefreshCcw className="animate-spin" size={20} /> : <Plus size={20} />}
- Create
+ {isEl ? 'Δημιουργία' : 'Create'}
  </button>
  </div>
  </form>

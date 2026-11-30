@@ -18,6 +18,7 @@ import { css, injectGlobal } from"@emotion/css";
 
 // Assets
 import SearchHero from"@/assets/Search_Hero.png";
+import { treatmentPath } from "@/utils/treatmentUrl";
 import BotoxElite from"@/assets/Treatments/botox_elite.png";
 
 // Clean UI: Hide scrollbars
@@ -455,7 +456,7 @@ export const Search: React.FC = () => {
  <TreatmentCard 
  key={t.serviceId || t.id} 
  treatment={t} 
- onSelect={(treatment) => navigate(`/treatment/${treatment.id}`)} 
+ onSelect={(treatment) => navigate(treatmentPath(treatment))} 
  />
  ))}
  </div>
