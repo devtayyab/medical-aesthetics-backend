@@ -21,6 +21,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
+import { stripUserPersonalData } from '../../common/utils/privacy.util';
 
 @ApiTags('Users')
 @Controller('users')
@@ -56,7 +57,7 @@ export class UsersController {
   @ApiQuery({ name: 'limit', required: false })
   @ApiQuery({ name: 'offset', required: false })
   @ApiQuery({ name: 'salespersonId', required: false })
-  findAll(@Request() req, @Query() query: { role?: string; search?: string; limit?: number; offset?: number; salespersonId?: string }) {
+  async findAll(@Request() req, @Query() query: { role?: string; search?: string; limit?: number; offset?: number; salespersonId?: string }) {
     // Clinic accounts use this to find colleagues and BeautyDoctors staff (new chat). They see
     // their own patients through /clinic/patients, never the platform-wide client list.
     const isClinicAccount = [UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT]
@@ -64,7 +65,19 @@ export class UsersController {
     // Cap page size so one request cannot dump the whole users table.
     const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 500);
     const offset = Math.max(Number(query.offset) || 0, 0);
-    return this.usersService.findAll({ ...query, limit, offset, excludeClients: isClinicAccount });
+    const result: any = await this.usersService.findAll({ ...query, limit, offset, excludeClients: isClinicAccount });
+    if (!isClinicAccount) return result;
+    // A clinic account needs names to start a chat, never the team's email, phone or last login.
+    const strip = (u: any) => stripUserPersonalData(u && typeof u === 'object' ? { ...u } : u);
+    if (Array.isArray(result)) return result.map(strip);
+    if (result && typeof result === 'object') {
+      const out: any = { ...result };
+      for (const key of Object.keys(out)) {
+        if (Array.isArray(out[key])) out[key] = out[key].map(strip);
+      }
+      return out;
+    }
+    return result;
   }
 
   @Post()

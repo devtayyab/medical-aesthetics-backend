@@ -1081,6 +1081,15 @@ export class ClinicsService {
       throw new BadRequestException('Could not determine clinic to assign staff to. Please select or specify a clinic.');
     }
 
+    // A clinic account may only place staff in its own clinic(s): every requested id is checked,
+    // not just the first one.
+    if (!isAdminRequest && rawAssignedIds.length > 0) {
+      const mine = new Set((await this.findAllByOwner(ownerId)).map((c) => String(c.id)));
+      if (rawAssignedIds.some((cid) => !mine.has(String(cid)))) {
+        throw new ForbiddenException('You do not have access to this clinic');
+      }
+    }
+
     const effectiveClinicIds: string[] = Array.from(
       new Set([
         ...rawAssignedIds,
@@ -1770,7 +1779,8 @@ export class ClinicsService {
     const [rows, total] = await queryBuilder.getManyAndCount();
 
     // Public endpoint: never expose the reviewer's email/phone; show "First L." only
-    const reviews = rows.map((r) => ({
+    // Internal ids (which account, which appointment) are of no use to a visitor either.
+    const reviews = rows.map(({ clientId, appointmentId, ...r }: any) => ({
       ...r,
       client: r.client
         ? {

@@ -374,11 +374,16 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
 
  const handleSaveCoreProperties = async () => {
  try {
- await dispatch(updateLead({ id: effectiveId, updates: editedProperties })).unwrap();
+ // An empty email box means "leave the email as it is", never "send an empty address"
+ const updates: any = { ...editedProperties };
+ if (!String(updates.email || '').trim()) delete updates.email;
+ else updates.email = String(updates.email).trim();
+ await dispatch(updateLead({ id: effectiveId, updates })).unwrap();
  dispatch(fetchCustomerRecord({ customerId: effectiveId, salespersonId: user?.id }));
  setIsEditingCore(false);
- } catch (e) {
- toast.error("Failed to update properties");
+ } catch (e: any) {
+ const reason = e?.message && !/status code/i.test(e.message) ? e.message : '';
+ toast.error(reason || "Failed to update properties");
  }
  };
 
@@ -1340,6 +1345,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  firstName: customer.firstName,
  lastName: customer.lastName,
  phone: customer.phone,
+ email: customer.email || '',
  metadata: { ...customer.metadata }
  });
  setIsEditingCore(true); 

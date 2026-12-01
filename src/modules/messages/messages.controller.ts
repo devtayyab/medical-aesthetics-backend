@@ -26,12 +26,15 @@ export class MessagesController {
 
     @Post('conversations')
     @ApiOperation({ summary: 'Create or get a conversation' })
-    createConversation(@Req() req, @Body() dto: CreateConversationDto) {
+    async createConversation(@Req() req, @Body() dto: CreateConversationDto) {
         // Clients only receive messages (their inbox); they do not start conversations.
         if (String(req.user?.role || '').toLowerCase() === 'client') {
             throw new ForbiddenException('Clients cannot start new conversations');
         }
-        return this.messagesService.createConversation(req.user.id, dto);
+        const conversation = await this.messagesService.createConversation(req.user.id, dto);
+        // Only the BeautyDoctors team gets the participants' email/phone; a clinic account gets names only.
+        const role = String(req.user?.role || '').toLowerCase();
+        return ['admin', 'super_admin', 'manager', 'salesperson'].includes(role) ? conversation : stripConversation(conversation);
     }
 
     @Get('inbox')

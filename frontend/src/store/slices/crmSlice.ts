@@ -174,8 +174,14 @@ export const updateLead = createAsyncThunk("crm/updateLead",
  if (data.updates.status) {
  data.updates.status = data.updates.status as Lead["status"];
  }
+ try {
  const response = await crmAPI.updateLead(data.id, data.updates);
  return response.data;
+ } catch (err: any) {
+ // Keep the server's reason (duplicate email, missing mobile…) instead of "Request failed with status code 400"
+ const msg = err?.response?.data?.message;
+ throw new Error((Array.isArray(msg) ? msg.join(', ') : msg) || err?.message || 'Update failed');
+ }
  }
 );
 

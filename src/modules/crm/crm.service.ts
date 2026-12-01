@@ -324,7 +324,118 @@ export class CrmService implements OnModuleInit {
     };
   }
 
+  /**
+   * Name, email and mobile of a customer account, edited from the CRM customer profile.
+   * The profile saves through the lead endpoint with the account id (or the customer record id),
+   * and a customer who registered or booked without ever being a lead has no lead row.
+   * Every salesperson may correct every customer, as they may see every appointment.
+   */
+  private async updateCustomerContactDetails(id: string, dto: UpdateLeadDto, actorId?: string): Promise<any> {
+    const resolved = await this.resolveEntityIds(id);
+    const user = resolved.type === 'customer' && resolved.userId
+      ? await this.usersRepository.findOne({ where: { id: resolved.userId } })
+      : null;
+    // Customer accounts only: staff and clinic accounts are managed in User Management.
+    if (!user || String(user.role).toLowerCase() !== UserRole.CLIENT) {
+      throw new NotFoundException('Lead not found');
+    }
+
+    const text = (v: any) => (v === undefined || v === null ? undefined : String(v).trim());
+    const firstName = text(dto.firstName);
+    const lastName = text(dto.lastName);
+    const email = text(dto.email);
+    const phone = text(dto.phone);
+
+    if (firstName !== undefined && !firstName) {
+      throw new BadRequestException('The first name cannot be empty.');
+    }
+    if (phone !== undefined && phone !== (user.phone || '')) {
+      const digits = phone.replace(/[^0-9]/g, '');
+      const hadNumber = String(user.phone || '').replace(/[^0-9]/g, '').length >= 8;
+      if (digits.length < 8 && (hadNumber || phone.length > 0)) {
+        throw new BadRequestException('The mobile phone number is mandatory and cannot be removed.');
+      }
+    }
+    if (email && email.toLowerCase() !== String(user.email || '').toLowerCase()) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new BadRequestException('The email address is not valid.');
+      }
+      const taken = await this.usersRepository
+        .createQueryBuilder('u')
+        .withDeleted()
+        .where('LOWER(u.email) = LOWER(:email)', { email })
+        .andWhere('u.id != :id', { id: user.id })
+        .getCount();
+      if (taken) {
+        throw new BadRequestException('This email address is already used by another account.');
+      }
+    }
+
+    const before = { firstName: user.firstName, lastName: user.lastName, email: user.email, phone: user.phone };
+    await this.syncClientContactDetails(user, {
+      firstName: firstName || undefined,
+      lastName,
+      email: email || undefined,
+      phone: phone || undefined,
+    });
+    const saved = await this.usersRepository.findOne({ where: { id: user.id } });
+    const after = { firstName: saved.firstName, lastName: saved.lastName, email: saved.email, phone: saved.phone };
+
+    // A CRM card tied to this account shows the same person: keep it in step.
+    try {
+      const cards = await this.leadsRepository
+        .createQueryBuilder('lead')
+        .where(
+          `lead.metadata::jsonb ->> 'convertedToUserId' = :uid OR lead.metadata::jsonb ->> 'convertedToCustomerId' = :uid OR lead.metadata::jsonb ->> 'existingCustomerId' = :uid`,
+          { uid: user.id },
+        )
+        .getMany();
+      for (const card of cards) {
+        const patch: Record<string, any> = { firstName: after.firstName, lastName: after.lastName, phone: after.phone };
+        if (after.email && String(card.email || '').toLowerCase() !== after.email.toLowerCase()) {
+          // leads.email is unique: leave the card's address alone when another card owns it
+          const clash = await this.leadsRepository
+            .createQueryBuilder('l')
+            .withDeleted()
+            .where('LOWER(l.email) = LOWER(:email)', { email: after.email })
+            .andWhere('l.id != :id', { id: card.id })
+            .getCount();
+          if (!clash) patch.email = after.email;
+        }
+        await this.leadsRepository.update(card.id, patch);
+      }
+      if (cards.length) this.leadStatsCache = null;
+    } catch (err) {
+      this.logger.warn(`[updateCustomerContactDetails] Could not sync the CRM card of ${user.id}: ${err.message}`);
+    }
+
+    const changedBefore: Record<string, any> = {};
+    const changedAfter: Record<string, any> = {};
+    for (const k of Object.keys(after)) {
+      if ((before[k] ?? null) !== (after[k] ?? null)) {
+        changedBefore[k] = before[k] ?? null;
+        changedAfter[k] = after[k] ?? null;
+      }
+    }
+    if (Object.keys(changedAfter).length > 0) {
+      this.eventEmitter.emit('audit.log', {
+        userId: actorId || null,
+        action: 'CUSTOMER_CONTACT_UPDATE',
+        resource: 'users',
+        resourceId: user.id,
+        changes: { before: changedBefore, after: changedAfter },
+        data: { customerName: `${after.firstName || ''} ${after.lastName || ''}`.trim(), source: 'crm_customer_profile' },
+      });
+    }
+
+    return { id: user.id, ...after, role: saved.role };
+  }
+
   async update(id: string, updateLeadDto: UpdateLeadDto, actorId?: string): Promise<Lead> {
+    const isLead = isUuid(id) && (await this.leadsRepository.count({ where: { id } })) > 0;
+    if (!isLead) {
+      return this.updateCustomerContactDetails(id, updateLeadDto, actorId);
+    }
     const lead = await this.findById(id);
     const leadBefore: Record<string, any> = { ...lead };
 

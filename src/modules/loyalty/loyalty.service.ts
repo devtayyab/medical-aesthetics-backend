@@ -15,6 +15,27 @@ export class LoyaltyService {
     private clinicsService: ClinicsService,
   ) { }
 
+  /** True when the clinic account works for a clinic (the given one, if any) where this customer has an appointment. */
+  async clinicAccountServesClient(accountId: string, clientId: string, clinicId?: string): Promise<boolean> {
+    const isUuid = (v: any) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
+    if (!isUuid(accountId) || !isUuid(clientId) || (clinicId && !isUuid(clinicId))) return false;
+    const rows = await this.ledgerRepository.manager.query(
+      `SELECT 1
+         FROM appointments a
+        WHERE a."clientId"::text = $1::text
+          AND ($3::text IS NULL OR a."clinicId"::text = $3::text)
+          AND a."clinicId"::text IN (
+            SELECT c.id::text FROM clinics c WHERE c."ownerId"::text = $2::text
+            UNION SELECT u."assignedClinicId"::text FROM users u WHERE u.id::text = $2::text AND u."assignedClinicId" IS NOT NULL
+            UNION SELECT o."clinicId"::text FROM clinic_ownership o WHERE o."ownerUserId"::text = $2::text
+            UNION SELECT g."clinicId"::text FROM agent_clinic_access g WHERE g."agentUserId"::text = $2::text
+          )
+        LIMIT 1`,
+      [clientId, accountId, clinicId || null],
+    );
+    return rows.length > 0;
+  }
+
   async getClientBalance(clientId: string, clinicId?: string): Promise<any> {
     let queryBuilder = this.ledgerRepository
       .createQueryBuilder('ledger')

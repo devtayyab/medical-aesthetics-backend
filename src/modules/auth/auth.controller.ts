@@ -8,7 +8,9 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
+import { RateLimit, RateLimitGuard } from '../../common/guards/rate-limit.guard';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AuthService, IssuedSession } from './auth.service';
@@ -36,6 +38,9 @@ export class AuthController {
   }
 
   @Post('login')
+  // One address trying many accounts (the per-account lockout does not stop that).
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'login', limit: 30, windowSec: 600 })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login: check password, issue session (or email code if ENABLE_LOGIN_CODE=true)' })
   async login(@Request() req, @Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
@@ -53,6 +58,8 @@ export class AuthController {
   }
 
   @Post('login/verify-code')
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'login-code', limit: 30, windowSec: 600 })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login step 2: verify the emailed code and start the session' })
   async verifyLoginCode(@Request() req, @Body() body: VerifyLoginCodeDto, @Res({ passthrough: true }) res: Response) {
@@ -61,6 +68,8 @@ export class AuthController {
   }
 
   @Post('login/resend-code')
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'login-resend', limit: 10, windowSec: 600 })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send a new login code' })
   async resendLoginCode(@Body() body: ResendLoginCodeDto) {
@@ -68,12 +77,16 @@ export class AuthController {
   }
 
   @Post('register')
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'register', limit: 10, windowSec: 3600 }, { name: 'register-mail', limit: 5, windowSec: 3600, by: 'email' })
   @ApiOperation({ summary: 'User registration (sends an email verification link)' })
   async register(@Body() registerDto: RegisterDto, @Query('redirect') redirect?: string) {
     return this.authService.register(registerDto, redirect);
   }
 
   @Post('resend-verification')
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'resend-verify', limit: 10, windowSec: 900 }, { name: 'resend-verify-mail', limit: 3, windowSec: 900, by: 'email' })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send a new email verification link' })
   async resendVerification(@Body() body: { email: string; redirect?: string }) {
@@ -118,6 +131,9 @@ export class AuthController {
   }
 
   @Post('forget-password')
+  // Per address, and per mailbox: nobody's inbox can be flooded with reset emails.
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'forgot', limit: 10, windowSec: 900 }, { name: 'forgot-mail', limit: 3, windowSec: 900, by: 'email' })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset email (alias)' })
   async forgetPassword(@Body() body: { email: string }) {
@@ -125,6 +141,8 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'forgot', limit: 10, windowSec: 900 }, { name: 'forgot-mail', limit: 3, windowSec: 900, by: 'email' })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset email' })
   async forgotPassword(@Body() body: { email: string }) {
@@ -132,6 +150,8 @@ export class AuthController {
   }
 
   @Post('renew-setup-link')
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'renew-setup', limit: 10, windowSec: 900 })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Email a new "Set your password" link in place of an expired one' })
   async renewSetupLink(@Body() body: { token: string }) {

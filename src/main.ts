@@ -34,6 +34,14 @@ async function bootstrap() {
     next();
   });
 
+  // The API sits behind nginx (containers on a private network): take the visitor's address from
+  // X-Forwarded-For, trusting only private/loopback hops, so request limits count real visitors.
+  (app.getHttpAdapter().getInstance() as any).set('trust proxy', 'loopback, linklocal, uniquelocal');
+
+  if (process.env.NODE_ENV === 'production' && !process.env.AWS_SNS_SES_TOPIC_ARN) {
+    console.warn('⚠️  AWS_SNS_SES_TOPIC_ARN is not set: bounce notifications are accepted from any SNS topic. Set it to the SES bounce topic.');
+  }
+
   // Enforce @Exclude() on entities (passwordHash, refreshToken, etc.) in all responses.
   // StripCredentialsInterceptor is outermost, so it cleans the plain copies the serializer
   // produces, and also catches users that were spread into plain objects (lost @Exclude()).
@@ -110,8 +118,11 @@ async function bootstrap() {
     .addTag('Admin', 'Administrative endpoints')
     .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  // The API map is a developer tool: not published on the live site unless explicitly switched on.
+  if (process.env.NODE_ENV !== 'production' || process.env.SWAGGER_ENABLED === 'true') {
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = process.env.PORT || 3001;
   await app.listen(port);

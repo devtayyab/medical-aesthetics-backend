@@ -22,6 +22,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { stripUserPersonalData, stripClinicBankData } from '../../common/utils/privacy.util';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { FinancialService } from '../payments/financial.service';
+import { RateLimit, RateLimitGuard } from '../../common/guards/rate-limit.guard';
 
 const STAFF_ROLES = ['admin', 'super_admin', 'manager', 'salesperson', 'clinic_owner', 'doctor', 'secretariat'];
 // BD sales staff: may not change or delete a confirmed/paid appointment (admins can).
@@ -77,6 +78,28 @@ export class BookingsController {
     return appointment;
   }
 
+  /**
+   * An appointment as a customer (or a visitor who just booked without logging in) may see it:
+   * no internal notes, no staff contact details, no bank data. A visitor who is not logged in
+   * also never receives the account that their phone/email matched - only what they typed.
+   */
+  private forCustomer(appointment: any, caller: any): any {
+    if (!appointment || typeof appointment !== 'object') return appointment;
+    const result: any = { ...appointment };
+    delete result.notes;
+    delete result.clinicNotes;
+    delete result.appointmentCompletionReport;
+    for (const key of ['provider', 'bookedBy', 'executedBy', 'representative']) {
+      if (result[key]) result[key] = stripUserPersonalData(result[key]);
+    }
+    if (result.clinic) result.clinic = stripClinicBankData(result.clinic);
+    const isOwner = caller?.id && String(caller.id) === String(result.clientId);
+    if (!isOwner && result.client) {
+      result.client = { id: result.client.id, firstName: result.client.firstName };
+    }
+    return result;
+  }
+
   // Staff-only management operations (complete / record payment / change status / edit details).
   private assertStaff(user: any) {
     if (!this.isStaff(user)) {
@@ -126,6 +149,9 @@ export class BookingsController {
   }
 
   @Public()
+  // A visitor cannot keep a clinic's calendar blocked by holding slot after slot. Staff are not limited.
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'slot-hold', limit: 40, windowSec: 600 })
   @Post('appointments/hold')
   @ApiOperation({ summary: 'Hold a slot temporarily' })
   holdSlot(@Body() holdSlotDto: HoldSlotDto) {
@@ -133,6 +159,9 @@ export class BookingsController {
   }
 
   @Public()
+  // Bookings made by visitors and customers (staff are not limited): enough for a family, not for a script.
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ name: 'book', limit: 15, windowSec: 3600 })
   @Post('appointments')
   @ApiOperation({ summary: 'Confirm appointment booking' })
   async createAppointment(@Body() createAppointmentDto: CreateAppointmentDto, @Request() req: any) {
@@ -157,6 +186,11 @@ export class BookingsController {
         // Booked by the client (app / website): never assigned to a salesperson.
         payload.representativeId = undefined;
         payload.selfBooked = true;
+        // Staff-only switches: a visitor cannot mark the booking as the clinic's own (which would
+        // confirm it without payment and hide it from the sales team) or silence its notifications.
+        delete payload.appointmentSource;
+        delete payload.disableNotifications;
+        delete payload.sendInvitation;
       }
       // A logged-in client always books for themselves, never under another client's account.
       if (caller && String(caller.role || '').toLowerCase() === UserRole.CLIENT) {
@@ -166,7 +200,8 @@ export class BookingsController {
       if (caller) {
         await this.bookingsService.assertClinicAccountCanUseClinic(caller.id, caller.role, payload.clinicId);
       }
-      return await this.bookingsService.createAppointment(payload, caller ? { id: caller.id, role: caller.role } : null);
+      const created: any = await this.bookingsService.createAppointment(payload, caller ? { id: caller.id, role: caller.role } : null);
+      return callerIsStaff ? created : this.forCustomer(created, caller);
     } catch (error) {
       console.error('❌ [BookingsController] Create Appointment Error:', {
         message: error.message,
@@ -185,8 +220,20 @@ export class BookingsController {
 
   @Get('appointments/clinic')
   @ApiOperation({ summary: 'Get clinic appointments with filters' })
-  getClinicAppointments(@Request() req, @Query() query: any) {
-    return this.bookingsService.findClinicAppointments(req.user.id, req.user.role, query);
+  async getClinicAppointments(@Request() req, @Query() query: any) {
+    const result: any = await this.bookingsService.findClinicAppointments(req.user.id, req.user.role, query);
+    if (this.isStaff(req.user)) return result;
+    // A customer reaching the staff calendar feed gets their own appointments, without internal data.
+    const clean = (a: any) => (a && typeof a === 'object' && !a.isBlocked ? this.forCustomer(a, req.user) : a);
+    if (Array.isArray(result)) return result.map(clean);
+    if (result && typeof result === 'object') {
+      const out: any = { ...result };
+      for (const key of Object.keys(out)) {
+        if (Array.isArray(out[key])) out[key] = out[key].map(clean);
+      }
+      return out;
+    }
+    return result;
   }
 
   @Get('appointments/:id')

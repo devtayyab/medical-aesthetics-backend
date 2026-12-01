@@ -401,7 +401,8 @@ export class FinancialService {
     }
 
     async purchaseGiftCard(userId: string, data: { amount: number; recipientEmail?: string; message?: string }): Promise<GiftCard> {
-        const code = 'BD-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        // 16 hex characters (was 8): far too many combinations to find a live code by guessing
+        const code = 'BD-' + crypto.randomBytes(8).toString('hex').toUpperCase();
         
         // Expiration date: 1 year from now
         const expiresAt = new Date();

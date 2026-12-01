@@ -2262,6 +2262,18 @@ export class BookingsService {
       throw new NotFoundException('Appointment not found or access denied');
     }
 
+    // Same rule as the main appointment routes: a clinic's own patient is not shown to salespeople.
+    if (String(userRole || '').toLowerCase() === UserRole.SALESPERSON) {
+      const isPrivate =
+        !appointment.isBeautyDoctorsClient &&
+        !(appointment.client as any)?.isBeautyDoctorsMember &&
+        (appointment.appointmentSource === 'clinic_own' ||
+          Boolean((appointment.client as any)?.profile?.clinicOwnClient));
+      if (isPrivate) {
+        throw new ForbiddenException('This appointment is private to the clinic.');
+      }
+    }
+
     return appointment;
   }
 

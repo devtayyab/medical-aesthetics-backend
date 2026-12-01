@@ -7,6 +7,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../common/enums/user-role.enum';
 import { VivaWalletService } from './viva-wallet.service';
 import { stripUserPersonalData, stripClinicBankData } from '../../common/utils/privacy.util';
+import { RateLimit, RateLimitGuard } from '../../common/guards/rate-limit.guard';
 
 @ApiTags('Payments')
 @Controller('payments')
@@ -75,6 +76,9 @@ export class PaymentsController {
 
     @Post('gift-cards/apply')
     @Roles(UserRole.CLIENT)
+    // Codes cannot be guessed by trying one after another.
+    @UseGuards(RateLimitGuard)
+    @RateLimit({ name: 'gift-apply', limit: 10, windowSec: 900, by: 'user' })
     @ApiOperation({ summary: 'Validate a gift card for checkout' })
     async applyGiftCard(@Req() req: any, @Body() body: { code: string }) {
         return this.financialService.validateGiftCard(body.code);

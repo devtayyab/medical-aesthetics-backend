@@ -149,7 +149,50 @@ export class AdminService {
     const k = String(key || '').toLowerCase();
     if (k.endsWith('_set')) return false;
     if (/public_key|publishable|app_id|merchant_id|page_id|pixel_id|client_id$/.test(k)) return false;
-    return /secret|token|password|private|api_key|apikey|_key$/.test(k);
+    return /secret|token|password|passwd|_pass$|credential|private|api_key|apikey|_key$/.test(k);
+  }
+
+  /** Same rule inside a setting stored as one JSON block: secrets in it are blanked as well. */
+  private redactSecretsDeep(value: any): any {
+    if (Array.isArray(value)) return value.map((v) => this.redactSecretsDeep(v));
+    if (!value || typeof value !== 'object' || value instanceof Date) return value;
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (this.isSecretSettingKey(k) && (v === null || typeof v !== 'object')) {
+        out[k] = '';
+        out[`${k}_set`] = this.hasSecretValue(v);
+      } else {
+        out[k] = this.redactSecretsDeep(v);
+      }
+    }
+    return out;
+  }
+
+  /** Reverse of redactSecretsDeep on save: a blanked secret keeps the stored value. */
+  private restoreSecretsDeep(incoming: any, stored: any): any {
+    if (Array.isArray(incoming)) {
+      return incoming.map((v, i) => this.restoreSecretsDeep(v, Array.isArray(stored) ? stored[i] : undefined));
+    }
+    if (!incoming || typeof incoming !== 'object' || incoming instanceof Date) return incoming;
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(incoming)) {
+      if (k.endsWith('_set') && this.isSecretSettingKey(k.slice(0, -4))) continue;
+      if (this.isSecretSettingKey(k) && (v === null || typeof v !== 'object')) {
+        if (this.hasSecretValue(v)) out[k] = v;
+        else if (stored && stored[k] !== undefined) out[k] = stored[k];
+      } else {
+        out[k] = this.restoreSecretsDeep(v, stored && typeof stored === 'object' ? stored[k] : undefined);
+      }
+    }
+    return out;
+  }
+
+  /** A settings row as it may be sent to the browser. */
+  private safeSetting(setting: PlatformSettings): PlatformSettings {
+    return {
+      ...setting,
+      value: this.isSecretSettingKey(setting.key) ? '' : this.redactSecretsDeep(setting.value),
+    } as PlatformSettings;
   }
 
   private hasSecretValue(value: any): boolean {
@@ -166,7 +209,7 @@ export class AdminService {
         settingsMap[`${s.key}_set`] = this.hasSecretValue(s.value);
         return;
       }
-      settingsMap[s.key] = s.value;
+      settingsMap[s.key] = this.redactSecretsDeep(s.value);
     });
 
     // Merge with defaults if not present
@@ -191,11 +234,11 @@ export class AdminService {
       if (this.isSecretSettingKey(key) && !this.hasSecretValue(value)) continue;
       let setting = await this.settingsRepository.findOne({ where: { key } });
       if (setting) {
-        setting.value = value;
+        setting.value = this.restoreSecretsDeep(value, setting.value);
       } else {
         setting = this.settingsRepository.create({
           key,
-          value,
+          value: this.restoreSecretsDeep(value, undefined),
           category: 'system'
         });
       }
@@ -1235,19 +1278,23 @@ export class AdminService {
     if (!setting) {
       throw new NotFoundException(`Setting '${key}' not found`);
     }
-    return this.isSecretSettingKey(key) ? ({ ...setting, value: '' } as PlatformSettings) : setting;
+    return this.safeSetting(setting);
   }
 
   async updateSetting(key: string, value: any): Promise<PlatformSettings> {
     let setting = await this.settingsRepository.findOne({ where: { key } });
 
+    // A secret left empty means "keep the stored one": the form never receives the stored value.
+    if (setting && this.isSecretSettingKey(key) && !this.hasSecretValue(value)) return this.safeSetting(setting);
+
     if (setting) {
-      setting.value = value;
+      setting.value = this.restoreSecretsDeep(value, setting.value);
     } else {
-      setting = this.settingsRepository.create({ key, value });
+      setting = this.settingsRepository.create({ key, value: this.restoreSecretsDeep(value, undefined) });
     }
 
-    return this.settingsRepository.save(setting);
+    // Never echo a secret back, not even the one that was just typed.
+    return this.safeSetting(await this.settingsRepository.save(setting));
   }
 
   async getAllSettings(category?: string): Promise<PlatformSettings[]> {
@@ -1256,7 +1303,7 @@ export class AdminService {
       where.category = category;
     }
     const all = await this.settingsRepository.find({ where });
-    return all.map(s => (this.isSecretSettingKey(s.key) ? ({ ...s, value: '' } as PlatformSettings) : s));
+    return all.map((s) => this.safeSetting(s));
   }
 
   async getIntegrationLogs(): Promise<AuditLog[]> {

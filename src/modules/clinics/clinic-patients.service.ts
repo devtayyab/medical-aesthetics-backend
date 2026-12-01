@@ -326,9 +326,9 @@ export class ClinicPatientsService {
 
     const cleanEmail = input.email && !isPlaceholderEmail(input.email) ? input.email.trim().toLowerCase() : undefined;
 
-    // 1. Existing client account matching mobile phone OR email => link without duplicating
+    // 1. Existing client account with the same mobile phone => link without duplicating.
+    // Not by email: typing somebody's email must not hand a clinic that customer's name and mobile.
     const userConds: string[] = [`${phoneKeySql('u.phone')} = :phoneKey`];
-    if (cleanEmail) userConds.push('LOWER(u.email) = LOWER(:email)');
     const existing = await this.usersRepository
       .createQueryBuilder('u')
       .where('u.role = :role', { role: UserRole.CLIENT })
@@ -405,6 +405,16 @@ export class ClinicPatientsService {
     const clinicIds = await this.assertOwnPatient(userId, role, clientId);
     const client = await this.usersRepository.findOne({ where: { id: clientId } });
     if (!client) throw new NotFoundException('Patient not found');
+
+    // A customer who is not the clinic's own (a BeautyDoctors customer, or one only linked by typing
+    // a mobile number) may be edited by a clinic only once they really have an appointment there:
+    // the change reaches the account, every clinic's appointments and the CRM card.
+    if (clinicIds !== null && !(await this.isClinicOwnClient(client, clinicIds))) {
+      const visits = await this.appointmentsRepository.count({ where: { clientId, clinicId: In(clinicIds) } });
+      if (visits === 0) {
+        throw new ForbiddenException('Only BeautyDoctors can change the details of this client');
+      }
+    }
 
     const patch: Partial<User> = {};
     if (input.firstName && input.firstName.trim()) patch.firstName = input.firstName.trim();
