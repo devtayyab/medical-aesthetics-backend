@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
@@ -142,6 +142,20 @@ export class UsersService {
 
     if (updateData.email !== undefined) {
       updateData.email = normalizeEmail(updateData.email);
+    }
+
+    // A customer always has a mobile number: it can be changed, never removed (whoever edits).
+    if (updateData.phone !== undefined && String(existing.role).toLowerCase() === UserRole.CLIENT) {
+      const digits = String(updateData.phone ?? '').replace(/[^0-9]/g, '');
+      // An old account that never had a number can still be edited in other fields; what is
+      // refused is taking an existing number away or replacing it with something that is not one.
+      const hadNumber = String(existing.phone || '').replace(/[^0-9]/g, '').length >= 8;
+      const sendsSomething = String(updateData.phone ?? '').trim().length > 0;
+      if (digits.length < 8 && (hadNumber || sendsSomething)) {
+        throw new BadRequestException(
+          'Το κινητό τηλέφωνο είναι υποχρεωτικό και δεν μπορεί να αφαιρεθεί. / The mobile phone number is mandatory and cannot be removed.',
+        );
+      }
     }
 
     if (updateData.marketingEmailConsent === true) {

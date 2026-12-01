@@ -25,6 +25,10 @@ export class Clinic {
   @Column('text')
   description: string;
 
+  // Specialty of the clinic / doctor, shown under the name on the public clinic page.
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  specialty: string | null;
+
   @Column('json')
   address: {
     street: string;

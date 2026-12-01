@@ -110,6 +110,13 @@ export class UpdateClinicProfileDto {
   @IsString()
   description?: string;
 
+  @ApiPropertyOptional({ description: 'Specialty of the clinic / doctor, shown under its name. Empty = none.' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsString()
+  @MaxLength(120)
+  specialty?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsObject()

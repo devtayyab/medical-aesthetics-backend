@@ -1113,6 +1113,13 @@ export class ClinicsService {
       throw new ForbiddenException('You are not allowed to assign the SUPER_ADMIN role.');
     }
 
+    // A customer account is never created without a mobile number.
+    if (String(requestedRole).toLowerCase() === UserRole.CLIENT && String(staffData.phone || '').replace(/[^0-9]/g, '').length < 8) {
+      throw new BadRequestException(
+        'Το κινητό τηλέφωνο είναι υποχρεωτικό για λογαριασμό πελάτη. / A mobile phone number is mandatory for a customer account.',
+      );
+    }
+
     const requester = await this.usersRepository.findOne({ where: { id: ownerId } });
     // Unusable random password: the person sets their own through the emailed link.
     const randomPassword = randomBytes(24).toString('hex');

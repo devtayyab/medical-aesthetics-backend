@@ -192,7 +192,9 @@ export const ClinicDetails: React.FC = () => {
           onError={(e) => { e.currentTarget.style.display = 'none'; }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-        <div className="absolute bottom-6 sm:bottom-10 left-0 w-full px-4 sm:px-8">
+        {/* The white card below overlaps the bottom of this banner (30px, 60px on wide screens):
+            the text sits above that overlap so the clinic name is never covered. */}
+        <div className="absolute bottom-14 lg:bottom-24 left-0 w-full px-4 sm:px-8">
           <div className="max-w-[1200px] mx-auto">
             <div className="flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3">
               {[...Array(5)].map((_, i) => (
@@ -207,6 +209,11 @@ export const ClinicDetails: React.FC = () => {
             <h1 className="text-white text-2xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tighter drop-shadow-2xl">
               {clinicData.name}
             </h1>
+            {(clinicData as any).specialty && (
+              <p className="mt-1.5 sm:mt-2 text-[#CBFF38] text-sm sm:text-lg font-bold drop-shadow-md">
+                {(clinicData as any).specialty}
+              </p>
+            )}
           </div>
         </div>
       </div>

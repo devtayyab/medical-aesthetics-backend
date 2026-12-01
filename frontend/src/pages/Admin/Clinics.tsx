@@ -636,6 +636,16 @@ export const Clinics: React.FC = () => {
                             onChange={e => setFormData({ ...formData, name: e.target.value })}
                           />
                         </div>
+                        <div className="space-y-1">
+                          <label className="text-sm font-medium text-gray-700">{isGreek ? 'Ειδικότητα κλινικής / ιατρού' : 'Clinic / Doctor Specialty'}</label>
+                          <input
+                            type="text" maxLength={120}
+                            placeholder={isGreek ? 'π.χ. Πλαστικός Χειρουργός' : 'e.g. Plastic Surgeon'}
+                            className="w-full p-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#CBFF38] outline-none"
+                            value={(formData as any).specialty || ''}
+                            onChange={e => setFormData({ ...formData, specialty: e.target.value } as any)}
+                          />
+                        </div>
                         <div className="space-y-2">
                           <label className="text-sm font-medium text-gray-700">Clinic Logo / Main Photo</label>
                           <ImageUpload

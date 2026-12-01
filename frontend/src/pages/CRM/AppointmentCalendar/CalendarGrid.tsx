@@ -164,6 +164,8 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   }, [blockedSlots, clinics, selectedClinicId, isGreek]);
 
   const dayBlocks = (day: Date): DayBlock[] => blocksByDay.get(format(day, 'yyyy-MM-dd')) || [];
+  /** Week view: the row that carries the blocked time. */
+  const blockRowKey = rows.some(r => r.key === CLINIC_ROW_KEY) ? CLINIC_ROW_KEY : rows[0]?.key;
 
   /** Whole day unavailable. Only meaningful for one clinic: "All Clinics" never closes a day. */
   const isClosedDay = (day: Date): boolean => {
@@ -343,7 +345,6 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
             {/* Header: days */}
             <div className="sticky top-0 left-0 z-30 bg-white border-b border-r border-slate-200" />
             {days.map(day => {
-              const blocks = dayBlocks(day);
               const closed = isClosedDay(day);
               return (
                 <div
@@ -363,30 +364,6 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     </span>
                     {closed && <span className="text-[9px] font-black uppercase text-slate-400">{t('Κλειστά', 'Closed')}</span>}
                   </div>
-                  {/* Blocked time of this day: listed here so it never covers an appointment */}
-                  {blocks.length > 0 && (
-                    <div className="mt-1 flex flex-col gap-0.5">
-                      {blocks.map(b => (
-                        <div
-                          key={b.slot.id}
-                          className="group flex items-center gap-1 rounded px-1.5 py-0.5 bg-slate-50 border border-slate-200"
-                          style={STRIPED_BACKGROUND}
-                          title={b.slot.reason || t('Αποκλεισμένο', 'Blocked')}
-                        >
-                          <Lock className="w-2.5 h-2.5 text-slate-400 flex-shrink-0" />
-                          <span className="text-[9px] font-bold text-slate-500 truncate flex-1">{t('Αποκλεισμένο', 'Blocked')} {b.label}</span>
-                          <button
-                            type="button"
-                            onClick={e => handleUnblock(e, b.slot.id)}
-                            aria-label={t('Αφαίρεση αποκλεισμού', 'Remove blocked time')}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-500 flex-shrink-0"
-                          >
-                            <Trash2 className="w-2.5 h-2.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -402,6 +379,16 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                   {days.map(day => {
                     const apts = cellApts(day, row.key);
                     const closed = isClosedDay(day);
+                    // Blocked time belongs to a clinic: it is shown in the Clinic row (or, when that row
+                    // is filtered away, in the first row on screen), in grey, at its place in the day.
+                    const cellBlocks = row.key === blockRowKey ? dayBlocks(day) : [];
+                    const items = [
+                      ...apts.map(apt => {
+                        const at = getClinicLocalTime(apt.startTime, getAptTimezone(apt));
+                        return { kind: 'apt' as const, min: at.hour * 60 + at.minute, apt };
+                      }),
+                      ...cellBlocks.map(block => ({ kind: 'block' as const, min: block.startMin, block })),
+                    ].sort((a, b) => a.min - b.min);
                     return (
                       <div
                         key={`${row.key}-${day.toISOString()}`}
@@ -411,9 +398,33 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         style={closed ? STRIPED_BACKGROUND : undefined}
                         onClick={() => onSlotClick({ date: day, timeStr: WEEK_CELL_DEFAULT_TIME, salesPersonId: slotSalesPersonId(row) })}
                       >
-                        {apts.map(apt => (
-                          <AppointmentCard key={apt.id} appointment={apt} timezone={getAptTimezone(apt)} onOpen={openPopover} />
-                        ))}
+                        {items.map(item =>
+                          item.kind === 'apt' ? (
+                            <AppointmentCard key={item.apt.id} appointment={item.apt} timezone={getAptTimezone(item.apt)} onOpen={openPopover} />
+                          ) : (
+                            <div
+                              key={`block-${item.block.slot.id}`}
+                              onClick={e => e.stopPropagation()}
+                              className="group/block w-full flex items-center gap-1.5 px-2 rounded-md border border-slate-300 bg-slate-200 text-slate-600 cursor-default"
+                              style={{ minHeight: 24 }}
+                              title={item.block.slot.reason || t('Αποκλεισμένο', 'Blocked')}
+                            >
+                              <Lock className="w-3 h-3 text-slate-500 flex-shrink-0" />
+                              <span className="text-[11px] font-bold tabular-nums flex-shrink-0">{item.block.label.split(' · ')[0]}</span>
+                              <span className="text-[11px] font-semibold truncate flex-1">
+                                {t('Αποκλεισμένο', 'Blocked')}{item.block.label.includes(' · ') ? ` · ${item.block.label.split(' · ').slice(1).join(' · ')}` : ''}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={e => handleUnblock(e, item.block.slot.id)}
+                                aria-label={t('Αφαίρεση αποκλεισμού', 'Remove blocked time')}
+                                className="opacity-0 group-hover/block:opacity-100 transition-opacity text-slate-500 hover:text-red-500 flex-shrink-0"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ),
+                        )}
                         <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity self-center mt-auto text-slate-300">
                           <Plus className="w-3.5 h-3.5" />
                         </span>

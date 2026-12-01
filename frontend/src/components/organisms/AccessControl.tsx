@@ -533,9 +533,13 @@ export const AccessControl: React.FC<AccessControlProps> = ({
  </div>
 
  <div>
- <label className="block text-sm font-medium text-gray-700 mb-1">Phone (Optional)</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">
+ {createForm.role === 'client' ? (isGreek ? 'Κινητό τηλέφωνο *' : 'Mobile Phone *') : 'Phone (Optional)'}
+ </label>
  <input
  type="tel"
+ required={createForm.role === 'client'}
+ minLength={createForm.role === 'client' ? 8 : undefined}
  className="w-full border border-gray-300 rounded-lg p-2 outline-none focus:ring-2 focus:ring-[#CBFF38]"
  value={createForm.phone}
  onChange={e => setCreateForm(prev => ({ ...prev, phone: e.target.value }))}

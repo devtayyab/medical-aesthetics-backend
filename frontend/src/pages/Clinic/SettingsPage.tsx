@@ -23,6 +23,7 @@ const SettingsPage: React.FC = () => {
 
  const [formData, setFormData] = useState<Partial<ClinicProfile>>({
  name:"",
+ specialty:"",
  description:"",
  phone:"",
  email:"",
@@ -111,6 +112,7 @@ const SettingsPage: React.FC = () => {
  if (profile) {
  setFormData({
  name: profile.name ||"",
+ specialty: (profile as any).specialty ||"",
  description: profile.description ||"",
  phone: profile.phone ||"",
  email: profile.email ||"",
@@ -206,6 +208,19 @@ const SettingsPage: React.FC = () => {
  className="w-full h-14 px-5 bg-gray-50 border border-gray-100 rounded-xl font-bold text-sm text-gray-900 focus:bg-white focus:border-black transition-all outline-none"
  required
  />
+ </div>
+
+ <div className="relative group">
+ <p className="text-[8px] font-black uppercase tracking-[0.2em] text-gray-400 mb-3 ml-1">{isGreek ? "Ειδικότητα κλινικής / ιατρού" : "Clinic / Doctor Specialty"}</p>
+ <input
+ type="text"
+ maxLength={120}
+ value={(formData as any).specialty ||""}
+ onChange={(e) => setFormData({ ...formData, specialty: e.target.value } as any)}
+ placeholder={isGreek ? "π.χ. Πλαστικός Χειρουργός" : "e.g. Plastic Surgeon"}
+ className="w-full h-14 px-5 bg-gray-50 border border-gray-100 rounded-xl font-bold text-sm text-gray-900 focus:bg-white focus:border-black transition-all outline-none"
+ />
+ <p className="mt-2 ml-1 text-[11px] text-gray-400">{isGreek ? "Εμφανίζεται κάτω από το όνομα στη σελίδα της κλινικής." : "Shown under the name on the clinic's page."}</p>
  </div>
 
  <div className="relative group">
