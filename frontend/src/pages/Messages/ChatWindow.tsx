@@ -4,6 +4,7 @@ import { Send, ShieldCheck, Clock, ArrowLeft, Lock } from 'lucide-react';
 import type { RootState, AppDispatch } from '../../store';
 import { sendMessage, fetchMessages } from '../../store/slices/messagesSlice';
 import { motion, AnimatePresence } from 'framer-motion';
+import { conversationName, conversationInitials, personName } from './chatNames';
 
 interface ChatWindowProps {
   conversationId: string;
@@ -21,7 +22,6 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId, onBack }
   const { user } = useSelector((state: RootState) => state.auth);
 
   const conversation = conversations.find(c => c.id === conversationId);
-  const otherUser = conversation?.participants?.find(p => p.user?.id !== user?.id)?.user;
 
   const [isGreek, setIsGreek] = useState<boolean>(
     () => typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el'
@@ -59,23 +59,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId, onBack }
 
   if (!conversation) return null;
 
-  const getInitials = () => {
-    if (otherUser?.firstName || otherUser?.lastName) {
-      const f = otherUser.firstName?.[0] || '';
-      const l = otherUser.lastName?.[0] || '';
-      return (f + l).toUpperCase() || 'BD';
-    }
-    if (conversation.title) {
-      const parts = conversation.title.trim().split(' ');
-      if (parts.length > 1) {
-        return (parts[0][0] + parts[1][0]).toUpperCase();
-      }
-      return conversation.title.slice(0, 2).toUpperCase();
-    }
-    return 'BD';
-  };
-
-  const displayName = conversation.title || (otherUser ? `${otherUser.firstName} ${otherUser.lastName}` : 'Beauty Doctors Support');
+  const getInitials = () => conversationInitials(conversation, user?.id);
+  const displayName = conversationName(conversation, user?.id);
+  // In a group, each incoming message says who wrote it.
+  const isGroupChat = Boolean(conversation.isGroup) || (conversation.participants?.length || 0) > 2;
+  const senderName = (msg: any) =>
+    personName(msg.sender) ||
+    personName(conversation.participants?.find(p => (p.user?.id ?? p.userId) === msg.senderId)?.user);
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-transparent relative">
@@ -180,6 +170,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId, onBack }
                   className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
                 >
                   <div className="flex flex-col space-y-1 max-w-[85%] sm:max-w-[75%]">
+                    {isGroupChat && !isMe && senderName(msg) && (
+                      <span className="px-1 text-[10px] font-black uppercase tracking-wider text-gray-500">
+                        {senderName(msg)}
+                      </span>
+                    )}
                     <div
                       className={`p-3.5 sm:p-4 px-4 sm:px-5 rounded-2xl relative transition-all text-xs sm:text-[13px] leading-relaxed font-medium shadow-2xs ${
                         isMe

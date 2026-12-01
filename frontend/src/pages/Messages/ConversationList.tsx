@@ -2,8 +2,8 @@ import React, { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { MessageSquare, ChevronRight } from 'lucide-react';
 import type { RootState, AppDispatch } from '../../store';
-import type { Conversation } from '../../store/slices/messagesSlice';
 import { searchConversations } from '../../store/slices/messagesSlice';
+import { conversationName, conversationInitials } from './chatNames';
 import { motion } from 'framer-motion';
 
 interface ConversationListProps {
@@ -30,10 +30,6 @@ export const ConversationList: React.FC<ConversationListProps> = ({
 
   const displayConversations = searchQuery.length >= 2 ? searchResults : conversations;
 
-  const getOtherParticipant = (conversation: Conversation) => {
-    return conversation.participants?.find(p => p.user?.id !== user?.id)?.user;
-  };
-
   const getTimeString = (dateString?: string) => {
     if (!dateString) return '';
     const date = new Date(dateString);
@@ -42,23 +38,6 @@ export const ConversationList: React.FC<ConversationListProps> = ({
       return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
     }
     return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  };
-
-  const getInitials = (conv: Conversation) => {
-    const otherUser = getOtherParticipant(conv);
-    if (otherUser?.firstName || otherUser?.lastName) {
-      const f = otherUser.firstName?.[0] || '';
-      const l = otherUser.lastName?.[0] || '';
-      return (f + l).toUpperCase() || 'BD';
-    }
-    if (conv.title) {
-      const parts = conv.title.trim().split(' ');
-      if (parts.length > 1) {
-        return (parts[0][0] + parts[1][0]).toUpperCase();
-      }
-      return conv.title.slice(0, 2).toUpperCase();
-    }
-    return 'BD';
   };
 
   return (
@@ -81,10 +60,9 @@ export const ConversationList: React.FC<ConversationListProps> = ({
       ) : (
         <div className="space-y-2.5">
           {displayConversations.map((conv, idx) => {
-            const otherUser = getOtherParticipant(conv);
             const isActive = selectedId === conv.id;
-            const initials = getInitials(conv);
-            const title = conv.title || (otherUser ? `${otherUser.firstName} ${otherUser.lastName}` : 'Beauty Doctors Support');
+            const initials = conversationInitials(conv, user?.id);
+            const title = conversationName(conv, user?.id);
             const lastTime = conv.lastMessage ? getTimeString(conv.lastMessage.createdAt) : getTimeString(conv.updatedAt);
 
             return (

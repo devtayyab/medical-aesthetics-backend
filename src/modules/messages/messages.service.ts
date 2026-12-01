@@ -177,7 +177,19 @@ export class MessagesService {
             .innerJoinAndSelect('p.user', 'u')
             .leftJoinAndSelect('c.lastMessage', 'lm')
             .where('EXISTS (SELECT 1 FROM conversation_participants cp WHERE cp."conversationId" = c.id AND cp."userId" = :userId)', { userId })
-            .andWhere('(u."firstName" ILIKE :q OR u."lastName" ILIKE :q OR u."email" ILIKE :q OR c.title ILIKE :q)', { q: `%${query}%` })
+            // Matched through a sub-query, not on the joined rows: filtering the join itself returned
+            // each conversation with only the matching participant, so the other names went missing.
+            .andWhere(
+                `(c.title ILIKE :q OR EXISTS (
+                    SELECT 1 FROM conversation_participants sp
+                    JOIN users su ON su.id = sp."userId"
+                    WHERE sp."conversationId" = c.id AND sp."userId" <> :userId
+                      AND (su."firstName" ILIKE :q OR su."lastName" ILIKE :q
+                           OR CONCAT(su."firstName", ' ', su."lastName") ILIKE :q OR su."email" ILIKE :q)
+                ))`,
+                { q: `%${String(query || '').trim()}%` },
+            )
+            .orderBy('c.updatedAt', 'DESC')
             .getMany();
     }
 
