@@ -78,24 +78,36 @@ export class FirebaseService {
     }
   }
 
+  isInitialized(): boolean {
+    return admin.apps.length > 0;
+  }
+
   async sendToMultipleTokens(
     tokens: string[],
     title: string,
     message: string,
     data?: any,
-  ): Promise<admin.messaging.BatchResponse> {
+  ): Promise<admin.messaging.BatchResponse | null> {
     try {
       if (!admin.apps.length) {
         this.logger.warn('Firebase not initialized - push notifications not sent');
         return null;
       }
 
-      const payload = {
+      const base = (process.env.APP_FRONTEND_URL || process.env.FRONTEND_URL || 'https://beautydoctors.gr').replace(/\/$/, '');
+      const path = typeof data?.link === 'string' && data.link.startsWith('/') ? data.link : '/';
+      const link = `${base}${path}`;
+
+      const payload: admin.messaging.MulticastMessage = {
         notification: {
           title,
           body: message,
         },
         data: FirebaseService.toStringMap(data),
+        webpush: {
+          notification: { icon: `${base}/logo.png` },
+          ...(link.startsWith('https://') ? { fcmOptions: { link } } : {}),
+        },
         tokens,
       };
 

@@ -179,6 +179,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
     const [wizardClinic, setWizardClinic] = useState<any>(null);
     const [availableClinics, setAvailableClinics] = useState<any[]>([]);
     const [wizardServices, setWizardServices] = useState<any[]>([]);
+    const [wizardPrice, setWizardPrice] = useState<string>('');
     const [availableServices, setAvailableServices] = useState<any[]>([]);
     const [availableTimeSlots, setAvailableTimeSlots] = useState<any[]>([]);
     const [isLoadingSlots, setIsLoadingSlots] = useState(false);
@@ -414,24 +415,30 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
         try {
             let currentStartTime = createClinicUTCDateTime(wizardDate, wizardTime, tz);
 
-            for (const service of wizardServices) {
-                const duration = Number(service.durationMinutes || service.duration || 30);
-                const currentEndTime = new Date(currentStartTime.getTime() + duration * 60000);
-                
-                await bookingAPI.createAppointment({
-                    clientId: clientId!,
-                    clinicId: wizardClinic.id,
-                    serviceId: service.id,
-                    providerId: wizardProviderId || undefined,
-                    startTime: currentStartTime.toISOString(),
-                    endTime: currentEndTime.toISOString(),
-                    status: 'PENDING',
-                    bookedById: user?.id
-                });
-
-                // Set the start time for the next service to be the end time of the current one
-                currentStartTime = currentEndTime;
+            const trimmedPrice = wizardPrice.trim();
+            const parsedWizardPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
+            if (parsedWizardPrice !== undefined && (!Number.isFinite(parsedWizardPrice) || parsedWizardPrice < 0)) {
+                toast.error(t("Εισαγάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).", "Please enter a valid price (€0 or higher)."));
+                return;
             }
+
+            const primaryService = wizardServices[0];
+            const additionalServiceIds = wizardServices.slice(1).map(s => s.id);
+            const totalDuration = wizardServices.reduce((sum, s) => sum + Number(s.durationMinutes || s.duration || 30), 0);
+            const currentEndTime = new Date(currentStartTime.getTime() + totalDuration * 60000);
+
+            await bookingAPI.createAppointment({
+                clientId: clientId!,
+                clinicId: wizardClinic.id,
+                serviceId: primaryService.id,
+                additionalServiceIds: additionalServiceIds.length > 0 ? additionalServiceIds : undefined,
+                providerId: wizardProviderId || undefined,
+                startTime: currentStartTime.toISOString(),
+                endTime: currentEndTime.toISOString(),
+                status: 'PENDING',
+                bookedById: user?.id,
+                ...(parsedWizardPrice !== undefined ? { totalAmount: parsedWizardPrice } : {}),
+            });
 
             setIsAddWizardOpen(false);
             dispatch(fetchClinicAppointments(currentFilters));
@@ -440,6 +447,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
             setWizardStep(1);
             setWizardClient(null);
             setWizardServices([]);
+            setWizardPrice('');
             setWizardTime("10:00");
         } catch (error) {
             console.error(error);
@@ -1048,8 +1056,12 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                             <div
                                                                 key={srv.id}
                                                                 onClick={() => {
-                                                                    if (isSelected) setWizardServices(ws => ws.filter(x => x.id !== srv.id));
-                                                                    else setWizardServices([...wizardServices, srv]);
+                                                                    const nextServices = isSelected
+                                                                        ? wizardServices.filter(x => x.id !== srv.id)
+                                                                        : [...wizardServices, srv];
+                                                                    setWizardServices(nextServices);
+                                                                    const nextSum = nextServices.reduce((a, b) => a + parseFloat(b.price || '0'), 0);
+                                                                    setWizardPrice(nextServices.length > 0 ? String(nextSum) : '');
                                                                 }}
                                                                 className={`px-3 py-2.5 rounded-xl border-2 cursor-pointer transition-all flex justify-between items-center group/item ${isSelected ? 'border-emerald-500 bg-emerald-50 shadow-sm text-emerald-900' : 'border-transparent bg-slate-50 hover:bg-slate-100 text-slate-700'}`}
                                                             >
@@ -1138,8 +1150,20 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                 <p className="text-sm font-black text-white/90">{isWalkIn ? walkInForm.firstName : (wizardClient?.firstName + ' ' + (wizardClient?.lastName || '')) || t('Επισκέπτης', 'Guest Patient')}</p>
                                             </div>
                                             <div className="text-right">
-                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">{t('Συνολική αξία', 'Total Value')}</span>
-                                                <p className="text-xl font-black text-[#CBFF38]">€{wizardServices.reduce((a, b) => a + parseFloat(b.price || '0'), 0).toFixed(2)}</p>
+                                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">{t('Τιμή ραντεβού (€)', 'Appointment Price (€)')}</span>
+                                                <div className="flex items-center justify-end gap-1 mt-1">
+                                                    <span className="text-base font-black text-[#CBFF38]">€</span>
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        step={0.01}
+                                                        value={wizardPrice}
+                                                        onChange={(e) => setWizardPrice(e.target.value)}
+                                                        placeholder={wizardServices.reduce((a, b) => a + parseFloat(b.price || '0'), 0).toFixed(2)}
+                                                        className="w-24 px-2 py-1 text-right text-lg font-black text-[#CBFF38] bg-white/10 border border-white/20 rounded-lg focus:outline-none focus:border-[#CBFF38]"
+                                                    />
+                                                </div>
+                                                <span className="text-[9px] text-slate-400">{t('Κατάλογος', 'Catalog')}: €{wizardServices.reduce((a, b) => a + parseFloat(b.price || '0'), 0).toFixed(2)}</span>
                                             </div>
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">

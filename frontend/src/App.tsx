@@ -25,9 +25,9 @@ import"@/styles/globals.css";
 import SiteLogo from"@/assets/SiteLogo.png";
 import AdminLayout from"@/components/layouts/AdminLayout";
 import ClientLayout from"@/components/layouts/ClientLayout";
-import { Toaster } from"react-hot-toast";
+import { Toaster, toast } from"react-hot-toast";
 import { ConfirmDialogHost } from "@/components/molecules/ConfirmDialog";
-import { initializeFirebase } from"@/services/firebase";
+import { initializeFirebase, showBrowserNotification } from"@/services/firebase";
 import { addNotification, fetchUnreadCount, setUnreadCount } from "@/store/slices/notificationsSlice";
 import { receiveMessage, newConversation } from "@/store/slices/messagesSlice";
 import { socketService } from "@/services/socket";
@@ -270,6 +270,29 @@ function AppContent() {
  notifSocket.on('notification', (notification: any) => {
  dispatch(addNotification(notification));
  playNotificationSound();
+ const title = notification?.title || 'BeautyDoctors';
+ const body = notification?.message || '';
+ const link = typeof notification?.data?.link === 'string' && notification.data.link.startsWith('/') ? notification.data.link : undefined;
+ if (title || body) {
+ toast(
+ (t) => (
+ <div
+ onClick={() => {
+ toast.dismiss(t.id);
+ if (link) window.location.assign(link);
+ }}
+ className="cursor-pointer"
+ >
+ <div className="font-bold text-sm">{title}</div>
+ {body && <div className="text-xs text-gray-500 mt-0.5 line-clamp-2">{body}</div>}
+ </div>
+ ),
+ { id: notification?.id || undefined, duration: 6000 },
+ );
+ if (document.visibilityState !== 'visible') {
+ showBrowserNotification(title, body, link, notification?.id);
+ }
+ }
  });
  notifSocket.on('unread-count', (payload: any) => {
  const next = Number(payload?.count);
@@ -285,6 +308,27 @@ function AppContent() {
  dispatch(receiveMessage({ ...message, _currentUserId: user.id }));
  if (message?.senderId && String(message.senderId) !== String(user.id)) {
  playMessageSound();
+ const senderLabel = `${message?.sender?.firstName || ''} ${message?.sender?.lastName || ''}`.trim() || 'Νέο μήνυμα';
+ const preview = String(message?.content || '').slice(0, 120);
+ if (document.visibilityState !== 'visible') {
+ showBrowserNotification(senderLabel, preview, '/messages', message?.id);
+ } else if (!window.location.pathname.startsWith('/messages')) {
+ toast(
+ (t) => (
+ <div
+ onClick={() => {
+ toast.dismiss(t.id);
+ window.location.assign('/messages');
+ }}
+ className="cursor-pointer"
+ >
+ <div className="font-bold text-sm">{senderLabel}</div>
+ <div className="text-xs text-gray-500 mt-0.5 line-clamp-2">{preview}</div>
+ </div>
+ ),
+ { id: message?.id || undefined, duration: 5000 },
+ );
+ }
  }
  });
  msgSocket.on('new-conversation', (conversation: any) => {

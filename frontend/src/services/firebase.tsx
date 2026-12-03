@@ -25,16 +25,41 @@ const isStandalone = () =>
   typeof window !== "undefined" &&
   (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as any).standalone === true);
 
-const isConfigured = () =>
+export const isFirebasePushConfigured = (): boolean =>
   Boolean(ENV.FIREBASE.API_KEY && ENV.FIREBASE.PROJECT_ID && ENV.FIREBASE.MESSAGING_SENDER_ID && ENV.FIREBASE.APP_ID);
+
+/** Show a native OS browser notification when permission is granted (works via WebSocket even before FCM keys are added). */
+export const showBrowserNotification = (title: string, body: string, link?: string, tag?: string): void => {
+  try {
+    if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") return;
+    const n = new Notification(title || "BeautyDoctors", {
+      body: body || "",
+      icon: "/logo.png",
+      tag: tag || undefined,
+    });
+    n.onclick = () => {
+      window.focus();
+      if (link && link.startsWith("/")) {
+        window.location.assign(link);
+      }
+      n.close();
+    };
+  } catch {
+    // Some mobile browsers require ServiceWorkerRegistration.showNotification instead of new Notification()
+  }
+};
 
 /** Where this device stands with push notifications (no prompt is shown). */
 export const getPushStatus = (): PushStatus => {
   if (typeof window === "undefined") return "unsupported";
-  if (!isConfigured()) return "not-configured";
   // iOS exposes web push only to a site installed on the Home Screen (iOS 16.4+).
   if (isIos() && !isStandalone()) return "needs-install";
-  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
+  if (!("Notification" in window)) return "unsupported";
+  if (!isFirebasePushConfigured()) {
+    // Allow native browser notifications while tab/app is open even before FCM keys are configured.
+    return Notification.permission as PushStatus;
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return "unsupported";
   return Notification.permission as PushStatus;
 };
 
@@ -142,7 +167,7 @@ const registerPushToken = async (dispatch: AppDispatch): Promise<boolean> => {
  */
 export const initializeFirebase = async (dispatch: AppDispatch) => {
   try {
-    if (getPushStatus() !== "granted") return;
+    if (!isFirebasePushConfigured() || getPushStatus() !== "granted") return;
     await registerPushToken(dispatch);
   } catch (error) {
     console.error("Firebase initialization error:", error);
@@ -160,6 +185,10 @@ export const enablePushNotifications = async (dispatch: AppDispatch): Promise<Pu
     // Must be the first await: the browser only honours it while the tap is still "active".
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return permission as PushStatus;
+    if (!isFirebasePushConfigured()) {
+      // Browser OS notifications via WebSocket are now enabled; FCM background push activates once Firebase keys are set.
+      return "granted";
+    }
     const ok = await registerPushToken(dispatch);
     return ok ? "granted" : "error";
   } catch (error) {

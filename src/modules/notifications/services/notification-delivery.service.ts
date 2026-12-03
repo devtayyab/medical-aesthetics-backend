@@ -89,17 +89,57 @@ export class NotificationDeliveryService {
 
       switch (notification.type) {
         case NotificationType.PUSH: {
-          const fcmToken = notification.recipient?.profile?.fcmToken;
-          if (!fcmToken) {
-            // In-app (bell) only; nothing to deliver to a device.
+          const profile: any = notification.recipient?.profile || {};
+          const rawTokens: string[] = [
+            ...(Array.isArray(profile.fcmTokens) ? profile.fcmTokens : []),
+            ...(typeof profile.fcmToken === 'string' ? [profile.fcmToken] : []),
+          ]
+            .map((t: any) => String(t || '').trim())
+            .filter(Boolean);
+          const tokens = Array.from(new Set(rawTokens));
+          if (tokens.length === 0 || !this.firebaseService.isInitialized()) {
+            // In-app (bell / WebSocket) only until Firebase is configured and a device registers.
             return;
           }
-          externalId = await this.firebaseService.sendPushNotification(
-            fcmToken,
+          const batch = await this.firebaseService.sendToMultipleTokens(
+            tokens,
             notification.title,
             notification.message,
             { ...(notification.data || {}), notificationId: notification.id },
           );
+          if (!batch) return;
+          // Prune permanently invalid/unregistered tokens so dead devices don't keep failing.
+          const deadTokens = new Set<string>();
+          batch.responses.forEach((resp, idx) => {
+            const code = resp.error?.code;
+            if (
+              !resp.success &&
+              (code === 'messaging/registration-token-not-registered' ||
+                code === 'messaging/invalid-registration-token')
+            ) {
+              deadTokens.add(tokens[idx]);
+            }
+          });
+          if (deadTokens.size > 0 && notification.recipient?.id) {
+            const surviving = tokens.filter((t) => !deadTokens.has(t));
+            await this.notificationsRepository.manager
+              .getRepository(notification.recipient.constructor as any)
+              .update(notification.recipient.id, {
+                profile: {
+                  ...profile,
+                  fcmTokens: surviving,
+                  fcmToken: surviving[0] || null,
+                },
+              })
+              .catch(() => undefined);
+          }
+          if (batch.successCount === 0) {
+            if (deadTokens.size === tokens.length) return; // All tokens were stale and pruned; don't retry forever.
+            throw new Error(`Push delivery failed for all ${tokens.length} device(s)`);
+          }
+          externalId =
+            batch.responses.find((r) => r.success && r.messageId)?.messageId ||
+            `batch:${batch.successCount}/${tokens.length}`;
           break;
         }
 

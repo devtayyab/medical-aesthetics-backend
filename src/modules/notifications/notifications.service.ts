@@ -648,13 +648,27 @@ export class NotificationsService implements OnModuleInit, OnApplicationBootstra
   // ---------------------------------------------------------------------------
 
   async registerDeviceToken(userId: string, token: string): Promise<{ success: boolean }> {
-    if (!token || typeof token !== 'string' || token.length > 4096) {
+    const trimmed = typeof token === 'string' ? token.trim() : '';
+    if (!trimmed || trimmed.length > 4096) {
       throw new BadRequestException('Invalid device token');
     }
     const user = await this.userRepository.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
+    const existingProfile: any = user.profile || {};
+    const prevTokens: string[] = Array.isArray(existingProfile.fcmTokens)
+      ? existingProfile.fcmTokens.filter((t: any) => typeof t === 'string' && t.trim())
+      : (typeof existingProfile.fcmToken === 'string' && existingProfile.fcmToken.trim()
+          ? [existingProfile.fcmToken.trim()]
+          : []);
+    // Keep up to 10 most recent unique device tokens so desktop + mobile devices work together.
+    const nextTokens = [trimmed, ...prevTokens.filter((t) => t !== trimmed)].slice(0, 10);
     await this.userRepository.update(userId, {
-      profile: { ...(user.profile || {}), fcmToken: token, fcmTokenUpdatedAt: new Date().toISOString() },
+      profile: {
+        ...existingProfile,
+        fcmToken: trimmed,
+        fcmTokens: nextTokens,
+        fcmTokenUpdatedAt: new Date().toISOString(),
+      },
     });
     return { success: true };
   }

@@ -1241,16 +1241,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               )}
             </div>
 
-            {/* Editable Agreed Price (€) — works for both new manual bookings and editing existing appointments */}
-            {form.serviceId && (() => {
-              const priceLocked = isCompleted || (mode === 'edit' && form.paymentStatus === 'PAID' && !isAdmin);
+            {/* Editable Agreed Price (€) — always visible so staff never miss it; activates as soon as a treatment is picked */}
+            {(() => {
+              const hasTreatment = Boolean(form.serviceId);
+              const priceLocked = !hasTreatment || isCompleted || (mode === 'edit' && form.paymentStatus === 'PAID' && !isAdmin);
               const numericAgreed = agreedPrice.trim() !== '' ? Number(agreedPrice) : null;
-              const isOverridden = numericAgreed !== null && Number.isFinite(numericAgreed) && Math.abs(numericAgreed - catalogPrice) > 0.005;
+              const isOverridden = hasTreatment && numericAgreed !== null && Number.isFinite(numericAgreed) && Math.abs(numericAgreed - catalogPrice) > 0.005;
               return (
-                <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-1.5">
+                <div className={`p-3 border rounded-xl space-y-1.5 ${hasTreatment ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-[11px] font-black text-emerald-900 uppercase tracking-wide flex items-center gap-1.5">
-                      <Banknote className="w-3.5 h-3.5 text-emerald-600" />
+                    <label className={`text-[11px] font-black uppercase tracking-wide flex items-center gap-1.5 ${hasTreatment ? 'text-emerald-900' : 'text-slate-500'}`}>
+                      <Banknote className={`w-3.5 h-3.5 ${hasTreatment ? 'text-emerald-600' : 'text-slate-400'}`} />
                       {isGreek ? 'Τιμή ραντεβού (€)' : 'Appointment Price (€)'}
                     </label>
                     <div className="flex items-center gap-2">
@@ -1271,7 +1272,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     </div>
                   </div>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-emerald-700">€</span>
+                    <span className={`absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black ${hasTreatment ? 'text-emerald-700' : 'text-slate-400'}`}>€</span>
                     <input
                       type="number"
                       min={0}
@@ -1279,14 +1280,18 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                       disabled={priceLocked}
                       value={agreedPrice}
                       onChange={(e) => changeAgreedPrice(e.target.value)}
-                      placeholder={catalogPrice.toFixed(2)}
-                      className="w-full pl-8 pr-3 py-2 bg-white border border-emerald-300 rounded-lg text-[14px] font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:bg-slate-100 disabled:text-slate-500"
+                      placeholder={hasTreatment ? catalogPrice.toFixed(2) : (isGreek ? 'Επιλέξτε θεραπεία...' : 'Select treatment first...')}
+                      className="w-full pl-8 pr-3 py-2 bg-white border border-emerald-300 rounded-lg text-[14px] font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-400"
                     />
                   </div>
                   <p className="text-[10px] text-slate-500">
-                    {isGreek
-                      ? `Τιμή καταλόγου: €${catalogPrice.toFixed(2)} — Μπορείτε να ορίσετε τη συμφωνημένη τιμή για αυτό το ραντεβού.`
-                      : `Catalog price: €${catalogPrice.toFixed(2)} — You can set the agreed price for this appointment.`}
+                    {hasTreatment
+                      ? (isGreek
+                          ? `Τιμή καταλόγου: €${catalogPrice.toFixed(2)} — Μπορείτε να ορίσετε τη συμφωνημένη τιμή για αυτό το ραντεβού.`
+                          : `Catalog price: €${catalogPrice.toFixed(2)} — You can set the agreed price for this appointment.`)
+                      : (isGreek
+                          ? 'Επιλέξτε πρώτα θεραπεία για να εμφανιστεί και να επεξεργαστείτε την τιμή.'
+                          : 'Select a treatment first to view and edit the agreed price.')}
                   </p>
                 </div>
               );
