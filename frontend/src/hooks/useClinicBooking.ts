@@ -61,6 +61,7 @@ export const useClinicBooking = ({
   const [services, setServices] = useState<any[]>([]);
   const [providers, setProviders] = useState<any[]>([]);
   const [selectedService, setSelectedService] = useState<string>('');
+  const [customPrice, setCustomPrice] = useState<string>('');
   const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
   const [availableSlots, setAvailableSlots] = useState<any[]>([]);
@@ -76,6 +77,7 @@ export const useClinicBooking = ({
       setSendInvitation(false);
       setCustomStartTime('');
       setCustomEndTime('');
+      setCustomPrice('');
       setError(null);
       if (prefillClient) {
         setClientData({
@@ -96,6 +98,7 @@ export const useClinicBooking = ({
   useEffect(() => {
     if (isOpen && clinicId) {
       setSelectedService('');
+      setCustomPrice('');
       setSelectedProvider('');
       setAvailableSlots([]);
       setSelectedSlot(null);
@@ -127,6 +130,12 @@ export const useClinicBooking = ({
 
   const selectedServiceObj = services.find((s) => s.id === selectedService);
   const defaultDurationMinutes = Number(selectedServiceObj?.durationMinutes || selectedServiceObj?.duration) || 30;
+
+  const handleSelectService = (serviceId: string) => {
+    setSelectedService(serviceId);
+    const svc = services.find((s) => s.id === serviceId);
+    setCustomPrice(svc && svc.price != null ? String(svc.price) : '');
+  };
 
   const formatSlotStart = (isoStr: string) => formatTimeInTz(isoStr, clinicTimezone);
 
@@ -208,6 +217,13 @@ export const useClinicBooking = ({
       return;
     }
 
+    const trimmedPrice = customPrice.trim();
+    const parsedPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
+    if (parsedPrice !== undefined && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+      setError('Please enter a valid price (€0 or higher)');
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
@@ -222,6 +238,7 @@ export const useClinicBooking = ({
         notes: notes,
         disableNotifications: Boolean(disableNotifications),
         sendInvitation: Boolean(sendInvitation && !disableNotifications && !/^\s*(απ[όο]|from)\s+fresha\b/i.test(notes || '')),
+        ...(parsedPrice !== undefined ? { totalAmount: parsedPrice } : {}),
       });
       onSuccess();
       onClose();
@@ -255,7 +272,9 @@ export const useClinicBooking = ({
     services,
     providers,
     selectedService,
-    setSelectedService,
+    setSelectedService: handleSelectService,
+    customPrice,
+    setCustomPrice,
     selectedProvider,
     setSelectedProvider,
     selectedDate,

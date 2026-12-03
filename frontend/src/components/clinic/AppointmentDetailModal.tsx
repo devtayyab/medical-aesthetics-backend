@@ -1,5 +1,6 @@
 
-import React from 'react';
+import React, { useState } from 'react';
+import { bookingAPI } from '../../services/api';
 import { Appointment, AppointmentStatus } from '../../types/clinic.types';
 import { X, User, Calendar, Clock, Euro, FileText, Shield, Info, ExternalLink, CheckCircle } from 'lucide-react';
 import { formatWeekdayDate, formatTime as formatAthensTime, formatDateTime } from "@/utils/formatters";
@@ -30,9 +31,11 @@ const PAYMENT_METHOD_LABELS_EL: Record<string, string> = {
 interface AppointmentDetailModalProps {
  appointment: Appointment;
  onClose: () => void;
+ /** Called after the price was changed, so the list behind can reload. */
+ onUpdated?: () => void;
 }
 
-const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appointment, onClose }) => {
+const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appointment, onClose, onUpdated }) => {
  const isPlatform = appointment.appointmentSource === 'platform_broker';
  const { isGreek } = useLanguage();
  const t = (el: string, en: string) => (isGreek ? el : en);
@@ -40,6 +43,37 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  // Athens time, dd/mm/yyyy, 24h
  const formatDate = (dateStr: string) => formatWeekdayDate(dateStr);
  const formatTime = (dateStr: string) => formatAthensTime(dateStr);
+
+ // The clinic can correct the agreed price of an appointment that is not completed or cancelled.
+ const [savedPrice, setSavedPrice] = useState<number | null>(null);
+ const [isEditingPrice, setIsEditingPrice] = useState(false);
+ const [priceInput, setPriceInput] = useState('');
+ const [isSavingPrice, setIsSavingPrice] = useState(false);
+ const [priceError, setPriceError] = useState<string | null>(null);
+ const shownPrice = savedPrice ?? Number(appointment.totalAmount ?? appointment.service?.price ?? 0);
+ const effectiveTotal = savedPrice ?? appointment.totalAmount;
+ const canEditPrice = !['COMPLETED', 'EXECUTED', 'CANCELLED', 'NO_SHOW', 'DELETED'].includes(String(appointment.status).toUpperCase());
+
+ const savePrice = async () => {
+ const price = priceInput.trim() === '' ? NaN : Number(priceInput);
+ if (!Number.isFinite(price) || price < 0) {
+ setPriceError(t('Παρακαλούμε εισάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).', 'Please enter a valid price (€0 or higher).'));
+ return;
+ }
+ setIsSavingPrice(true);
+ setPriceError(null);
+ try {
+ await bookingAPI.updateAppointment(appointment.id, { totalAmount: price });
+ setSavedPrice(price);
+ setIsEditingPrice(false);
+ onUpdated?.();
+ } catch (err: any) {
+ const msg = err?.response?.data?.message;
+ setPriceError((Array.isArray(msg) ? msg.join(', ') : msg) || t('Η αλλαγή τιμής απέτυχε.', 'Could not change the price.'));
+ } finally {
+ setIsSavingPrice(false);
+ }
+ };
 
  return (
  <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-[9999] p-4 animate-in fade-in duration-300">
@@ -91,9 +125,50 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  </div>
  <div className="text-right">
  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('Κόστος υπηρεσίας', 'Service Fee')}</p>
+ {isEditingPrice ? (
+ <div className="flex items-center gap-2 justify-end mt-1">
+ <input
+ type="number"
+ min={0}
+ step={0.01}
+ autoFocus
+ value={priceInput}
+ onChange={(e) => setPriceInput(e.target.value)}
+ className="w-28 px-3 py-1.5 border-2 border-black rounded-xl text-lg font-black text-black text-right outline-none"
+ />
+ <button
+ type="button"
+ disabled={isSavingPrice}
+ onClick={savePrice}
+ className="px-3 py-2 bg-black text-[#CBFF38] rounded-xl text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
+ >
+ {isSavingPrice ? '...' : t('Αποθήκευση', 'Save')}
+ </button>
+ <button
+ type="button"
+ onClick={() => { setIsEditingPrice(false); setPriceError(null); }}
+ className="px-2 py-2 text-[10px] font-black uppercase tracking-widest text-gray-500"
+ >
+ {t('Άκυρο', 'Cancel')}
+ </button>
+ </div>
+ ) : (
+ <div className="flex items-center gap-2 justify-end">
  <p className="text-2xl font-black text-[#CBFF38] bg-black px-3 py-1 rounded-xl">
- €{appointment.totalAmount || appointment.service?.price || '0.00'}
+ €{shownPrice.toFixed(2)}
  </p>
+ {canEditPrice && (
+ <button
+ type="button"
+ onClick={() => { setPriceInput(String(shownPrice)); setPriceError(null); setIsEditingPrice(true); }}
+ className="text-[10px] font-black uppercase tracking-widest text-gray-600 underline hover:text-black"
+ >
+ {t('Αλλαγή τιμής', 'Change price')}
+ </button>
+ )}
+ </div>
+ )}
+ {priceError && <p className="text-[11px] font-bold text-red-600 mt-1 max-w-[260px] ml-auto">{priceError}</p>}
  </div>
  </div>
 
@@ -209,7 +284,9 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <div className="flex items-center gap-2 text-[#CBFF38]">
  <Euro size={20} />
  <span className="text-3xl font-black tracking-tighter">
- {appointment.service?.price || (appointment.totalAmount && !appointment.additionalServiceIds?.length ? appointment.totalAmount : '0.00')}
+ {(!appointment.additionalServiceIds?.length && effectiveTotal != null)
+   ? Number(effectiveTotal).toFixed(2)
+   : Number(appointment.service?.price ?? effectiveTotal ?? 0).toFixed(2)}
  </span>
  </div>
  </div>
@@ -261,7 +338,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
     const isVenue = String(appointment.paymentMethod || '').toLowerCase() === 'venue';
     const statusUpper = String(appointment.status || '').toUpperCase();
     const isCompleted = statusUpper === 'COMPLETED' || statusUpper === 'EXECUTED' || !!appointment.executedAt || !!(appointment as any).serviceExecuted;
-    const expectedTotal = Number(appointment.totalAmount != null ? appointment.totalAmount : baseAmount);
+    const expectedTotal = Number(effectiveTotal != null ? effectiveTotal : baseAmount);
     const rawAmountPaid = Number(appointment.amountPaid != null ? appointment.amountPaid : (appointment.appointmentCompletionReport?.amountPaid || 0));
     const effectiveAmountPaid = (isCompleted && rawAmountPaid <= 0 && expectedTotal > 0) ? expectedTotal : rawAmountPaid;
     const amountPaid = effectiveAmountPaid;

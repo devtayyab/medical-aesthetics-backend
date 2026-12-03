@@ -342,7 +342,9 @@ export class AppointmentNotificationsListener {
       case 'changed': {
         const prev = p.previous || {};
         const oldStart = prev.startTime ? new Date(prev.startTime) : null;
-        const timeChanged = !!oldStart && oldStart.getTime() !== new Date(apt.startTime).getTime();
+        // Date or start time, to the minute. A different duration (end time) is not a change of time.
+        const minuteOf = (d: Date) => Math.floor(new Date(d).getTime() / 60000);
+        const timeChanged = !!oldStart && minuteOf(oldStart) !== minuteOf(apt.startTime);
         const clinicChanged = !!prev.clinicId && prev.clinicId !== apt.clinicId;
         const treatmentChanged =
           (prev.serviceId !== undefined && prev.serviceId !== apt.serviceId) ||
@@ -374,8 +376,9 @@ export class AppointmentNotificationsListener {
           exclude,
         );
 
-        // Client: every change that affects the visit (not internal owner changes)
-        if ((timeChanged || clinicChanged || treatmentChanged || providerChanged) && apt.clientId !== p.actorId) {
+        // Client: only when the date / start time changes (or the visit moves to another clinic).
+        // Editing the duration, the treatment, the doctor, the price or the notes sends the client nothing.
+        if ((timeChanged || clinicChanged) && apt.clientId !== p.actorId) {
           await this.notifyClient(apt, NotificationTrigger.APPOINTMENT_RESCHEDULED, treatments);
         }
 

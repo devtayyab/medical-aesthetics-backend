@@ -38,6 +38,7 @@ export const bookingService = {
     sendInvitation?: boolean;
     paymentMethod?: string;
     advancePaymentAmount?: number;
+    totalAmount?: number;
     holdId?: string;
     status?: string;
     bookedById?: string;

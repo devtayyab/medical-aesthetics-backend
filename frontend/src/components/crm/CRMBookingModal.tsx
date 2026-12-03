@@ -125,6 +125,9 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  const [disableNotifications, setDisableNotifications] = useState<boolean>(Boolean(initialAppointment?.disableNotifications));
  const [sendInvitation, setSendInvitation] = useState<boolean>(false);
  const [customDurationMinutes, setCustomDurationMinutes] = useState<number | null>(null);
+ const [customPrice, setCustomPrice] = useState<string>(
+   initialAppointment?.totalAmount != null ? String(initialAppointment.totalAmount) : ''
+ );
  const [customStartTime, setCustomStartTime] = useState<string>(
    initialAppointment?.startTime ? formatSlotHm(initialAppointment.startTime, 'Europe/Athens') : ''
  );
@@ -166,6 +169,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
    ? Math.round((new Date(initialAppointment.endTime).getTime() - new Date(initialAppointment.startTime).getTime()) / 60000)
    : null;
  setCustomDurationMinutes(initDur && initDur > 0 ? initDur : null);
+ setCustomPrice(initialAppointment.totalAmount != null ? String(initialAppointment.totalAmount) : '');
  setCustomStartTime(initialAppointment.startTime ? formatSlotHm(initialAppointment.startTime, 'Europe/Athens') : '');
  setCustomEndTime(initialAppointment.endTime ? formatSlotHm(initialAppointment.endTime, 'Europe/Athens') : '');
  setStep(1); // Start at clinic selection or skip if already selected? 
@@ -283,7 +287,15 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
 
  const toggleService = (id: string) => {
  setCustomDurationMinutes(null);
- setSelectedServiceIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+ setSelectedServiceIds(prev => {
+ const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+ const nextSum = next.reduce((sum, sid) => {
+ const svc = services.find(s => s.id === sid);
+ return sum + (Number(svc?.price) || 0);
+ }, 0);
+ setCustomPrice(next.length > 0 ? String(nextSum) : '');
+ return next;
+ });
  };
 
  if (!isOpen) return null;
@@ -294,6 +306,13 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  return;
  }
  
+ const trimmedPrice = customPrice.trim();
+ const parsedCustomPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
+ if (parsedCustomPrice !== undefined && (!Number.isFinite(parsedCustomPrice) || parsedCustomPrice < 0)) {
+ toast.error('Please enter a valid price (€0 or higher).');
+ return;
+ }
+
  const bookedByIdUUID = user?.id;
  submittingRef.current = true;
  setIsLoading(true);
@@ -327,6 +346,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  status: initialAppointment?.status || 'PENDING',
  providerId: selectedSlot?.providerId || undefined,
  representativeId: user?.role === 'salesperson' ? user.id : undefined,
+ ...(parsedCustomPrice !== undefined ? { totalAmount: parsedCustomPrice } : {}),
  clientDetails: {
  fullName: finalCustomerName || 'Unknown',
  email: finalCustomerEmail || '',
@@ -353,6 +373,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  endTime: bookingPayload.endTime,
  notes: bookingPayload.notes,
  disableNotifications: Boolean(disableNotifications),
+ ...(parsedCustomPrice !== undefined ? { totalAmount: parsedCustomPrice } : {}),
  });
  } else {
  // CREATE branch
@@ -435,6 +456,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  if (selectedClinic !== c.id) {
  setSelectedClinic(c.id); 
  setSelectedServiceIds([]);
+ setCustomPrice('');
  setSelectedSlot(null);
  setCustomStartTime('');
  setCustomEndTime('');
@@ -665,6 +687,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  </div>
  </div>
 
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
  <div>
  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Duration (minutes)</label>
  <input
@@ -683,6 +706,35 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
    }}
    className="w-full h-10 px-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
  />
+ </div>
+
+ <div>
+ <div className="flex items-center justify-between mb-2">
+   <label className="text-[10px] font-black uppercase text-emerald-700 tracking-widest block">Appointment Price (€)</label>
+   {customPrice.trim() !== '' && Math.abs(Number(customPrice) - totalPrice) > 0.005 && (
+     <button
+       type="button"
+       onClick={() => setCustomPrice(String(totalPrice))}
+       className="text-[10px] font-bold text-blue-600 hover:text-blue-800 underline"
+     >
+       Reset (€{totalPrice.toFixed(2)})
+     </button>
+   )}
+ </div>
+ <div className="relative">
+   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-black text-emerald-700">€</span>
+   <input
+     type="number"
+     min={0}
+     step={0.01}
+     value={customPrice}
+     onChange={(e) => setCustomPrice(e.target.value)}
+     placeholder={totalPrice.toFixed(2)}
+     className="w-full h-10 pl-8 pr-4 bg-emerald-50/50 border border-emerald-300 rounded-xl text-xs font-black text-slate-900"
+   />
+ </div>
+ <p className="text-[10px] text-slate-400 mt-1">Catalog: €{totalPrice.toFixed(2)}</p>
+ </div>
  </div>
 
  <div>

@@ -355,7 +355,7 @@ export const AdminSuperCalendar: React.FC = () => {
  </div>
  <div className="bg-white p-3 rounded-xl border border-gray-100">
  <p className="text-[8px] font-black text-gray-400 uppercase mb-1">Value</p>
- <p className="text-sm font-black text-emerald-700">€{selectedApt.service?.price || 0}</p>
+ <p className="text-sm font-black text-emerald-700">€{Number(selectedApt.totalAmount ?? selectedApt.service?.price ?? 0).toFixed(2)}</p>
  </div>
  </div>
  </div>

@@ -5,14 +5,11 @@ import type { RootState, AppDispatch } from '../../store';
 import {
   fetchConversations,
   setActiveConversation,
-  receiveMessage,
-  newConversation
 } from '../../store/slices/messagesSlice';
 import { ConversationList } from './ConversationList';
 import { ChatWindow } from './ChatWindow';
 import { NewChatModal } from './NewChatModal';
 import { ClientInbox } from './ClientInbox';
-import { socketService } from '../../services/socket';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Luxury clinic background image
@@ -21,7 +18,7 @@ import MessagesBg from '@/assets/messages_bg.png';
 export const MessagesPage: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
   const { activeConversationId, conversations } = useSelector((state: RootState) => state.messages);
-  const { accessToken, user, isAuthenticated } = useSelector((state: RootState) => state.auth);
+  const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
   const [searchQuery, setSearchQuery] = useState('');
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [selectedTab, setSelectedTab] = useState<'All' | 'Primary' | 'Clinical'>('All');
@@ -38,25 +35,13 @@ export const MessagesPage: React.FC = () => {
     return () => window.removeEventListener('storage', handleLang);
   }, []);
 
+  // Real-time /messages socket stays connected globally in App.tsx so incoming messages
+  // update state and play sound even when viewing other pages; here we just refresh the list.
   useEffect(() => {
-    dispatch(fetchConversations());
-
     if (isAuthenticated) {
-      const socket = socketService.connect(accessToken || null, '/messages');
-
-      socket.on('new-message', (message: any) => {
-        dispatch(receiveMessage(message));
-      });
-
-      socket.on('new-conversation', (conversation: any) => {
-        dispatch(newConversation(conversation));
-      });
+      dispatch(fetchConversations());
     }
-
-    return () => {
-      socketService.disconnect();
-    };
-  }, [dispatch, accessToken, isAuthenticated]);
+  }, [dispatch, isAuthenticated]);
 
   // Clients get a read-only inbox (messages from BeautyDoctors and the clinic).
   if (user?.role === 'client') {

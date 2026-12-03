@@ -28,8 +28,10 @@ import ClientLayout from"@/components/layouts/ClientLayout";
 import { Toaster } from"react-hot-toast";
 import { ConfirmDialogHost } from "@/components/molecules/ConfirmDialog";
 import { initializeFirebase } from"@/services/firebase";
-import { fetchUnreadCount } from "@/store/slices/notificationsSlice";
-import { playNotificationSound } from "@/utils/notificationSound";
+import { addNotification, fetchUnreadCount, setUnreadCount } from "@/store/slices/notificationsSlice";
+import { receiveMessage, newConversation } from "@/store/slices/messagesSlice";
+import { socketService } from "@/services/socket";
+import { playMessageSound, playNotificationSound } from "@/utils/notificationSound";
 import { isSafeRedirect } from "@/services/client";
 import { applyRouteMeta } from "@/utils/seo";
 import { GlobalDialer } from"./components/crm/GlobalDialer";
@@ -215,7 +217,7 @@ function AppContent() {
  const location = useLocation();
  const navigate = useNavigate();
  const dispatch = useDispatch<AppDispatch>();
- const { isLoading, isRestoringSession, isAuthenticated, user } = useSelector(
+ const { isLoading, isRestoringSession, isAuthenticated, user, accessToken } = useSelector(
  (state: RootState) => state.auth
  );
  const [hasRestoredSession, setHasRestoredSession] = useState(false);
@@ -244,29 +246,62 @@ function AppContent() {
  }
  }, [isAuthenticated, dispatch]);
 
- // Keep the bell live without a page reload: check for new notifications every 30s while
- // the tab is visible, and play a sound when the unread count goes up.
+ // Keep bell notifications and chat messages live across ALL pages (and background tabs),
+ // playing sounds immediately on incoming notifications or chat messages from others.
  const unreadCount = useSelector((state: RootState) => state.notifications.unreadCount);
  const lastUnreadRef = useRef<number | null>(null);
- // Sound whenever the counter goes up, whichever way the new count arrived (poll or push).
- // lastUnreadRef stays null until the first count after login, so logging in is silent.
+ // Sound whenever the counter goes up, whichever way the new count arrived (socket, poll, or push).
+ // lastUnreadRef stays null until the first baseline count after login, so logging in is silent.
  useEffect(() => {
  if (lastUnreadRef.current === null) return;
  if (unreadCount > lastUnreadRef.current) playNotificationSound();
  lastUnreadRef.current = unreadCount;
  }, [unreadCount]);
+
  useEffect(() => {
- if (!isAuthenticated) {
+ if (!isAuthenticated || !user?.id) {
  lastUnreadRef.current = null;
+ socketService.disconnectNamespace('/notifications');
+ socketService.disconnectNamespace('/messages');
  return;
  }
+
+ const notifSocket = socketService.connectNamespace(accessToken || null, '/notifications');
+ notifSocket.on('notification', (notification: any) => {
+ dispatch(addNotification(notification));
+ playNotificationSound();
+ });
+ notifSocket.on('unread-count', (payload: any) => {
+ const next = Number(payload?.count);
+ if (!Number.isFinite(next)) return;
+ if (lastUnreadRef.current === null) {
+ lastUnreadRef.current = next;
+ }
+ dispatch(setUnreadCount(next));
+ });
+
+ const msgSocket = socketService.connectNamespace(accessToken || null, '/messages');
+ msgSocket.on('new-message', (message: any) => {
+ dispatch(receiveMessage({ ...message, _currentUserId: user.id }));
+ if (message?.senderId && String(message.senderId) !== String(user.id)) {
+ playMessageSound();
+ }
+ });
+ msgSocket.on('new-conversation', (conversation: any) => {
+ dispatch(newConversation(conversation));
+ if (conversation?.createdById && String(conversation.createdById) !== String(user.id)) {
+ playMessageSound();
+ }
+ });
+
  const check = () => {
- if (document.visibilityState !== "visible") return;
  dispatch(fetchUnreadCount())
  .unwrap()
  .then((res: any) => {
- // Only the starting point is set here; later changes are handled by the effect above.
- if (lastUnreadRef.current === null) lastUnreadRef.current = Number(res?.count || 0);
+ const count = Number(res?.count ?? 0);
+ if (lastUnreadRef.current === null) {
+ lastUnreadRef.current = count;
+ }
  })
  .catch(() => undefined);
  };
@@ -276,8 +311,10 @@ function AppContent() {
  return () => {
  window.clearInterval(timer);
  document.removeEventListener("visibilitychange", check);
+ socketService.disconnectNamespace('/notifications');
+ socketService.disconnectNamespace('/messages');
  };
- }, [isAuthenticated, dispatch]);
+ }, [isAuthenticated, user?.id, accessToken, dispatch]);
 
  // Sync auth state across multiple browser tabs
  useEffect(() => {

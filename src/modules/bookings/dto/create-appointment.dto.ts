@@ -7,6 +7,7 @@ import {
   IsUUID,
   IsObject,
   IsBoolean,
+  Min,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
@@ -79,6 +80,12 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsNumber()
   advancePaymentAmount?: number;
+
+  @ApiProperty({ example: 120, required: false, description: 'Staff-only custom total price for manual bookings' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  totalAmount?: number;
 
   @ApiProperty({ required: false })
   @IsOptional()

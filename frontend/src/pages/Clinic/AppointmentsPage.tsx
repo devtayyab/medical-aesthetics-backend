@@ -351,6 +351,7 @@ const AppointmentsPage: React.FC = () => {
  <AppointmentDetailModal
  appointment={selectedAppointment}
  onClose={() => setShowDetailModal(false)}
+ onUpdated={refreshAppointments}
  />
  )}
 

@@ -68,6 +68,8 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
     providers,
     selectedService,
     setSelectedService,
+    customPrice,
+    setCustomPrice,
     selectedProvider,
     setSelectedProvider,
     selectedDate,
@@ -209,6 +211,48 @@ const ClinicBookingModal: React.FC<ClinicBookingModalProps> = ({
  ))}
  </select>
  </div>
+ {selectedService && (() => {
+   const svc = services.find((s) => s.id === selectedService);
+   const catalogPrice = Number(svc?.price || 0);
+   const parsed = customPrice.trim() !== '' ? Number(customPrice) : null;
+   const isCustom = parsed !== null && Number.isFinite(parsed) && Math.abs(parsed - catalogPrice) > 0.005;
+   return (
+     <div className="space-y-1 p-3 bg-emerald-50/60 border border-emerald-200 rounded-lg">
+       <div className="flex items-center justify-between gap-2">
+         <label className="text-xs font-bold text-emerald-900 uppercase">
+           {t('Τιμή ραντεβού (€)', 'Appointment Price (€)')}
+         </label>
+         {isCustom && (
+           <button
+             type="button"
+             onClick={() => setCustomPrice(String(catalogPrice))}
+             className="text-[11px] font-bold text-blue-600 hover:text-blue-800 underline"
+           >
+             {t(`Επαναφορά (€${catalogPrice.toFixed(2)})`, `Reset (€${catalogPrice.toFixed(2)})`)}
+           </button>
+         )}
+       </div>
+       <div className="relative">
+         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-emerald-700">€</span>
+         <input
+           type="number"
+           min={0}
+           step={0.01}
+           value={customPrice}
+           onChange={(e) => setCustomPrice(e.target.value)}
+           placeholder={catalogPrice.toFixed(2)}
+           className="w-full pl-8 pr-4 py-2 border border-emerald-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-white font-bold text-gray-900"
+         />
+       </div>
+       <p className="text-[11px] text-gray-500">
+         {t(
+           `Τιμή καταλόγου: €${catalogPrice.toFixed(2)} — Αλλάξτε αν έχετε συμφωνήσει διαφορετική τιμή.`,
+           `Catalog price: €${catalogPrice.toFixed(2)} — Change if you agreed on a different price.`,
+         )}
+       </p>
+     </div>
+   );
+ })()}
  <div className="space-y-1">
  <label className="text-xs font-bold text-gray-500 uppercase">{t('Προτιμώμενο μέλος προσωπικού (προαιρετικό)', 'Prefer Staff member (Optional)')}</label>
  <select

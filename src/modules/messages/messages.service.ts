@@ -70,6 +70,7 @@ export class MessagesService {
         // password hashes and tokens; send them without personal or credential fields.
         this.gateway.notifyParticipants(participantIds, 'new-conversation', result && {
             ...result,
+            createdById: userId,
             participants: (result.participants || []).map((p) => ({ ...p, user: stripUserPersonalData(p.user) })),
         });
 

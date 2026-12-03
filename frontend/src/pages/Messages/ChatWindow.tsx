@@ -203,18 +203,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId, onBack }
       {user && user.role !== 'client' ? (
         <div className="shrink-0 p-3 sm:p-4 bg-white/40 backdrop-blur-md border-t border-white/45 relative z-30">
           <form onSubmit={handleSend} className="flex items-center gap-2 max-w-5xl mx-auto">
-            <div className="flex-1 relative group">
+            <div className="flex-1 min-w-0 flex items-center gap-2 h-11 sm:h-12 pl-4 pr-1.5 bg-white/50 border border-white/70 rounded-2xl focus-within:border-[#CBFF38] focus-within:bg-white/80 transition-all shadow-xs">
               <input
                 type="text"
                 placeholder={isGreek ? "Πληκτρολογήστε μήνυμα..." : "Type a message..."}
-                className="w-full h-11 sm:h-12 pl-4 pr-24 bg-white/50 border border-white/70 rounded-2xl text-xs sm:text-sm font-medium text-gray-900 focus:outline-none focus:border-[#CBFF38] focus:bg-white/80 transition-all shadow-xs placeholder:text-gray-400"
+                className="flex-1 min-w-0 h-full bg-transparent text-xs sm:text-sm font-medium text-gray-900 focus:outline-none placeholder:text-gray-400"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
               />
               <button
                 type="submit"
                 disabled={!content.trim()}
-                className={`absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 font-black uppercase text-[10px] tracking-wider cursor-pointer ${
+                className={`shrink-0 h-8 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 font-black uppercase text-[10px] tracking-wider cursor-pointer ${
                   content.trim()
                     ? 'bg-[#CBFF38] text-black shadow-md hover:bg-[#b8f020]'
                     : 'bg-gray-200 text-gray-400 opacity-50 pointer-events-none'

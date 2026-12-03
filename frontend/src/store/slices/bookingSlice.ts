@@ -64,6 +64,7 @@ export const createAppointment = createAsyncThunk(
  notes?: string;
  paymentMethod?: string;
  advancePaymentAmount?: number;
+ totalAmount?: number;
  holdId?: string;
  clientDetails?: {
  fullName: string;

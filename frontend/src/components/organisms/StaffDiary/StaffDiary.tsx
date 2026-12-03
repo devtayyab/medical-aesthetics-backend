@@ -538,7 +538,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
     };
 
     const calculateAptTotal = (apt: any) => {
-        if (apt.totalAmount != null && !isNaN(parseFloat(apt.totalAmount)) && parseFloat(apt.totalAmount) > 0) {
+        if (apt.totalAmount != null && !isNaN(parseFloat(apt.totalAmount)) && parseFloat(apt.totalAmount) >= 0) {
             return parseFloat(apt.totalAmount);
         }
         let total = parseFloat(apt.service?.price) || 0;

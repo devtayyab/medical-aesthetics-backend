@@ -191,6 +191,8 @@ export class BookingsController {
         delete payload.appointmentSource;
         delete payload.disableNotifications;
         delete payload.sendInvitation;
+        // Only staff may override the appointment price; client bookings always use catalog service pricing.
+        delete payload.totalAmount;
       }
       // A logged-in client always books for themselves, never under another client's account.
       if (caller && String(caller.role || '').toLowerCase() === UserRole.CLIENT) {
@@ -376,7 +378,13 @@ export class BookingsController {
     if (body.serviceId !== undefined) updateData.serviceId = body.serviceId || null;
     if (body.notes !== undefined) updateData.notes = body.notes;
     if (body.disableNotifications !== undefined) updateData.disableNotifications = Boolean(body.disableNotifications);
-    if (body.totalAmount !== undefined) updateData.totalAmount = body.totalAmount;
+    if (body.totalAmount !== undefined) {
+      const parsedTotal = Number(body.totalAmount);
+      if (!Number.isFinite(parsedTotal) || parsedTotal < 0) {
+        throw new BadRequestException('Invalid appointment price');
+      }
+      updateData.totalAmount = parsedTotal;
+    }
     if (body.additionalServiceIds !== undefined) updateData.additionalServiceIds = body.additionalServiceIds;
     if (body.representativeId !== undefined) updateData.representativeId = body.representativeId || null;
     if (body.bookedById !== undefined) updateData.bookedById = body.bookedById || null;

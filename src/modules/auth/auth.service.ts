@@ -431,7 +431,7 @@ export class AuthService {
           requiresVerification: true,
           claimedExistingAccount: true,
           email,
-          message: "You already have an account with us. We sent you an email with a link to set your password.",
+          message: "Έχετε ήδη λογαριασμό. Σας στείλαμε email για να ορίσετε κωδικό.",
         };
       }
       throw new ConflictException("User with this email already exists");

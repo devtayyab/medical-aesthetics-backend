@@ -99,6 +99,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
   const { checkConflict } = useConflictDetection(appointments, blockedSlots);
 
+  // Editable agreed appointment price (totalAmount). Stored as string so staff can freely clear/edit (incl. 0).
+  const [agreedPrice, setAgreedPrice] = useState<string>('');
+
   // Form state
   const effectiveUserId = user?.id || currentUserId || '';
 
@@ -157,13 +160,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         ? `${apt.client.firstName} ${apt.client.lastName || ''}`.trim()
         : apt.clientDetails?.fullName || '';
 
-      // Calculate total amount = primary service + all additional services
+      // Calculate total amount = explicit appointment totalAmount (including €0), else primary + additional services
       const primaryPrice = parseFloat(String(apt.service?.price || 0));
       const additionalServicesTotal = (apt.additionalServices || [])
         .reduce((sum: number, s: any) => sum + parseFloat(String(s.price || 0)), 0);
-      const serviceAmount = apt.totalAmount
+      const serviceAmount = apt.totalAmount != null && !Number.isNaN(parseFloat(String(apt.totalAmount)))
         ? parseFloat(String(apt.totalAmount))
-        : primaryPrice + additionalServicesTotal || parseFloat(String(apt.amount || 0));
+        : (primaryPrice + additionalServicesTotal || parseFloat(String(apt.amount || 0)));
+      setAgreedPrice(String(serviceAmount));
 
       const paid = parseFloat(String(apt.amountPaid || 0));
 
@@ -269,6 +273,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         clinicName: resolvedClinicName,
       });
       setSelectedPatient(null);
+      setAgreedPrice('');
       setAvailableSlots([]);
       if (!resolvedClinicId) {
         setAvailableServices([]);
@@ -458,6 +463,23 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     return () => clearTimeout(timer);
   }, [patientSearch, user?.role, form.clinicId]);
 
+  const catalogPrice = useMemo(() => {
+    const ids = Array.from(new Set([form.serviceId, ...(form.additionalServiceIds || [])].filter(Boolean)));
+    if (ids.length === 0) return 0;
+    if (availableServices.length > 0) {
+      return ids.reduce((sum, id) => {
+        const svc = availableServices.find(s => s.id === id);
+        return sum + (svc ? (parseFloat(String(svc.price || '0')) || 0) : 0);
+      }, 0);
+    }
+    if (mode === 'edit' && existingAppointment) {
+      const p = parseFloat(String(existingAppointment.service?.price || 0));
+      const add = (existingAppointment.additionalServices || []).reduce((s: number, x: any) => s + parseFloat(String(x.price || 0)), 0);
+      return p + add;
+    }
+    return 0;
+  }, [form.serviceId, form.additionalServiceIds, availableServices, mode, existingAppointment]);
+
   const handleServicesChange = (rawSelectedIds: string[]) => {
     // De-duplicate so the same service can't be counted twice (as primary + additional),
     // which would double the amount and duration and send a duplicate id to the API.
@@ -472,6 +494,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         amount: 0,
         durationMinutes: 60,
       }));
+      setAgreedPrice('');
       return;
     }
 
@@ -501,6 +524,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       amount: totalAmount,
       durationMinutes: totalDuration,
     }));
+    setAgreedPrice(String(totalAmount));
   };
 
   // Auto-populate default duration from selected services ONLY when duration is not set yet (create mode).
@@ -578,6 +602,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     }));
     setAvailableServices([]);
     setAvailableSlots([]);
+    setAgreedPrice('');
   };
 
   const selectPatient = (patient: any) => {
@@ -701,6 +726,12 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       cancellationReason = answer.trim();
     }
     if (!validateAndCheckConflict()) return;
+    const trimmedPrice = agreedPrice.trim();
+    const parsedAgreedPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
+    if (parsedAgreedPrice !== undefined && (!Number.isFinite(parsedAgreedPrice) || parsedAgreedPrice < 0)) {
+      toast.error(isGreek ? 'Παρακαλούμε εισάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).' : 'Please enter a valid price (€0 or higher).');
+      return;
+    }
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setIsSubmitting(true);
@@ -728,6 +759,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           notes: form.notes,
           disableNotifications: Boolean(form.disableNotifications),
           sendInvitation: Boolean(form.sendInvitation && !form.disableNotifications && !/^\s*(απ[όο]|from)\s+fresha\b/i.test(form.notes || '')),
+          ...(parsedAgreedPrice !== undefined ? { totalAmount: parsedAgreedPrice } : {}),
         };
 
         if (form.isNewPatient && form.newPatientDetails) {
@@ -751,6 +783,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           bookedById: form.salesPersonId || undefined,
           notes: form.notes,
           disableNotifications: Boolean(form.disableNotifications),
+          ...(parsedAgreedPrice !== undefined ? { totalAmount: parsedAgreedPrice } : {}),
         });
         // Update status separately if changed
         const finalStatus = targetStatus;
@@ -829,6 +862,40 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     }
   };
 
+  // What the client has already paid for this appointment (payments + gift card).
+  const paidSoFar = paymentSummary
+    ? Number(paymentSummary.paid || 0) + Number((paymentSummary as any).giftCardRedeemed || 0)
+    : Number(existingAppointment?.amountPaid || 0);
+
+  // Changing the appointment price also changes what is still to be collected, so the payment
+  // box never keeps asking for the old price.
+  const changeAgreedPrice = (value: string) => {
+    setAgreedPrice(value);
+    const price = value.trim() !== '' ? Number(value) : NaN;
+    if (mode === 'edit' && Number.isFinite(price) && price >= 0) {
+      setForm(prev => ({ ...prev, amount: Math.max(0, Math.round((price - paidSoFar) * 100) / 100) }));
+    }
+  };
+
+  // A price typed in "Appointment Price" is saved before a payment is recorded: otherwise the
+  // payment would be booked against the old price and leave a false unpaid balance.
+  const savePriceBeforePayment = async (): Promise<boolean> => {
+    if (!existingAppointment) return false;
+    const trimmed = agreedPrice.trim();
+    if (trimmed === '') return true;
+    const price = Number(trimmed);
+    if (!Number.isFinite(price) || price < 0) {
+      toast.error(isGreek ? 'Παρακαλούμε εισάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).' : 'Please enter a valid price (€0 or higher).');
+      return false;
+    }
+    const savedRaw = paymentSummary ? paymentSummary.total : existingAppointment.totalAmount;
+    const saved = savedRaw != null ? Number(savedRaw) : NaN;
+    if (Number.isFinite(saved) && Math.abs(saved - price) < 0.005) return true;
+    await bookingAPI.updateAppointment(existingAppointment.id, { totalAmount: price });
+    existingAppointment.totalAmount = price as any;
+    return true;
+  };
+
   const handlePayCard = async () => {
     if (isCompleted) return;
     if (!existingAppointment) return;
@@ -839,6 +906,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         toast.error(isGreek ? 'Η πληρωμή καταχωρείται από την ώρα έναρξης του ραντεβού.' : 'Payments can be recorded from the appointment start time.');
         return;
       }
+      if (!(await savePriceBeforePayment())) return;
       await bookingAPI.recordPayment(existingAppointment.id, {
         amount: chargeAmount,
         method: 'card',
@@ -867,6 +935,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         toast.error(isGreek ? 'Η πληρωμή καταχωρείται από την ώρα έναρξης του ραντεβού.' : 'Payments can be recorded from the appointment start time.');
         return;
       }
+      if (!(await savePriceBeforePayment())) return;
       await bookingAPI.recordPayment(existingAppointment.id, {
         amount: chargeAmount,
         method: 'cash',
@@ -1171,6 +1240,57 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Editable Agreed Price (€) — works for both new manual bookings and editing existing appointments */}
+            {form.serviceId && (() => {
+              const priceLocked = isCompleted || (mode === 'edit' && form.paymentStatus === 'PAID' && !isAdmin);
+              const numericAgreed = agreedPrice.trim() !== '' ? Number(agreedPrice) : null;
+              const isOverridden = numericAgreed !== null && Number.isFinite(numericAgreed) && Math.abs(numericAgreed - catalogPrice) > 0.005;
+              return (
+                <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-black text-emerald-900 uppercase tracking-wide flex items-center gap-1.5">
+                      <Banknote className="w-3.5 h-3.5 text-emerald-600" />
+                      {isGreek ? 'Τιμή ραντεβού (€)' : 'Appointment Price (€)'}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {isOverridden && (
+                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                          {isGreek ? 'Προσαρμοσμένη' : 'Custom'}
+                        </span>
+                      )}
+                      {isOverridden && !priceLocked && (
+                        <button
+                          type="button"
+                          onClick={() => changeAgreedPrice(String(catalogPrice))}
+                          className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                        >
+                          {isGreek ? `Επαναφορά (€${catalogPrice.toFixed(2)})` : `Reset (€${catalogPrice.toFixed(2)})`}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-emerald-700">€</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.01}
+                      disabled={priceLocked}
+                      value={agreedPrice}
+                      onChange={(e) => changeAgreedPrice(e.target.value)}
+                      placeholder={catalogPrice.toFixed(2)}
+                      className="w-full pl-8 pr-3 py-2 bg-white border border-emerald-300 rounded-lg text-[14px] font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:bg-slate-100 disabled:text-slate-500"
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    {isGreek
+                      ? `Τιμή καταλόγου: €${catalogPrice.toFixed(2)} — Μπορείτε να ορίσετε τη συμφωνημένη τιμή για αυτό το ραντεβού.`
+                      : `Catalog price: €${catalogPrice.toFixed(2)} — You can set the agreed price for this appointment.`}
+                  </p>
+                </div>
+              );
+            })()}
 
             {/* Assigned Staff Member / Υπεύθυνος ραντεβού */}
             {(() => {
@@ -1561,11 +1681,19 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               const primaryP = parseFloat(String(primarySvc?.price || 0));
               const addTotal = additionalSvcs.reduce((s: number, x: any) => s + parseFloat(String(x.price || 0)), 0);
               const grandTotal = primaryP + addTotal;
+              const savedTotal = existingAppointment.totalAmount != null && !Number.isNaN(parseFloat(String(existingAppointment.totalAmount)))
+                ? parseFloat(String(existingAppointment.totalAmount))
+                : grandTotal;
               return (
                 <div className="mb-3 rounded-xl border border-slate-200 overflow-hidden">
                   <div className="bg-slate-50 px-3 py-2 border-b border-slate-100 flex items-center justify-between">
                     <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Services</span>
-                    <span className="text-[11px] font-black text-emerald-600">Total: €{grandTotal.toFixed(2)}</span>
+                    <span className="text-[11px] font-black text-emerald-600">
+                      Total: €{savedTotal.toFixed(2)}
+                      {Math.abs(savedTotal - grandTotal) > 0.005 && (
+                        <span className="ml-1.5 text-[10px] font-semibold text-slate-400 line-through">€{grandTotal.toFixed(2)}</span>
+                      )}
+                    </span>
                   </div>
                   <div className="divide-y divide-slate-100">
                     {primarySvc && (

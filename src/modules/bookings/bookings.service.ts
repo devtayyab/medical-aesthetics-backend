@@ -532,11 +532,18 @@ export class BookingsService {
         isFreshaNotes,
     };
 
-    // Auto-set totalAmount based on all selected services if not already provided
+    // Auto-set totalAmount based on all selected services unless staff explicitly provided a price (including €0)
     const allIds = [createAppointmentDto.serviceId, ...(createAppointmentDto.additionalServiceIds || [])];
     const services = await this.servicesRepository.find({ where: { id: In(allIds) }, relations: ['treatment'] });
     
-    if (!appointmentData.totalAmount) {
+    const hasExplicitTotal =
+      appointmentData.totalAmount !== undefined &&
+      appointmentData.totalAmount !== null &&
+      Number.isFinite(Number(appointmentData.totalAmount)) &&
+      Number(appointmentData.totalAmount) >= 0;
+    if (hasExplicitTotal) {
+      appointmentData.totalAmount = Number(appointmentData.totalAmount);
+    } else {
       const totalPrice = services.reduce((sum, s) => sum + Number(s.price), 0);
       appointmentData.totalAmount = totalPrice;
     }
@@ -1414,6 +1421,18 @@ export class BookingsService {
         excludeAppointmentId: id,
         actorRole: actor?.role,
       });
+    }
+
+    // A lower price is fine, but never below what the client has already paid: that money would
+    // otherwise sit on the appointment with no price to belong to (a refund is the way to give it back).
+    if (updateData.totalAmount !== undefined && Number(updateData.totalAmount) < old.totalAmount) {
+      const summary = await this.financialService.getAppointmentPaymentSummary(id);
+      const alreadyPaid = Math.round((Number(summary.paid || 0) + Number(summary.giftCardRedeemed || 0)) * 100) / 100;
+      if (Number(updateData.totalAmount) < alreadyPaid - 0.005) {
+        throw new BadRequestException(
+          `Η τιμή δεν μπορεί να είναι μικρότερη από το ποσό που έχει ήδη πληρωθεί (€${alreadyPaid.toFixed(2)}). / The price cannot be lower than the amount already paid (€${alreadyPaid.toFixed(2)}).`,
+        );
+      }
     }
 
     const payload: any = { ...updateData };

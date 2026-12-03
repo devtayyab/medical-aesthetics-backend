@@ -34,7 +34,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
   server: Server;
 
   private readonly logger = new Logger(NotificationsGateway.name);
-  private connectedClients: Map<string, string> = new Map(); // userId -> socketId
+  private connectedClients: Map<string, Set<string>> = new Map(); // userId -> Set<socketId>
 
   constructor(
     private jwtService: JwtService,
@@ -65,8 +65,10 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       }
       client.userId = payload.sub;
       
-      // Store connection
-      this.connectedClients.set(client.userId, client.id);
+      // Store connection (multi-tab safe: keep a set of socket ids per user)
+      const userSockets = this.connectedClients.get(client.userId) || new Set<string>();
+      userSockets.add(client.id);
+      this.connectedClients.set(client.userId, userSockets);
       
       // Join user-specific room
       await client.join(`user:${client.userId}`);
@@ -84,7 +86,13 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
 
   async handleDisconnect(client: AuthenticatedSocket) {
     if (client.userId) {
-      this.connectedClients.delete(client.userId);
+      const userSockets = this.connectedClients.get(client.userId);
+      if (userSockets) {
+        userSockets.delete(client.id);
+        if (userSockets.size === 0) {
+          this.connectedClients.delete(client.userId);
+        }
+      }
       this.logger.log(`Client ${client.id} disconnected (user ${client.userId})`);
     }
   }
@@ -105,8 +113,8 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
 
   // Method to send notification to specific user
   async sendToUser(userId: string, notification: any) {
-    const socketId = this.connectedClients.get(userId);
-    if (socketId) {
+    const userSockets = this.connectedClients.get(userId);
+    if (userSockets && userSockets.size > 0 && this.server) {
       this.server.to(`user:${userId}`).emit('notification', notification);
       
       // Update unread count

@@ -43,6 +43,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
  date: format(initialDate || new Date(), 'yyyy-MM-dd'),
  time: '10:00',
  endTime: '',
+ price: '',
  notes: '',
  });
 
@@ -102,6 +103,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
  endDateTimeObj = customEnd;
  }
 
+ const trimmedPrice = String(formData.price || '').trim();
+ const parsedPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
+ if (parsedPrice !== undefined && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) {
+ toast.error('Please enter a valid price (€0 or higher)');
+ return;
+ }
+
  try {
  await dispatch(createAppointment({
  clinicId: formData.clinicId,
@@ -111,6 +119,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
  startTime: startDateTimeObj.toISOString(),
  endTime: endDateTimeObj.toISOString(),
  notes: formData.notes,
+ ...(parsedPrice !== undefined ? { totalAmount: parsedPrice } : {}),
  })).unwrap();
 
  onClose();
@@ -198,17 +207,39 @@ export const BookingModal: React.FC<BookingModalProps> = ({
  required
  disabled={!formData.clinicId}
  value={formData.serviceId}
- onChange={e => setFormData({ ...formData, serviceId: e.target.value })}
+ onChange={e => {
+ const nextId = e.target.value;
+ const svc = services.find(s => s.id === nextId);
+ setFormData({ ...formData, serviceId: nextId, price: svc?.price != null ? String(svc.price) : '' });
+ }}
  className="w-full h-10 px-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm disabled:bg-gray-50 disabled:text-gray-400"
  >
  <option value="">Select service...</option>
  {services.map(service => (
  <option key={service.id} value={service.id}>
- {service.name} ({service.durationMinutes} min) - ${service.price}
+ {service.name} ({service.durationMinutes} min) - €{service.price}
  </option>
  ))}
  </select>
  </div>
+
+ {/* Agreed Price (€) */}
+ {formData.serviceId && (
+ <div className="space-y-1.5">
+ <label className="text-sm font-semibold text-emerald-800">Appointment Price (€)</label>
+ <div className="relative">
+ <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-emerald-700">€</span>
+ <input
+ type="number"
+ min={0}
+ step={0.01}
+ value={formData.price}
+ onChange={e => setFormData({ ...formData, price: e.target.value })}
+ className="w-full h-10 pl-8 pr-3 border border-emerald-300 bg-emerald-50/40 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-sm font-bold"
+ />
+ </div>
+ </div>
+ )}
 
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
  {/* Date */}

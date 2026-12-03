@@ -114,7 +114,6 @@ export const Register: React.FC = () => {
  const [verificationStep, setVerificationStep] = useState(false);
  const [claimedExistingAccount, setClaimedExistingAccount] = useState(false);
  const [registeredEmail, setRegisteredEmail] = useState("");
- const [verificationMessage, setVerificationMessage] = useState("");
  const [resendInfo, setResendInfo] = useState("");
 
  // Keep the page she came from (e.g. the booking) through registration and verification.
@@ -193,14 +192,18 @@ export const Register: React.FC = () => {
 
  const result = await dispatch(register(userData)).unwrap();
  setRegisteredEmail(result?.email || email.trim());
- setClaimedExistingAccount(!!result?.claimedExistingAccount);
- setVerificationMessage(result?.message || "");
+ const isClaimed = !!result?.claimedExistingAccount;
+ setClaimedExistingAccount(isClaimed);
  setVerificationStep(true);
  window.scrollTo({ top: 0, behavior: "smooth" });
  toast.success(
- isGreek
+ isClaimed
+ ? (isGreek
+ ? "Έχετε ήδη λογαριασμό. Σας στείλαμε email για να ορίσετε κωδικό."
+ : "You already have an account with us. We sent you an email with a link to set your password.")
+ : (isGreek
  ? "Η εγγραφή σας ολοκληρώθηκε επιτυχώς! Ελέγξτε το email σας για επιβεβαίωση."
- : "Registration successful! Please check your email to verify your account."
+ : "Registration successful! Please check your email to verify your account.")
  );
  } catch (err: any) {
  const msg = typeof err === "string" ? err : err?.message || (isGreek ? "Η εγγραφή απέτυχε. Δοκιμάστε ξανά." : "Registration failed. Please try again.");
@@ -268,8 +271,8 @@ export const Register: React.FC = () => {
  >
  {claimedExistingAccount
  ? (isGreek
- ? "Έχετε ήδη λογαριασμό μαζί μας! Σας στείλαμε email για ορισμό κωδικού."
- : "You already have an account with us! We sent you an email to set your password.")
+ ? "Έχετε ήδη λογαριασμό. Σας στείλαμε email για να ορίσετε κωδικό."
+ : "You already have an account with us. We sent you an email with a link to set your password.")
  : (isGreek
  ? "Η εγγραφή σας ολοκληρώθηκε επιτυχώς!"
  : "Your registration was successful!")}
@@ -279,7 +282,7 @@ export const Register: React.FC = () => {
  </h2>
  <p style={{ textAlign: "center", color: "#4b5563", marginBottom: 16, fontSize: 14, lineHeight: 1.6 }}>
  {claimedExistingAccount
- ? (isGreek ? "Στείλαμε σύνδεσμο ορισμού κωδικού στο:" : (verificationMessage || "We sent a set-password link to:"))
+ ? (isGreek ? "Στείλαμε σύνδεσμο ορισμού κωδικού στο:" : "We sent a set-password link to:")
  : (isGreek ? "Στείλαμε σύνδεσμο επιβεβαίωσης στο:" : "We sent a verification link to:")}
  <br />
  <strong style={{ color: "#111827" }}>{registeredEmail}</strong>

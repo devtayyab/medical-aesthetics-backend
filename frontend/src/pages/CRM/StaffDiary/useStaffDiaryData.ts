@@ -231,9 +231,9 @@ export function useStaffDiaryData({ viewDate, viewMode, filters }: UseStaffDiary
         0
       );
       const total =
-        parseFloat(String(apt.totalAmount || 0)) ||
-        (primaryPrice + additionalServicesTotal) ||
-        parseFloat(String(apt.amount || 0));
+        apt.totalAmount != null && !Number.isNaN(parseFloat(String(apt.totalAmount)))
+          ? parseFloat(String(apt.totalAmount))
+          : ((primaryPrice + additionalServicesTotal) || parseFloat(String(apt.amount || 0)));
 
       const paid =
         parseFloat(String(apt.amountPaid || 0)) ||

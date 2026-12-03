@@ -115,31 +115,32 @@ const messagesSlice = createSlice({
  if (conv) conv.unreadCount = 0;
  }
  },
- receiveMessage: (state, action: PayloadAction<Message>) => {
- if (state.activeConversationId === action.payload.conversationId) {
- state.activeConversationMessages.push(action.payload);
+ receiveMessage: (state, action: PayloadAction<Message & { _currentUserId?: string }>) => {
+ const { _currentUserId, ...msg } = action.payload as any;
+ const isOwn = _currentUserId && String(msg.senderId) === String(_currentUserId);
+ if (state.activeConversationId === msg.conversationId) {
+ const exists = state.activeConversationMessages.some(m => m.id === msg.id);
+ if (!exists) {
+ state.activeConversationMessages.push(msg);
+ }
  }
 
  // Update last message in conversation list
- const conv = state.conversations.find(c => c.id === action.payload.conversationId);
+ const conv = state.conversations.find(c => c.id === msg.conversationId);
  if (conv) {
- conv.lastMessage = action.payload;
- conv.updatedAt = action.payload.createdAt;
+ conv.lastMessage = msg;
+ conv.updatedAt = msg.createdAt;
 
- // Increment unread count if not active
- if (state.activeConversationId !== action.payload.conversationId) {
+ // Increment unread count if not active and not sent by current user
+ if (state.activeConversationId !== msg.conversationId && !isOwn) {
  conv.unreadCount = (conv.unreadCount || 0) + 1;
  }
 
  // Move to top
  state.conversations = [
  conv,
- ...state.conversations.filter(c => c.id !== action.payload.conversationId)
+ ...state.conversations.filter(c => c.id !== msg.conversationId)
  ];
- } else {
- // If conversation doesn't exist in list (e.g., new one started by someone else), fetch it or handle 'newConversation' event separately.
- // Assuming 'newConversation' event handles the addition, but if message arrives first?
- // For now, rely on newConversation event.
  }
  },
  newConversation: (state, action: PayloadAction<Conversation>) => {
