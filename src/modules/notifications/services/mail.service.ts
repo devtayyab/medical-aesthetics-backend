@@ -186,11 +186,14 @@ export class MailService {
     );
   }
 
-  /** Plain text (with blank-line paragraphs) to simple HTML paragraphs. */
+  /** Plain text (with blank-line paragraphs) to simple HTML paragraphs with inline mobile-safe styles. */
   textToHtml(text: string): string {
     return String(text || '')
       .split(/\n{2,}/)
-      .map((p) => `<p>${MailService.linkifyMaps(escapeHtml(p)).replace(/\n/g, '<br>')}</p>`)
+      .map(
+        (p) =>
+          `<p style="font-size: 14px; line-height: 1.6; color: #475569; margin: 0 0 16px; overflow-wrap: break-word; word-wrap: break-word;">${MailService.linkifyMaps(escapeHtml(p)).replace(/\n/g, '<br>')}</p>`,
+      )
       .join('\n');
   }
 
@@ -212,8 +215,8 @@ export class MailService {
 
   /** The call-to-action button, with the plain link under it for clients that block buttons. */
   private buttonHtml(button: { url: string; label: string }): string {
-    return `<div class="btn-wrap"><a href="${escapeHtml(button.url)}" class="btn" target="_blank">${escapeHtml(button.label)}</a></div>
-         <p style="font-size: 12px; color: #64748b;">Αν το κουμπί δεν λειτουργεί, αντιγράψτε τον σύνδεσμο στον browser σας:<br><a href="${escapeHtml(button.url)}" style="color: #3b82f6; word-break: break-all;">${escapeHtml(button.url)}</a></p>`;
+    return `<div class="btn-wrap" style="text-align: center; margin: 24px 0;"><a href="${escapeHtml(button.url)}" class="btn" target="_blank" style="display: inline-block; background-color: #0f172a; color: #CBFF38; text-decoration: none; padding: 14px 28px; font-size: 13px; font-weight: 800; border-radius: 12px; letter-spacing: 0.5px;">${escapeHtml(button.label)}</a></div>
+         <p style="font-size: 12px; line-height: 1.5; color: #64748b; margin: 0 0 16px; overflow-wrap: break-word; word-wrap: break-word;">Αν το κουμπί δεν λειτουργεί, αντιγράψτε τον σύνδεσμο στον browser σας:<br><a href="${escapeHtml(button.url)}" style="color: #3b82f6; word-break: break-all;">${escapeHtml(button.url)}</a></p>`;
   }
 
   /**
@@ -232,7 +235,7 @@ export class MailService {
     );
   }
 
-  /** Shared branded layout for every outgoing email. */
+  /** Shared branded layout for every outgoing email (email-client safe table wrapper + inline styles). */
   renderLayout(heading: string, bodyHtml: string, button?: { url: string; label: string }): string {
     const buttonHtml = button ? this.buttonHtml(button) : '';
 
@@ -241,31 +244,44 @@ export class MailService {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px; color: #1e293b; }
-    .container { max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0; }
-    .header { background: #0f172a; padding: 28px 24px; text-align: center; }
-    .logo { color: #CBFF38; font-size: 22px; font-weight: 900; letter-spacing: 2px; margin: 0; }
-    .content { padding: 32px; }
-    h1 { font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 16px; }
-    p { font-size: 14px; line-height: 1.6; color: #475569; margin: 0 0 16px; }
-    .btn-wrap { text-align: center; margin: 28px 0; }
-    .btn { display: inline-block; background-color: #0f172a; color: #CBFF38 !important; text-decoration: none; padding: 14px 32px; font-size: 13px; font-weight: 800; border-radius: 12px; letter-spacing: 1px; }
-    .footer { background: #f8fafc; padding: 20px 24px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #f1f5f9; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 0; color: #1e293b; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    p { font-size: 14px; line-height: 1.6; color: #475569; margin: 0 0 16px; overflow-wrap: break-word; word-wrap: break-word; }
+    h1 { font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 16px; overflow-wrap: break-word; word-wrap: break-word; }
+    a { overflow-wrap: break-word; word-wrap: break-word; }
+    @media only screen and (max-width: 600px) {
+      .outer-pad { padding: 12px 8px !important; }
+      .content-pad { padding: 20px 16px !important; }
+    }
   </style>
 </head>
-<body>
-  <div class="container">
-    <div class="header"><img src="${escapeHtml(this.logoUrl())}" alt="${BRAND_FOOTER}" width="260" style="display:block; margin:0 auto; width:260px; max-width:80%; height:auto; border:0; color:#CBFF38; font-size:22px; font-weight:900;"></div>
-    <div class="content">
-      <h1>${escapeHtml(heading)}</h1>
-      ${bodyHtml}
-      ${buttonHtml}
-    </div>
-    <div class="footer">
-      <div>&copy; ${new Date().getFullYear()} ${BRAND_FOOTER} · info@beautydoctors.gr</div>
-    </div>
-  </div>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 0; color: #1e293b;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #f8fafc;">
+    <tr>
+      <td align="center" class="outer-pad" style="padding: 20px 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 560px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; border-collapse: separate;">
+          <tr>
+            <td align="center" style="background-color: #0f172a; padding: 24px 20px; border-radius: 16px 16px 0 0;">
+              <img src="${escapeHtml(this.logoUrl())}" alt="${BRAND_FOOTER}" width="240" style="display: block; margin: 0 auto; width: 240px; max-width: 80%; height: auto; border: 0; color: #CBFF38; font-size: 22px; font-weight: 900;">
+            </td>
+          </tr>
+          <tr>
+            <td class="content-pad" style="padding: 28px 24px; color: #1e293b; overflow-wrap: break-word; word-wrap: break-word;">
+              <h1 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 16px; line-height: 1.3; overflow-wrap: break-word; word-wrap: break-word;">${escapeHtml(heading)}</h1>
+              ${bodyHtml}
+              ${buttonHtml}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color: #f8fafc; padding: 18px 20px; font-size: 11px; color: #94a3b8; border-top: 1px solid #f1f5f9; border-radius: 0 0 16px 16px;">
+              &copy; ${new Date().getFullYear()} ${BRAND_FOOTER} · info@beautydoctors.gr
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
   }

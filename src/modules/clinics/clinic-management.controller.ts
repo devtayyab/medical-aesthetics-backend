@@ -314,16 +314,21 @@ export class ClinicManagementController {
     @Body() updateAppointmentStatusDto: UpdateAppointmentStatusDto,
     @Request() req,
   ) {
-    // Paid appointments stay locked for salespeople; only an admin can change them.
-    if (String(req.user?.role || '').toLowerCase() === UserRole.SALESPERSON) {
+    const normalizedStatus = this.bookingsService.normalizeStatus(updateAppointmentStatusDto.status);
+    // All staff accounts may complete or progress a paid appointment; only cancelling/deleting a
+    // paid appointment remains restricted to admins for salespeople.
+    if (
+      String(req.user?.role || '').toLowerCase() === UserRole.SALESPERSON &&
+      (normalizedStatus === AppointmentStatus.CANCELLED || normalizedStatus === AppointmentStatus.DELETED)
+    ) {
       const existing = await this.bookingsService.findById(id);
       if (Number(existing.amountPaid || 0) > 0) {
-        throw new ForbiddenException('This appointment is paid. Only an admin can change it.');
+        throw new ForbiddenException('This appointment is paid. Only an admin can cancel or delete it.');
       }
     }
     return this.bookingsService.updateAppointmentStatus(
       id,
-      updateAppointmentStatusDto.status as AppointmentStatus,
+      normalizedStatus,
       req.user.id,
       req.user.role,
       updateAppointmentStatusDto,
@@ -331,7 +336,7 @@ export class ClinicManagementController {
   }
 
   @Post('appointments/validate-gift-card')
-  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.SALESPERSON, UserRole.DOCTOR)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.SALESPERSON, UserRole.MANAGER, UserRole.DOCTOR)
   @ApiOperation({ summary: 'Validate a gift card for in-clinic redemption' })
   @ApiResponse({ status: 200, description: 'Gift card validated successfully' })
   async validateGiftCard(@Body() body: { code: string }) {
@@ -339,7 +344,7 @@ export class ClinicManagementController {
   }
 
   @Patch('appointments/:id/complete')
-  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.SALESPERSON, UserRole.DOCTOR)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.SALESPERSON, UserRole.MANAGER, UserRole.DOCTOR)
   @ApiOperation({ summary: 'Complete appointment with payment recording and completion report' })
   @ApiResponse({ status: 200, description: 'Appointment completed successfully' })
   async completeAppointment(
@@ -363,10 +368,11 @@ export class ClinicManagementController {
     },
     @Request() req,
   ) {
-    // Robustness: Map top-level fields to paymentData or completionReport if they are missing
+    // Robustness: Map top-level fields to paymentData or completionReport if they are missing.
+    // Use nullish coalescing (??) so €0 payments are preserved instead of falling back to totalAmount.
     const paymentData = body.paymentData || (body.paymentMethod ? {
       paymentMethod: body.paymentMethod,
-      amount: body.amountPaid || body.totalAmount || 0,
+      amount: body.amountPaid ?? body.totalAmount ?? 0,
     } : undefined);
 
 
@@ -513,7 +519,7 @@ export class ClinicManagementController {
 
   // Payment Recording
   @Post('appointments/:id/payment')
-  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.DOCTOR)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.DOCTOR, UserRole.SALESPERSON, UserRole.MANAGER)
   @ApiOperation({ summary: 'Record payment for appointment' })
   @ApiResponse({ status: 201, description: 'Payment recorded successfully' })
   async recordPayment(

@@ -24,15 +24,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ appointment, isOpe
 
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'gift_card'>('card');
   const [giftCardCode, setGiftCardCode] = useState('');
-  const [amountPaid, setAmountPaid] = useState<number>(remainingBalance || totalAmount);
+  const [amountPaid, setAmountPaid] = useState<number>(alreadyPaid > 0 ? remainingBalance : totalAmount);
 
-  // Update amount if appointment changes: ask only for remaining balance (QA #43)
+  // Update amount if appointment changes: ask only for remaining balance (QA #43), preserving €0 totals
   React.useEffect(() => {
     if (appointment) {
       const tot = Number(appointment.totalAmount ?? appointment.service?.price ?? 0);
       const paid = Number((appointment as any).amountPaid ?? 0);
       const bal = Math.max(0, Number((tot - paid).toFixed(2)));
-      setAmountPaid(bal > 0 ? bal : tot);
+      setAmountPaid(paid > 0 ? bal : tot);
     }
   }, [appointment]);
 
@@ -59,12 +59,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ appointment, isOpe
  }
 
  try {
+ const resolvedTotal = alreadyPaid > 0 ? Math.max(totalAmount, alreadyPaid + amountPaid) : amountPaid;
  await dispatch(completeAppointment({
  id: appointment.id,
  data: {
  paymentMethod,
- amountPaid,
- totalAmount: appointment.totalAmount || amountPaid,
+ amountPaid: alreadyPaid + amountPaid,
+ totalAmount: resolvedTotal,
  serviceExecuted: true
  }
  })).unwrap();

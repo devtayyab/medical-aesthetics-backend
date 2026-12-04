@@ -210,6 +210,9 @@ export class FinancialService {
         const counted = records.filter(r =>
             r.status === PaymentStatus.COMPLETED || r.status === PaymentStatus.REFUNDED || r.status === PaymentStatus.VOIDED,
         );
+        const hasCompletedPayment = records.some(r =>
+            r.status === PaymentStatus.COMPLETED && (r.type === PaymentType.PAYMENT || r.type === PaymentType.DEPOSIT),
+        );
         const paid = counted.reduce((sum, r) => {
             const sign = r.type === PaymentType.REFUND || r.type === PaymentType.VOID ? -1 : 1;
             return sum + sign * Number(r.amount || 0);
@@ -225,7 +228,7 @@ export class FinancialService {
             paid: Math.round(paid * 100) / 100,
             giftCardRedeemed: giftCard,
             balance,
-            isFullyPaid: total > 0 && balance <= 0,
+            isFullyPaid: (total > 0 && balance <= 0) || (total === 0 && balance <= 0 && hasCompletedPayment),
             payments: records.map(r => ({
                 id: r.id,
                 amount: Number(r.amount || 0),

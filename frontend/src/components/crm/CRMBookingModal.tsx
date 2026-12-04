@@ -530,7 +530,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  type="date" 
  value={selectedDate} 
  onChange={(e) => setSelectedDate(e.target.value)}
- min={format(new Date(), 'yyyy-MM-dd')}
+ min={initialAppointment ? undefined : format(new Date(), 'yyyy-MM-dd')}
  className="w-full h-10 px-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
  />
  </div>

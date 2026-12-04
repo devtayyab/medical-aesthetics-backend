@@ -77,6 +77,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     total: number;
     paid: number;
     balance: number;
+    giftCardRedeemed?: number;
+    isFullyPaid?: boolean;
     payments: Array<{ id: string; amount: number; method: string; type: string; status: string; createdAt: string }>;
   } | null>(null);
 
@@ -304,11 +306,16 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       if (sum) {
         const balance = Number(sum.balance || 0);
         const paid = Number(sum.paid || 0);
+        const totalNum = Number(sum.total || 0);
+        const hasCompletedPayment = Array.isArray(sum.payments) && sum.payments.some(
+          (p: any) => p.status === 'completed' && (p.type === 'payment' || p.type === 'deposit'),
+        );
+        const isFullyPaid = Boolean(sum.isFullyPaid) || (balance <= 0 && (paid > 0 || (totalNum === 0 && hasCompletedPayment)));
         setForm(prev => ({
           ...prev,
-          // Ask only for the open balance.
-          amount: balance > 0 ? balance : prev.amount,
-          paymentStatus: paid <= 0 ? 'UNPAID' : (balance > 0 ? 'PARTIALLY_PAID' : 'PAID'),
+          // Ask only for the open balance (or €0 when settled at €0).
+          amount: balance > 0 ? balance : (isFullyPaid ? paid : totalNum),
+          paymentStatus: isFullyPaid ? 'PAID' : (paid > 0 && balance > 0 ? 'PARTIALLY_PAID' : 'UNPAID'),
         }));
       }
     } catch {
@@ -516,12 +523,16 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
     if (totalDuration <= 0) totalDuration = 60;
 
+    const alreadyPaid = paymentSummary
+      ? Number(paymentSummary.paid || 0) + Number((paymentSummary as any).giftCardRedeemed || 0)
+      : Number(existingAppointment?.amountPaid || 0);
+
     setForm(prev => ({
       ...prev,
       serviceId: primaryId,
       additionalServiceIds: additionalIds,
       serviceName: primarySvc?.name || '',
-      amount: totalAmount,
+      amount: mode === 'edit' ? Math.max(0, Math.round((totalAmount - alreadyPaid) * 100) / 100) : totalAmount,
       durationMinutes: totalDuration,
     }));
     setAgreedPrice(String(totalAmount));
@@ -657,18 +668,31 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     const startUTC = createClinicUTCDateTime(localDate, form.startTime, tz);
     const endUTC = new Date(startUTC.getTime() + form.durationMinutes * 60000);
 
-    const conflictResult = checkConflict({
-      startTime: startUTC.toISOString(),
-      endTime: endUTC.toISOString(),
-      salesPersonId: form.salesPersonId,
-      clinicId: form.clinicId,
-      excludeAppointmentId: mode === 'edit' ? existingAppointment?.id : undefined,
-      treatmentRooms: clinic?.treatmentRooms,
-    });
+    // Settling an already-past appointment in place (replacing treatments / adjusting duration or price)
+    // should never be blocked by historical overlap warnings for any user role.
+    const existingStartMs = existingAppointment?.startTime ? new Date(existingAppointment.startTime).getTime() : NaN;
+    const isSettlingPastInPlace =
+      mode === 'edit' &&
+      existingAppointment != null &&
+      Number.isFinite(existingStartMs) &&
+      existingStartMs < Date.now() &&
+      Math.floor(startUTC.getTime() / 60000) === Math.floor(existingStartMs / 60000) &&
+      String(form.clinicId) === String(existingAppointment.clinicId);
 
-    if (conflictResult.hasConflict) {
-      setConflict(conflictResult);
-      return false;
+    if (!isSettlingPastInPlace) {
+      const conflictResult = checkConflict({
+        startTime: startUTC.toISOString(),
+        endTime: endUTC.toISOString(),
+        salesPersonId: form.salesPersonId,
+        clinicId: form.clinicId,
+        excludeAppointmentId: mode === 'edit' ? existingAppointment?.id : undefined,
+        treatmentRooms: clinic?.treatmentRooms,
+      });
+
+      if (conflictResult.hasConflict) {
+        setConflict(conflictResult);
+        return false;
+      }
     }
     setConflict(null);
     return true;
@@ -877,22 +901,53 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     }
   };
 
-  // A price typed in "Appointment Price" is saved before a payment is recorded: otherwise the
-  // payment would be booked against the old price and leave a false unpaid balance.
-  const savePriceBeforePayment = async (): Promise<boolean> => {
+  // Persist any edited price, replaced treatment(s), or notes before recording a payment:
+  // otherwise the payment would be booked against the old price/service (and €0 settlements need totalAmount = 0).
+  const savePriceBeforePayment = async (overrideTotal?: number): Promise<boolean> => {
     if (!existingAppointment) return false;
     const trimmed = agreedPrice.trim();
-    if (trimmed === '') return true;
-    const price = Number(trimmed);
-    if (!Number.isFinite(price) || price < 0) {
+    const price = overrideTotal !== undefined ? overrideTotal : (trimmed !== '' ? Number(trimmed) : undefined);
+    if (price !== undefined && (!Number.isFinite(price) || price < 0)) {
       toast.error(isGreek ? 'Παρακαλούμε εισάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).' : 'Please enter a valid price (€0 or higher).');
       return false;
     }
+    const patch: any = {};
     const savedRaw = paymentSummary ? paymentSummary.total : existingAppointment.totalAmount;
     const saved = savedRaw != null ? Number(savedRaw) : NaN;
-    if (Number.isFinite(saved) && Math.abs(saved - price) < 0.005) return true;
-    await bookingAPI.updateAppointment(existingAppointment.id, { totalAmount: price });
-    existingAppointment.totalAmount = price as any;
+    if (price !== undefined && (!Number.isFinite(saved) || Math.abs(saved - price) >= 0.005)) {
+      patch.totalAmount = price;
+    }
+    const curAdditional = (form.additionalServiceIds || []).filter(id => !!id && id !== form.serviceId);
+    const prevAdditional = (existingAppointment.additionalServiceIds || []).filter(id => !!id && id !== existingAppointment.serviceId);
+    const servicesChanged =
+      (form.serviceId && String(form.serviceId) !== String(existingAppointment.serviceId)) ||
+      JSON.stringify([...curAdditional].sort()) !== JSON.stringify([...prevAdditional].sort());
+    if (servicesChanged && form.serviceId) {
+      patch.serviceId = form.serviceId;
+      patch.additionalServiceIds = curAdditional;
+      const clinic = clinics.find(c => c.id === form.clinicId);
+      const tz = clinic?.timezone || 'Europe/Athens';
+      const localDate = new Date(form.date + 'T00:00:00');
+      const startUTC = createClinicUTCDateTime(localDate, form.startTime, tz);
+      const endUTC = new Date(startUTC.getTime() + Math.max(1, form.durationMinutes || 30) * 60000);
+      patch.endTime = endUTC.toISOString();
+    }
+    if ((form.notes || '') !== (existingAppointment.notes || '')) {
+      patch.notes = form.notes;
+    }
+    if (Object.keys(patch).length === 0) return true;
+    await bookingAPI.updateAppointment(existingAppointment.id, patch);
+    if (patch.totalAmount !== undefined) {
+      existingAppointment.totalAmount = patch.totalAmount as any;
+      setAgreedPrice(String(patch.totalAmount));
+    }
+    if (patch.serviceId) {
+      existingAppointment.serviceId = patch.serviceId;
+      existingAppointment.additionalServiceIds = patch.additionalServiceIds;
+    }
+    if (patch.notes !== undefined) {
+      existingAppointment.notes = patch.notes;
+    }
     return true;
   };
 
@@ -900,19 +955,24 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     if (isCompleted) return;
     if (!existingAppointment) return;
     const chargeAmount = computeTotal(form.amount, form.tax, form.discount);
+    if (!Number.isFinite(chargeAmount) || chargeAmount < 0) {
+      toast.error(isGreek ? 'Παρακαλούμε εισάγετε έγκυρο ποσό (€0 ή μεγαλύτερο).' : 'Please enter a valid amount (€0 or higher).');
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (isFutureAppointment) {
         toast.error(isGreek ? 'Η πληρωμή καταχωρείται από την ώρα έναρξης του ραντεβού.' : 'Payments can be recorded from the appointment start time.');
         return;
       }
-      if (!(await savePriceBeforePayment())) return;
+      const zeroOverride = chargeAmount === 0 && paidSoFar === 0 ? 0 : undefined;
+      if (!(await savePriceBeforePayment(zeroOverride))) return;
       await bookingAPI.recordPayment(existingAppointment.id, {
         amount: chargeAmount,
         method: 'card',
-        notes: 'Paid via Card',
+        notes: chargeAmount === 0 ? 'Settled at €0 (Card)' : 'Paid via Card',
       });
-      toast.success('Card payment recorded!');
+      toast.success(isGreek ? 'Η πληρωμή με κάρτα καταχωρήθηκε!' : 'Card payment recorded!');
       existingAppointment.amountPaid = Number(existingAppointment.amountPaid || 0) + chargeAmount;
       existingAppointment.paymentMethod = 'CARD';
       setForm(prev => ({ ...prev, paymentMethod: 'card' }));
@@ -929,19 +989,24 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     if (isCompleted) return;
     if (!existingAppointment) return;
     const chargeAmount = computeTotal(form.amount, form.tax, form.discount);
+    if (!Number.isFinite(chargeAmount) || chargeAmount < 0) {
+      toast.error(isGreek ? 'Παρακαλούμε εισάγετε έγκυρο ποσό (€0 ή μεγαλύτερο).' : 'Please enter a valid amount (€0 or higher).');
+      return;
+    }
     setIsSubmitting(true);
     try {
       if (isFutureAppointment) {
         toast.error(isGreek ? 'Η πληρωμή καταχωρείται από την ώρα έναρξης του ραντεβού.' : 'Payments can be recorded from the appointment start time.');
         return;
       }
-      if (!(await savePriceBeforePayment())) return;
+      const zeroOverride = chargeAmount === 0 && paidSoFar === 0 ? 0 : undefined;
+      if (!(await savePriceBeforePayment(zeroOverride))) return;
       await bookingAPI.recordPayment(existingAppointment.id, {
         amount: chargeAmount,
         method: 'cash',
-        notes: 'Paid via Cash',
+        notes: chargeAmount === 0 ? 'Settled at €0 (Cash)' : 'Paid via Cash',
       });
-      toast.success('Cash payment recorded!');
+      toast.success(isGreek ? 'Η πληρωμή με μετρητά καταχωρήθηκε!' : 'Cash payment recorded!');
       existingAppointment.amountPaid = Number(existingAppointment.amountPaid || 0) + chargeAmount;
       existingAppointment.paymentMethod = 'CASH';
       setForm(prev => ({ ...prev, paymentMethod: 'cash' }));
@@ -1244,7 +1309,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             {/* Editable Agreed Price (€) — always visible so staff never miss it; activates as soon as a treatment is picked */}
             {(() => {
               const hasTreatment = Boolean(form.serviceId);
-              const priceLocked = !hasTreatment || isCompleted || (mode === 'edit' && form.paymentStatus === 'PAID' && !isAdmin);
+              const priceLocked = !hasTreatment || isCompleted;
               const numericAgreed = agreedPrice.trim() !== '' ? Number(agreedPrice) : null;
               const isOverridden = hasTreatment && numericAgreed !== null && Number.isFinite(numericAgreed) && Math.abs(numericAgreed - catalogPrice) > 0.005;
               return (
@@ -1724,7 +1789,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             })()}
 
             {/* Payment status badge */}
-            {mode === 'edit' && paymentSummary && paymentSummary.paid > 0 && (
+            {mode === 'edit' && paymentSummary && (paymentSummary.paid > 0 || (paymentSummary.payments && paymentSummary.payments.length > 0)) && (
               <div className="mb-3 rounded-xl border border-slate-200 overflow-hidden">
                 <div className="bg-slate-50 px-3 py-2 border-b border-slate-100 text-[11px] font-black text-slate-700">
                   {isGreek ? 'Σύνολο' : 'Total'} €{Number(paymentSummary.total || 0).toFixed(2)} - {isGreek ? 'Πληρώθηκαν' : 'Paid'} €{Number(paymentSummary.paid || 0).toFixed(2)} - {isGreek ? 'Υπόλοιπο' : 'Balance'} €{Number(paymentSummary.balance || 0).toFixed(2)}
@@ -1760,14 +1825,16 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             ) : mode === 'edit' && isCancelledOrClosed && form.paymentStatus !== 'PAID' ? null : form.paymentStatus === 'PAID' ? (() => {
               const bookedByName = (existingAppointment as any)?.bookedByInfo?.name || 'System';
               const isOnline = existingAppointment?.appointmentSource === 'platform_broker' && existingAppointment?.paymentMethod === 'CARD';
-              const paidAmt = parseFloat(String(existingAppointment?.amountPaid || form.amount || 0));
+              const paidAmt = paymentSummary
+                ? Number(paymentSummary.paid || 0)
+                : parseFloat(String(existingAppointment?.amountPaid ?? 0));
               const payMethod = existingAppointment?.paymentMethod || form.paymentMethod || 'N/A';
               return (
                 <div className="flex items-center gap-3 p-4 rounded-xl border border-emerald-200 bg-emerald-50 mb-3">
                   <CheckCircle className="w-5 h-5 text-emerald-600" />
                   <div>
                     <p className="text-[12px] font-black text-emerald-700">Payment Complete</p>
-                    {paidAmt > 0 && (
+                    {Number.isFinite(paidAmt) && paidAmt >= 0 && (
                       <p className="text-[11px] text-emerald-600">
                         Paid: €{paidAmt.toFixed(2)} via {payMethod}
                         <span className="block mt-0.5 text-emerald-700/80">
@@ -1898,36 +1965,32 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 <Lock className="w-3.5 h-3.5" />
                 {isGreek ? 'Ολοκληρωμένο & Κλειδωμένο' : 'Completed & Locked'}
               </div>
-            ) : mode === 'edit' && form.paymentStatus === 'PAID' && !isAdmin && !isFutureAppointment && !isCancelledOrClosed ? (
-              <button
-                onClick={() => handleSave('COMPLETED')}
-                disabled={isSubmitting}
-                className="px-5 py-2.5 text-[12px] font-black bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:scale-[1.01] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
-              >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isGreek ? 'Ολοκληρωμένο' : 'Complete Appointment'}
-              </button>
             ) : (
               <>
-              {mode === 'edit' && isAdmin && form.paymentStatus === 'PAID' && !isFutureAppointment && !isCancelledOrClosed && (
+                {mode === 'edit' && form.paymentStatus === 'PAID' && !isFutureAppointment && !isCancelledOrClosed && (
+                  <button
+                    onClick={() => handleSave('COMPLETED')}
+                    disabled={isSubmitting}
+                    className="px-5 py-2.5 text-[12px] font-black bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:scale-[1.01] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+                  >
+                    {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {isGreek ? 'Ολοκληρωμένο' : 'Complete Appointment'}
+                  </button>
+                )}
                 <button
-                  onClick={() => handleSave('COMPLETED')}
+                  onClick={handleSave}
                   disabled={isSubmitting}
-                  className="px-4 py-2.5 text-[12px] font-black bg-white border border-emerald-300 text-emerald-700 rounded-xl hover:bg-emerald-50 transition-colors disabled:opacity-50 cursor-pointer"
+                  className={
+                    mode === 'edit' && form.paymentStatus === 'PAID' && !isFutureAppointment && !isCancelledOrClosed
+                      ? 'px-4 py-2.5 text-[12px] font-black bg-white border border-emerald-300 text-emerald-700 rounded-xl hover:bg-emerald-50 transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer'
+                      : 'px-5 py-2.5 text-[12px] font-black bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:scale-[1.01] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer'
+                  }
                 >
-                  {isGreek ? 'Ολοκληρωμένο' : 'Complete Appointment'}
+                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {mode === 'create'
+                    ? (isGreek ? 'Δημιουργία ραντεβού' : 'Create Appointment')
+                    : (isGreek ? 'Αποθήκευση αλλαγών' : 'Save Changes')}
                 </button>
-              )}
-              <button
-                onClick={handleSave}
-                disabled={isSubmitting}
-                className="px-5 py-2.5 text-[12px] font-black bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:scale-[1.01] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
-              >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {mode === 'create' 
-                  ? (isGreek ? 'Δημιουργία ραντεβού' : 'Create Appointment')
-                  : (isGreek ? 'Αποθήκευση αλλαγών' : 'Save Changes')}
-              </button>
               </>
             )}
           </div>

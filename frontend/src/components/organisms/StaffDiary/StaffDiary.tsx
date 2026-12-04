@@ -469,16 +469,25 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
         dispatch(fetchClinicAppointments(currentFilters));
     };
 
+    const resolvePaymentAmount = (raw: string, apt: any) => {
+        const trimmed = String(raw ?? '').trim();
+        if (trimmed !== '') {
+            const parsed = Number(trimmed);
+            if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+        }
+        return calculateAptTotal(apt);
+    };
+
     const handleRecordPayment = async () => {
         if (!selectedApt) return;
         try {
-            const amountValue = parseFloat(paymentAmt) || calculateAptTotal(selectedApt);
+            const amountValue = resolvePaymentAmount(paymentAmt, selectedApt);
             await dispatch(recordAppointmentPayment({
                 id: selectedApt.id,
                 data: {
                     amount: amountValue,
                     method: 'cash', // 'venue' is not a DB enum — use cash as proxy for pay-at-venue
-                    notes: 'Pay at Venue — client will pay on arrival'
+                    notes: amountValue === 0 ? 'Settled at €0 (Cash)' : 'Pay at Venue — client will pay on arrival'
                 }
             })).unwrap();
             setIsPaymentPrompt(false);
@@ -494,7 +503,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
     const handleCompletePayment = async () => {
         if (!selectedApt) return;
         try {
-            const amountValue = parseFloat(paymentAmt) || calculateAptTotal(selectedApt);
+            const amountValue = resolvePaymentAmount(paymentAmt, selectedApt);
             await dispatch(completeAppointment({
                 id: selectedApt.id,
                 data: {
@@ -521,7 +530,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
     const handleCardCompletePayment = async () => {
         if (!selectedApt) return;
         try {
-            const amountValue = parseFloat(paymentAmt) || calculateAptTotal(selectedApt);
+            const amountValue = resolvePaymentAmount(paymentAmt, selectedApt);
             await dispatch(completeAppointment({
                 id: selectedApt.id,
                 data: {

@@ -1194,6 +1194,7 @@ export class BookingsService {
     excludeAppointmentId?: string | null;
     actorRole?: string | null;
     skipAppointmentConflicts?: boolean;
+    allowPast?: boolean;
   }): Promise<void> {
     const { clinicId, providerId, representativeId, excludeAppointmentId, actorRole } = params;
     const start = new Date(params.startTime);
@@ -1206,8 +1207,8 @@ export class BookingsService {
       throw new BadRequestException('The appointment end time must be after its start time.');
     }
 
-    // Past times: admins only (1-minute grace for clock drift).
-    if (start.getTime() < Date.now() - 60 * 1000 && !this.isAdminRole(actorRole)) {
+    // Past times: admins only (1-minute grace for clock drift), unless editing/settling an already-past visit.
+    if (!params.allowPast && start.getTime() < Date.now() - 60 * 1000 && !this.isAdminRole(actorRole)) {
       throw new BadRequestException('Appointments cannot be booked in the past.');
     }
 
@@ -1275,10 +1276,10 @@ export class BookingsService {
     }
   }
 
-  /** Rejects a payment larger than the open balance (total - paid). Unknown totals are not capped. */
+  /** Rejects negative payments or payments larger than the open balance (total - paid). €0 is allowed. */
   async assertWithinBalance(appointmentId: string, amount: number): Promise<void> {
-    if (!(amount > 0)) {
-      throw new BadRequestException('The payment amount must be greater than 0.');
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw new BadRequestException('The payment amount must be €0 or greater.');
     }
     const summary = await this.financialService.getAppointmentPaymentSummary(appointmentId);
     if (summary.total > 0 && amount - summary.balance > 0.009) {
@@ -1388,7 +1389,10 @@ export class BookingsService {
     // Respect explicitly provided valid endTime across all roles.
     // Only fall back to service duration (when treatments changed) or existing duration
     // (when start moved without an explicit endTime).
-    const startMoved = next.startTime.getTime() !== new Date(old.startTime).getTime();
+    const oldStartMs = new Date(old.startTime).getTime();
+    const wasAlreadyPast = oldStartMs < Date.now();
+    // Compare startTime at minute precision so HH:mm UI editors never trigger false moves due to seconds/ms.
+    const startMoved = Math.floor(next.startTime.getTime() / 60000) !== Math.floor(oldStartMs / 60000);
     const explicitEnd = this.parseValidEndTime(next.startTime, updateData.endTime);
     let nextEnd: Date;
     if (explicitEnd) {
@@ -1400,18 +1404,24 @@ export class BookingsService {
       nextEnd =
         totalDuration > 0
           ? new Date(next.startTime.getTime() + totalDuration * 60000)
-          : new Date(next.startTime.getTime() + Math.max(60000, new Date(old.endTime).getTime() - new Date(old.startTime).getTime()));
+          : new Date(next.startTime.getTime() + Math.max(60000, new Date(old.endTime).getTime() - oldStartMs));
     } else {
-      nextEnd = new Date(next.startTime.getTime() + Math.max(60000, new Date(old.endTime).getTime() - new Date(old.startTime).getTime()));
+      nextEnd = new Date(next.startTime.getTime() + Math.max(60000, new Date(old.endTime).getTime() - oldStartMs));
+    }
+
+    if (nextEnd.getTime() <= next.startTime.getTime()) {
+      throw new BadRequestException('The appointment end time must be after its start time.');
     }
 
     const timeChanged =
-      next.startTime.getTime() !== new Date(old.startTime).getTime() ||
-      nextEnd.getTime() !== new Date(old.endTime).getTime();
+      startMoved ||
+      Math.floor(nextEnd.getTime() / 60000) !== Math.floor(new Date(old.endTime).getTime() / 60000);
     const providerChanged = String(next.providerId || '') !== String(old.providerId || '');
 
-    // Same checks as booking whenever the slot changes (time, duration, clinic or provider).
-    if (timeChanged || clinicChanged || providerChanged) {
+    // Settling an existing past appointment in place (replacing treatments, adjusting duration/price/notes)
+    // must be available for ALL user accounts without triggering past-booking or historical slot conflicts.
+    const isSettlingPastInPlace = wasAlreadyPast && !startMoved && !clinicChanged;
+    if (!isSettlingPastInPlace && (timeChanged || clinicChanged || providerChanged)) {
       await this.assertSlotBookable({
         clinicId: next.clinicId,
         providerId: next.providerId,
@@ -1420,6 +1430,7 @@ export class BookingsService {
         endTime: nextEnd,
         excludeAppointmentId: id,
         actorRole: actor?.role,
+        allowPast: wasAlreadyPast && !startMoved,
       });
     }
 
@@ -1587,21 +1598,24 @@ export class BookingsService {
           : (appointment.notes || newNote);
       }
 
-      // Payments: `amountPaid` is the total the client has paid for this visit. Only the part
-      // not yet in the ledger is recorded as a NEW payment; earlier (partial) payments are
-      // never overwritten, so every payment keeps its own amount and method.
-      const targetPaid = data?.amountPaid !== undefined ? Number(data.amountPaid) : 0;
-      if (targetPaid > 0) {
+      // Payments: `amountPaid` is the total the client has paid for this visit (including €0).
+      // Only the part not yet in the ledger is recorded as a NEW payment; earlier (partial)
+      // payments are never overwritten, so every payment keeps its own amount and method.
+      const hasExplicitPaid = data?.amountPaid !== undefined && data?.amountPaid !== null;
+      const targetPaid = hasExplicitPaid ? Number(data.amountPaid) : 0;
+      if (hasExplicitPaid && Number.isFinite(targetPaid) && targetPaid >= 0) {
         try {
           const summary = await this.financialService.getAppointmentPaymentSummary(appointment.id);
           const toRecord = Math.round((targetPaid - summary.paid - summary.giftCardRedeemed) * 100) / 100;
-          if (toRecord > 0) {
+          const isZeroSettlement = targetPaid === 0 && summary.paid === 0 && summary.giftCardRedeemed === 0 && !summary.isFullyPaid;
+          if (toRecord > 0 || isZeroSettlement) {
+            const recordAmount = toRecord > 0 ? toRecord : 0;
             await this.financialService.recordPayment({
               appointmentId: appointment.id,
               clinicId: appointment.clinicId,
               clientId: appointment.clientId,
               providerId: appointment.providerId,
-              amount: toRecord,
+              amount: recordAmount,
               method: (data?.paymentMethod || appointment.paymentMethod || 'cash').toLowerCase() as any,
               type: PaymentType.PAYMENT,
               notes: data?.notes || `Payment recorded at completion of appointment ${appointment.id}`,
@@ -1610,7 +1624,7 @@ export class BookingsService {
 
             this.eventEmitter.emit('appointment.paid', {
               appointment: await this.findById(appointment.id).catch(() => appointment),
-              amountPaid: toRecord,
+              amountPaid: recordAmount,
               paymentMethod: data?.paymentMethod || appointment.paymentMethod || 'cash',
               markedById: userId,
             });
@@ -2545,22 +2559,24 @@ export class BookingsService {
         }
       }
 
-      // Record what is still open as a NEW payment. Earlier (partial) payments are never
-      // overwritten, so each payment keeps its own amount and method.
+      // Record what is still open as a NEW payment (including €0 settlements). Earlier (partial)
+      // payments are never overwritten, so each payment keeps its own amount and method.
       try {
         const type = paymentData.isAdvancePayment ? PaymentType.DEPOSIT : PaymentType.PAYMENT;
         let toRecord = Number(paymentData.amount || 0);
+        let isZeroSettlement = false;
         if (!paymentData.isAdvancePayment) {
           const summary = await this.financialService.getAppointmentPaymentSummary(appointment.id);
           toRecord = Math.round((visitTotal - summary.paid - summary.giftCardRedeemed) * 100) / 100;
+          isZeroSettlement = visitTotal === 0 && summary.paid === 0 && summary.giftCardRedeemed === 0 && !summary.isFullyPaid;
         }
-        if (toRecord > 0) {
+        if (toRecord > 0 || isZeroSettlement) {
           await this.financialService.recordPayment({
             appointmentId: appointment.id,
             clinicId: appointment.clinicId,
             clientId: appointment.clientId,
             providerId: appointment.providerId,
-            amount: toRecord,
+            amount: toRecord > 0 ? toRecord : 0,
             method: String(paymentData.paymentMethod || 'cash').toLowerCase() as any,
             type,
             notes: paymentData.notes,
@@ -2607,7 +2623,7 @@ export class BookingsService {
       };
 
       // Price from the report; amountPaid stays ledger-derived (never set without a payment record).
-      if (completionReport.amountPaid && !paymentData) {
+      if (completionReport.amountPaid !== undefined && completionReport.amountPaid !== null && !paymentData) {
         appointment.totalAmount = completionReport.amountPaid;
       }
     }
@@ -2687,22 +2703,29 @@ export class BookingsService {
       throw new BadRequestException('Completed appointments are locked and payments cannot be modified.');
     }
     this.assertAppointmentStarted(appointment, 'Recording a payment');
-    await this.assertWithinBalance(appointmentId, Number(amount));
+    const numericAmount = Number(amount);
+    await this.assertWithinBalance(appointmentId, numericAmount);
 
     // Normalize method to lowercase to match PaymentMethod enum (cash, card, pos, etc.)
     const normalizedMethod = method?.toLowerCase() as any;
 
-    // Update totalAmount on appointment if paying in advance
-    await this.appointmentsRepository.update(appointmentId, {
-      paymentMethod: normalizedMethod,
-    });
+    const aptPatch: any = { paymentMethod: normalizedMethod };
+    // Recording a €0 payment when nothing has been paid settles the visit at €0 cleanly.
+    if (numericAmount === 0) {
+      const summary = await this.financialService.getAppointmentPaymentSummary(appointmentId);
+      if (summary.paid === 0 && summary.giftCardRedeemed === 0 && summary.total > 0) {
+        aptPatch.totalAmount = 0;
+      }
+    }
+
+    await this.appointmentsRepository.update(appointmentId, aptPatch);
 
     return this.financialService.recordPayment({
       appointmentId: appointment.id,
       clinicId: appointment.clinicId,
       clientId: appointment.clientId,
       providerId: appointment.providerId,
-      amount: amount,
+      amount: numericAmount,
       method: normalizedMethod,
       notes: notes,
       recordedById: userId,
@@ -2785,12 +2808,18 @@ export class BookingsService {
     const beforeAdvance = Number(appointment.advancePaymentAmount ?? 0);
     const beforeTotal = Number(appointment.totalAmount ?? 0);
 
-    // `amount` is the money received now (partial payments allowed); it never replaces the
-    // appointment price. Only the open balance may be collected.
+    // `amount` is the money received now (partial payments and €0 settlements allowed).
+    const numericAmount = Number(paymentData.amount);
     if (paymentData.isAdvancePayment) {
       appointment.advancePaymentAmount = Number(appointment.advancePaymentAmount || 0) + Number(paymentData.amount || 0);
     } else {
-      await this.assertWithinBalance(appointment.id, Number(paymentData.amount));
+      await this.assertWithinBalance(appointment.id, numericAmount);
+      if (numericAmount === 0) {
+        const summary = await this.financialService.getAppointmentPaymentSummary(appointment.id);
+        if (summary.paid === 0 && summary.giftCardRedeemed === 0 && summary.total > 0) {
+          appointment.totalAmount = 0;
+        }
+      }
     }
 
     appointment.paymentMethod = paymentData.paymentMethod;

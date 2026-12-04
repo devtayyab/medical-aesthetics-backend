@@ -360,10 +360,10 @@ export class BookingsController {
     @Body() body: { startTime?: string; endTime?: string; providerId?: string; clinicId?: string; serviceId?: string; notes?: string; disableNotifications?: boolean; totalAmount?: number; additionalServiceIds?: string[]; representativeId?: string; bookedById?: string },
     @Request() req,
   ) {
-    // Editing appointment details (incl. price) is a staff action, and must be authorized.
+    // Editing appointment details (incl. service, price, notes) is allowed for all staff roles
+    // while the appointment is not completed/locked.
     this.assertStaff(req.user);
-    const existing = await this.assertCanAccess(id, req.user);
-    this.assertNotLockedForSales(existing, req.user);
+    await this.assertCanAccess(id, req.user);
 
     // Explicit field whitelist — normalize empty-string ids to null so we never write '' to an FK.
     const updateData: any = {};
@@ -461,9 +461,13 @@ export class BookingsController {
   ) {
     this.assertStaff(req.user);
     const appointment = await this.assertCanAccess(id, req.user);
-    this.assertNotLockedForSales(appointment, req.user);
     // Status input is normalized server-side ('completed' -> 'COMPLETED'); unknown values are rejected.
     const status = this.bookingsService.normalizeStatus(body.status);
+    // All staff accounts may complete or progress a paid appointment; only cancelling/deleting a
+    // paid appointment remains restricted to admins (refund oversight).
+    if (status === AppointmentStatus.CANCELLED || status === AppointmentStatus.DELETED) {
+      this.assertNotLockedForSales(appointment, req.user);
+    }
     const reasonText = body.reason ?? body.cancellationReason ?? body.notes;
     return this.bookingsService.updateAppointmentStatus(id, status, req.user.id, req.user.role, {
       refund: body.refund === true,
