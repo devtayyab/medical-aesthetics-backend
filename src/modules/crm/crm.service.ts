@@ -5796,6 +5796,29 @@ export class CrmService implements OnModuleInit {
     }
   }
 
+  /** Converted CRM card for a client account that has a completed visit but no card yet. */
+  private async createConvertedCardForClient(clientId: string, appointmentId?: string): Promise<Lead | null> {
+    const client = await this.usersRepository.findOne({ where: { id: clientId } });
+    if (!client || String(client.role || '').toLowerCase() !== UserRole.CLIENT) return null;
+    const record = await this.customerRecordsRepository.findOne({ where: { customerId: clientId } });
+    const lead = await this.leadsRepository.save(
+      this.leadsRepository.create({
+        source: 'platform',
+        firstName: client.firstName || 'Client',
+        lastName: client.lastName || null,
+        email: client.email && !isPlaceholderEmail(client.email) ? client.email : null,
+        phone: client.phone || null,
+        status: LeadStatus.CONVERTED,
+        convertedAt: new Date(),
+        assignedSalesId: record?.assignedSalespersonId || null,
+        metadata: { convertedToUserId: clientId, createdFromCompletedVisit: true, appointmentId: appointmentId || null },
+      } as Partial<Lead>),
+    );
+    this.leadStatsCache = null;
+    this.logger.log(`Created converted CRM card ${lead.id} for client ${clientId} (completed visit)`);
+    return lead;
+  }
+
   @OnEvent('appointment.status.changed')
   async handleAppointmentStatusChanged(eventData: any) {
     const { appointment, newStatus, oldStatus } = eventData;
@@ -5824,6 +5847,16 @@ export class CrmService implements OnModuleInit {
         lead.convertedAt = new Date();
         await this.leadsRepository.save(lead);
         this.leadStatsCache = null;
+      }
+      // A client who never had a CRM card (registered and booked on their own, or was booked
+      // directly) still becomes a customer after a completed visit: the Customers list is the
+      // list of Converted cards, so they get one now. Never for a clinic's own patient.
+      if (!lead && appointment.appointmentSource !== 'clinic_own') {
+        try {
+          await this.createConvertedCardForClient(appointment.clientId, appointment.id);
+        } catch (cardError: any) {
+          this.logger.error(`Could not create the customer card of client ${appointment.clientId}: ${cardError?.message || cardError}`);
+        }
       }
 
       // 2. Update Customer Record execution stats

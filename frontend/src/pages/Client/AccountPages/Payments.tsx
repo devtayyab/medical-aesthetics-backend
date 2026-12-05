@@ -84,10 +84,13 @@ export const Payments: React.FC = () => {
 
       completedApts.forEach((apt: any) => {
         const hasTransaction = transactions.some((t: any) => t.appointmentId === apt.id);
-        if (!hasTransaction) {
+        // Only money that was really paid: a completed visit with nothing paid (or whose
+        // payment was reversed) is not a payment.
+        const paidAmount = Number(apt.amountPaid || 0);
+        if (!hasTransaction && paidAmount > 0) {
           unifiedList.push({
             id: `apt-${apt.id}`,
-            amount: apt.amountPaid || apt.totalAmount || 0,
+            amount: paidAmount,
             status: 'completed',
             type: 'payment',
             createdAt: apt.completedAt || apt.updatedAt || apt.startTime,

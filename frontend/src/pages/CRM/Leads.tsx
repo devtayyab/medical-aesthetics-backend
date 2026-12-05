@@ -906,7 +906,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  </div>
  </div>
 
- <div className="order-3 xl:order-none w-full xl:flex-1 xl:max-w-2xl min-w-0">
+ <div className="order-3 xl:order-none w-full xl:flex-1 xl:min-w-[20rem] xl:max-w-2xl min-w-0">
  <div className="relative group">
  <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300 group-focus-within:text-[#CBFF38] transition-all duration-300 z-10 pointer-events-none" />
  <input

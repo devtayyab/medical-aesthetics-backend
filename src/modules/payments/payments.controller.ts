@@ -25,6 +25,7 @@ export class PaymentsController {
     async getMyWallet(@Req() req: any, @Query('limit') limit?: number, @Query('offset') offset?: number) {
         const ledger = await this.financialService.getLedger({
             clientId: req.user.id,
+            clientView: true,
             limit: Math.min(Math.max(Number(limit) || 50, 1), 200),
             offset: Math.max(Number(offset) || 0, 0),
         });

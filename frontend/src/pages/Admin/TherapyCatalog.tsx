@@ -46,7 +46,7 @@ interface masterTreatment {
  isActive: boolean;
  createdAt: string;
  categoryRef?: { name: string };
- offerings?: Array<{ id: string; clinicId: string; isActive: boolean }>;
+ offerings?: Array<{ id: string; clinicId: string; price?: number | string; durationMinutes?: number; isActive: boolean }>;
 }
 
 interface Clinic {
@@ -120,6 +120,12 @@ export const TherapyCatalog: React.FC = () => {
  clinicIds: []
  });
 
+ const [clinicPricingMap, setClinicPricingMap] = useState<
+ Record<string, { price: string; durationMinutes: string }>
+ >({});
+ const [bulkPriceInput, setBulkPriceInput] = useState("");
+ const [bulkDurationInput, setBulkDurationInput] = useState("");
+
  const [categoryForm, setCategoryForm] = useState({
  name:"",
  description:"",
@@ -157,6 +163,9 @@ export const TherapyCatalog: React.FC = () => {
  const resetForms = () => {
  setEditingItem(null);
  setTreatmentForm({ name:"", categoryId:"", shortDescription:"", fullDescription:"", imageUrl:"", priceLabel:"", priceLabelEn:"", bookAsTreatmentId:"", isFeatured: false, isActive: true, clinicIds: [] });
+ setClinicPricingMap({});
+ setBulkPriceInput("");
+ setBulkDurationInput("");
  setCategoryForm({ name:"", description:"", icon:"", parentId:"", isActive: true });
  };
 
@@ -165,10 +174,21 @@ export const TherapyCatalog: React.FC = () => {
  if (isSaving) return;
  setIsSaving(true);
  try {
+ const clinicPricing = treatmentForm.clinicIds.map((cId) => {
+ const entry = clinicPricingMap[cId];
+ const parsedPrice = entry?.price !== undefined && entry.price !== "" ? parseFloat(entry.price) : undefined;
+ const parsedDuration = entry?.durationMinutes !== undefined && entry.durationMinutes !== "" ? parseInt(entry.durationMinutes, 10) : undefined;
+ return {
+ clinicId: cId,
+ ...(parsedPrice !== undefined && Number.isFinite(parsedPrice) && parsedPrice >= 0 ? { price: parsedPrice } : {}),
+ ...(parsedDuration !== undefined && Number.isFinite(parsedDuration) && parsedDuration >= 5 ? { durationMinutes: parsedDuration } : {}),
+ };
+ });
+ const payload = { ...treatmentForm, clinicPricing };
  if (editingItem) {
- await adminAPI.updateMasterTreatment(editingItem.id, treatmentForm);
+ await adminAPI.updateMasterTreatment(editingItem.id, payload);
  } else {
- await adminAPI.createMasterTreatment(treatmentForm);
+ await adminAPI.createMasterTreatment(payload);
  }
  setIsTreatmentModalOpen(false);
  resetForms();
@@ -246,11 +266,23 @@ export const TherapyCatalog: React.FC = () => {
  };
 
  const openTreatmentModal = (item?: masterTreatment) => {
+ setBulkPriceInput("");
+ setBulkDurationInput("");
  if (item) {
  setEditingItem(item);
- const linkedClinicIds = item.offerings
- ? item.offerings.filter((o: any) => o.isActive).map((o: any) => o.clinicId)
- : [];
+ // Keep ALL linked clinic offerings (including inactive/€0 placeholders) so editing does not drop them.
+ const offerings = Array.isArray(item.offerings) ? item.offerings : [];
+ const linkedClinicIds = Array.from(new Set(offerings.map((o: any) => o.clinicId).filter(Boolean)));
+ const pricingInit: Record<string, { price: string; durationMinutes: string }> = {};
+ offerings.forEach((o: any) => {
+ if (!o?.clinicId) return;
+ const numPrice = Number(o.price ?? 0);
+ pricingInit[o.clinicId] = {
+ price: numPrice > 0 ? String(numPrice) : "",
+ durationMinutes: String(o.durationMinutes || 30),
+ };
+ });
+ setClinicPricingMap(pricingInit);
  setTreatmentForm({
  name: item.name,
  categoryId: item.categoryId,
@@ -266,6 +298,7 @@ export const TherapyCatalog: React.FC = () => {
  });
  } else {
  setEditingItem(null);
+ setClinicPricingMap({});
  setTreatmentForm({
  name:"",
  categoryId: categories[0]?.id ||"",
@@ -412,11 +445,33 @@ export const TherapyCatalog: React.FC = () => {
  </div>
  </div>
 
- <p className="text-gray-500 text-sm line-clamp-2 mb-6 font-medium leading-relaxed border-l-2 border-gray-100 pl-4">
+ <p className="text-gray-500 text-sm line-clamp-2 mb-4 font-medium leading-relaxed border-l-2 border-gray-100 pl-4">
  {t.shortDescription ||"No description available."}
  </p>
 
- <div className="flex justify-between items-center pt-6 border-t border-gray-50">
+ {(() => {
+ const offers = Array.isArray(t.offerings) ? t.offerings : [];
+ const prices = offers.map(o => Number(o.price)).filter(p => Number.isFinite(p) && p > 0);
+ const minP = prices.length ? Math.min(...prices) : null;
+ const maxP = prices.length ? Math.max(...prices) : null;
+ const priceText = minP !== null
+ ? (minP === maxP ? `€${minP}` : `€${minP}–€${maxP}`)
+ : (isEl ? "Χωρίς τιμή" : "No price set");
+ return (
+ <button
+ type="button"
+ onClick={() => openTreatmentModal(t)}
+ className="mb-4 inline-flex items-center gap-2 px-3 py-1.5 bg-gray-50 hover:bg-[#CBFF38]/20 border border-gray-100 rounded-xl text-[11px] font-black text-gray-800 transition-colors"
+ title={isEl ? "Επεξεργασία τιμών κλινικών" : "Edit clinic prices"}
+ >
+ <span>{offers.length} {isEl ? "κλινικές" : offers.length === 1 ? "clinic" : "clinics"}</span>
+ <span className="text-gray-300">•</span>
+ <span className={minP !== null ? "text-gray-900" : "text-amber-600"}>{priceText}</span>
+ </button>
+ );
+ })()}
+
+ <div className="flex justify-between items-center pt-4 border-t border-gray-50">
  <div className="flex items-center gap-2">
  {t.isActive ? (
  <span className="flex items-center gap-1.5 px-3 py-1 bg-lime-50 text-lime-600 border border-lime-100 rounded-full text-[10px] font-black uppercase tracking-widest">
@@ -687,34 +742,148 @@ export const TherapyCatalog: React.FC = () => {
  </p>
  </div>
 
- <div className="space-y-2">
- <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Link Clinics (Select one or more)</label>
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-40 overflow-y-auto p-4 bg-gray-50 rounded-2xl border border-gray-100">
- {clinics.map(clinic => {
- const isSelected = treatmentForm.clinicIds.includes(clinic.id);
- return (
+ <div className="space-y-3">
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">
+ {isEl ? 'Κλινικές & Τιμές (επιλέξτε κλινικές και ορίστε τιμή €)' : 'Link Clinics & Pricing (select clinics and set € price)'}
+ </label>
+ {treatmentForm.clinicIds.length > 0 && (
+ <span className="text-[10px] font-black text-gray-500 uppercase">
+ {treatmentForm.clinicIds.length} {isEl ? 'επιλεγμένες' : 'selected'}
+ </span>
+ )}
+ </div>
+
+ {treatmentForm.clinicIds.length > 0 && (
+ <div className="flex flex-wrap items-center gap-2 p-3 bg-lime-50/70 rounded-2xl border border-lime-200">
+ <span className="text-[10px] font-black uppercase text-gray-600 tracking-wider">
+ {isEl ? 'Μαζική τιμή:' : 'Bulk set:'}
+ </span>
+ <div className="relative">
+ <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">€</span>
+ <input
+ type="number"
+ step="0.01"
+ min="0.01"
+ placeholder={isEl ? 'Τιμή' : 'Price'}
+ value={bulkPriceInput}
+ onChange={(e) => setBulkPriceInput(e.target.value)}
+ className="w-24 pl-6 pr-2 py-1.5 bg-white border border-gray-200 rounded-xl text-xs font-bold outline-none focus:border-black"
+ />
+ </div>
+ <input
+ type="number"
+ step="5"
+ min="5"
+ placeholder={isEl ? 'Λεπτά' : 'Min'}
+ value={bulkDurationInput}
+ onChange={(e) => setBulkDurationInput(e.target.value)}
+ className="w-20 px-2.5 py-1.5 bg-white border border-gray-200 rounded-xl text-xs font-bold outline-none focus:border-black"
+ />
  <button
  type="button"
+ onClick={() => {
+ const nextMap = { ...clinicPricingMap };
+ treatmentForm.clinicIds.forEach((cId) => {
+ const prev = nextMap[cId] || { price: "", durationMinutes: "30" };
+ nextMap[cId] = {
+ price: bulkPriceInput !== "" ? bulkPriceInput : prev.price,
+ durationMinutes: bulkDurationInput !== "" ? bulkDurationInput : prev.durationMinutes,
+ };
+ });
+ setClinicPricingMap(nextMap);
+ toast.success(isEl ? "Εφαρμόστηκε στις επιλεγμένες κλινικές." : "Applied to selected clinics.");
+ }}
+ className="px-3 py-1.5 bg-black text-[#CBFF38] rounded-xl text-[10px] font-black uppercase tracking-wider hover:opacity-90"
+ >
+ {isEl ? 'Εφαρμογή σε όλες' : 'Apply to all'}
+ </button>
+ </div>
+ )}
+
+ <div className="space-y-2 max-h-64 overflow-y-auto p-3 bg-gray-50 rounded-2xl border border-gray-100">
+ {clinics.map(clinic => {
+ const isSelected = treatmentForm.clinicIds.includes(clinic.id);
+ const entry = clinicPricingMap[clinic.id] || { price: "", durationMinutes: "30" };
+ return (
+ <div
  key={clinic.id}
+ className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border transition-all ${
+ isSelected
+ ?"bg-white border-[#CBFF38] shadow-xs"
+ :"bg-white/70 border-gray-100 text-gray-500 hover:border-gray-200"
+ }`}
+ >
+ <button
+ type="button"
  onClick={() => {
  const updatedIds = isSelected
  ? treatmentForm.clinicIds.filter(id => id !== clinic.id)
  : [...treatmentForm.clinicIds, clinic.id];
  setTreatmentForm({ ...treatmentForm, clinicIds: updatedIds });
+ if (!isSelected && !clinicPricingMap[clinic.id]) {
+ setClinicPricingMap((prev) => ({
+ ...prev,
+ [clinic.id]: {
+ price: bulkPriceInput || "",
+ durationMinutes: bulkDurationInput || "30",
+ },
+ }));
+ }
  }}
- className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-all ${
- isSelected
- ?"bg-[#CBFF38]/10 border-[#CBFF38] text-gray-900 font-bold"
- :"bg-white border-gray-100 text-gray-500 hover:border-gray-200"
- }`}
+ className="flex items-center gap-2.5 text-left min-w-0 flex-1"
  >
- <div className={`size-4 rounded flex items-center justify-center border transition-all ${
+ <div className={`size-4 rounded flex items-center justify-center border shrink-0 transition-all ${
  isSelected ?"bg-[#CBFF38] border-[#CBFF38] text-black" :"border-gray-300 bg-white"
  }`}>
  {isSelected && <Check size={10} strokeWidth={4} />}
  </div>
- <span className="text-[11px] uppercase tracking-wide truncate">{clinic.name}</span>
+ <span className={`text-[11px] uppercase tracking-wide truncate ${isSelected ? "text-gray-900 font-bold" : "text-gray-500"}`}>
+ {clinic.name}
+ </span>
  </button>
+
+ {isSelected && (
+ <div className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
+ <div className="relative">
+ <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-gray-400">€</span>
+ <input
+ type="number"
+ step="0.01"
+ min="0"
+ placeholder="0"
+ value={entry.price}
+ onChange={(e) =>
+ setClinicPricingMap((prev) => ({
+ ...prev,
+ [clinic.id]: { ...entry, price: e.target.value },
+ }))
+ }
+ className="w-20 pl-5 pr-2 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-black text-gray-900 outline-none focus:bg-white focus:border-black"
+ title={isEl ? 'Τιμή (€)' : 'Price (€)'}
+ />
+ </div>
+ <div className="relative">
+ <input
+ type="number"
+ step="5"
+ min="5"
+ placeholder="30"
+ value={entry.durationMinutes}
+ onChange={(e) =>
+ setClinicPricingMap((prev) => ({
+ ...prev,
+ [clinic.id]: { ...entry, durationMinutes: e.target.value },
+ }))
+ }
+ className="w-16 pl-2 pr-6 py-1 bg-gray-50 border border-gray-200 rounded-lg text-xs font-bold text-gray-700 outline-none focus:bg-white focus:border-black"
+ title={isEl ? 'Διάρκεια (λεπτά)' : 'Duration (min)'}
+ />
+ <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-gray-400">m</span>
+ </div>
+ </div>
+ )}
+ </div>
  );
  })}
  </div>

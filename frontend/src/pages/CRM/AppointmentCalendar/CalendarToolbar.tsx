@@ -60,6 +60,10 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
   const { isGreek } = useLanguage();
   const t = (el: string, en: string) => (isGreek ? el : en);
   const [showBlockMenu, setShowBlockMenu] = useState(false);
+  // The Block button can wrap to the left edge of the toolbar: the menu then opens to the
+  // right of the button instead of being cut off on the left.
+  const [blockMenuAlignLeft, setBlockMenuAlignLeft] = useState(false);
+  const BLOCK_MENU_WIDTH = 192;
 
   const weekStart = startOfWeek(viewDate, { weekStartsOn: 1 });
   const weekEnd = endOfWeek(viewDate, { weekStartsOn: 1 });
@@ -90,7 +94,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
       : format(viewDate, 'EEEE, MMMM d, yyyy');
 
   return (
-    <div className="bg-white border-b border-slate-200 z-20 sticky top-0">
+    <div data-calendar-toolbar className="bg-white border-b border-slate-200 z-20 sticky top-0">
       {/* Top row */}
       <div className="flex items-center justify-between px-4 py-3 gap-3 flex-wrap">
         {/* Brand + Title */}
@@ -241,7 +245,12 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
           {(
             <div className="relative">
               <button
-                onClick={() => setShowBlockMenu(v => !v)}
+                onClick={(e) => {
+                  const button = e.currentTarget.getBoundingClientRect();
+                  const toolbarLeft = e.currentTarget.closest('[data-calendar-toolbar]')?.getBoundingClientRect().left ?? 0;
+                  setBlockMenuAlignLeft(button.right - BLOCK_MENU_WIDTH < toolbarLeft);
+                  setShowBlockMenu(v => !v);
+                }}
                 className="h-9 px-3 flex items-center gap-1.5 text-[11px] font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <Lock className="w-3.5 h-3.5" />
@@ -255,7 +264,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
                     className="fixed inset-0 z-40"
                     onClick={() => setShowBlockMenu(false)}
                   />
-                  <div className="absolute right-0 top-full mt-1 w-40 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                  <div className={`absolute ${blockMenuAlignLeft ? 'left-0' : 'right-0'} top-full mt-1 w-48 whitespace-nowrap bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden`}>
                     <button
                       onClick={() => { setShowBlockMenu(false); onBlockSlot(); }}
                       className="w-full px-4 py-3 text-left text-[12px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors flex items-center gap-2"

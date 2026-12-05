@@ -1277,6 +1277,10 @@ export class BookingsService {
   }
 
   /** Rejects negative payments or payments larger than the open balance (total - paid). €0 is allowed. */
+  private isSuperAdminRole(role?: string | null): boolean {
+    return String(role || '').toUpperCase() === 'SUPER_ADMIN';
+  }
+
   async assertWithinBalance(appointmentId: string, amount: number): Promise<void> {
     if (!Number.isFinite(amount) || amount < 0) {
       throw new BadRequestException('The payment amount must be €0 or greater.');
@@ -2705,10 +2709,13 @@ export class BookingsService {
     method: string,
     notes: string,
     userId: string,
+    actorRole?: string,
   ): Promise<any> {
     const appointment = await this.findById(appointmentId);
     if (!appointment) throw new NotFoundException('Appointment not found');
-    if (this.isAppointmentCompleted(appointment)) {
+    // A completed appointment is locked for everyone except the Super Admin, who can still
+    // record a payment on it (administrative corrections).
+    if (this.isAppointmentCompleted(appointment) && !this.isSuperAdminRole(actorRole)) {
       throw new BadRequestException('Completed appointments are locked and payments cannot be modified.');
     }
     this.assertAppointmentStarted(appointment, 'Recording a payment');
@@ -2808,9 +2815,10 @@ export class BookingsService {
     appointmentId: string,
     userId: string,
     paymentData: RecordPaymentDto,
+    actorRole?: string,
   ): Promise<Appointment> {
     const appointment = await this.findAppointmentForClinic(appointmentId, userId, 'admin');
-    if (this.isAppointmentCompleted(appointment)) {
+    if (this.isAppointmentCompleted(appointment) && !this.isSuperAdminRole(actorRole)) {
       throw new BadRequestException('Completed appointments are locked and payments cannot be modified.');
     }
     this.assertAppointmentStarted(appointment, 'Recording a payment');

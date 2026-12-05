@@ -14,8 +14,8 @@ export const permissions = {
  ],
 
  // Services/Treatments
- canManageServices: [UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT],
- canViewServices: [UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT, UserRole.MANAGER],
+ canManageServices: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT],
+ canViewServices: [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT],
 
  // Appointments
  canConfirmAppointments: [UserRole.ADMIN, UserRole.SALESPERSON, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT],

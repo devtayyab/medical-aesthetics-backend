@@ -71,6 +71,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
   const { user } = useSelector((state: RootState) => state.auth);
   const isAdmin = user?.role === 'admin' || user?.role === 'SUPER_ADMIN';
+  // A completed appointment stays locked, except that the Super Admin can still record a payment on it.
+  const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const paymentsLocked = isCompleted && !isSuperAdmin;
 
   // Partial payments: total / paid / balance and each payment with its method (from the server).
   const [paymentSummary, setPaymentSummary] = useState<{
@@ -966,7 +969,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   const handlePayCard = async () => {
-    if (isCompleted) return;
+    if (paymentsLocked) return;
     if (!existingAppointment) return;
     const chargeAmount = computeTotal(form.amount, form.tax, form.discount);
     if (!Number.isFinite(chargeAmount) || chargeAmount < 0) {
@@ -980,7 +983,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         return;
       }
       const zeroOverride = chargeAmount === 0 && paidSoFar === 0 ? 0 : undefined;
-      if (!(await savePriceBeforePayment(zeroOverride))) return;
+      // A completed appointment's price and treatment are locked: only the payment is recorded.
+      if (!isCompleted && !(await savePriceBeforePayment(zeroOverride))) return;
       await bookingAPI.recordPayment(existingAppointment.id, {
         amount: chargeAmount,
         method: 'card',
@@ -1000,7 +1004,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   const handlePayCash = async () => {
-    if (isCompleted) return;
+    if (paymentsLocked) return;
     if (!existingAppointment) return;
     const chargeAmount = computeTotal(form.amount, form.tax, form.discount);
     if (!Number.isFinite(chargeAmount) || chargeAmount < 0) {
@@ -1014,7 +1018,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         return;
       }
       const zeroOverride = chargeAmount === 0 && paidSoFar === 0 ? 0 : undefined;
-      if (!(await savePriceBeforePayment(zeroOverride))) return;
+      // A completed appointment's price and treatment are locked: only the payment is recorded.
+      if (!isCompleted && !(await savePriceBeforePayment(zeroOverride))) return;
       await bookingAPI.recordPayment(existingAppointment.id, {
         amount: chargeAmount,
         method: 'cash',
@@ -1103,6 +1108,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 {isGreek
                   ? 'Αυτό το ραντεβού έχει ολοκληρωθεί και είναι κλειδωμένο. Η ημερομηνία, ώρα, θεραπεία, ποσό και κατάσταση δεν μπορούν να τροποποιηθούν.'
                   : 'This appointment is completed and locked. Date, time, treatment, price, and status cannot be modified.'}
+                {isSuperAdmin && (isGreek
+                  ? ' Ως Super Admin μπορείτε ακόμη να καταχωρήσετε πληρωμή παρακάτω.'
+                  : ' As Super Admin you can still record a payment below.')}
               </span>
             </div>
           )}
@@ -1186,7 +1194,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                       to={`/crm/customer/${selectedPatient.id || form.patientId}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[10px] font-bold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-100 border border-indigo-200 px-2 py-1 rounded-lg flex items-center gap-1 transition-colors shrink-0 shadow-xs"
+                      className="pointer-events-auto text-[10px] font-bold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-100 border border-indigo-200 px-2 py-1 rounded-lg flex items-center gap-1 transition-colors shrink-0 shadow-xs"
                       title="Open Patient Profile in new tab"
                     >
                       <ExternalLink className="w-3 h-3" /> Profile
@@ -1754,7 +1762,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           </div>
 
           {/* ── Payment Section ── */}
-          <div className={`pt-2 border-t border-slate-100 ${isCompleted ? 'pointer-events-none opacity-75 select-none' : ''}`}>
+          <div className={`pt-2 border-t border-slate-100 ${paymentsLocked ? 'pointer-events-none opacity-75 select-none' : ''}`}>
 
             {/* Services breakdown (edit mode, multi-service) */}
             {mode === 'edit' && existingAppointment && (() => {
@@ -1937,15 +1945,15 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     </button>
                   </div>
 
-                  {/* Pay at Clinic option */}
-                  <button
+                  {/* Pay at Clinic option (it sets the appointment back to pending, so never on a completed one) */}
+                  {!isCompleted && <button
                     onClick={handlePayAtVenue}
                     disabled={isSubmitting}
                     className="w-full py-2.5 bg-white border-2 border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-600 font-bold text-[11px] uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <MapPin className="w-4 h-4" />
                     {isGreek ? 'Πληρωμή στην κλινική — Σε εκκρεμότητα' : 'Pay at Clinic — Payment Pending'}
-                  </button>
+                  </button>}
                 </div>
               </div>
             )}

@@ -376,6 +376,11 @@ export class CreateServiceDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   metadata?: any;
 }
 
@@ -499,6 +504,16 @@ export class CreateTreatmentDto {
   @IsArray()
   @IsString({ each: true })
   clinicIds?: string[];
+
+  @ApiPropertyOptional({ description: 'Optional per-clinic price/duration overrides when linking clinics to a therapy' })
+  @IsOptional()
+  @IsArray()
+  clinicPricing?: Array<{
+    clinicId: string;
+    price?: number;
+    durationMinutes?: number;
+    isActive?: boolean;
+  }>;
 }
 
 export class UpdateTreatmentDto {
@@ -567,6 +582,16 @@ export class UpdateTreatmentDto {
   @IsArray()
   @IsString({ each: true })
   clinicIds?: string[];
+
+  @ApiPropertyOptional({ description: 'Optional per-clinic price/duration overrides when updating linked clinics' })
+  @IsOptional()
+  @IsArray()
+  clinicPricing?: Array<{
+    clinicId: string;
+    price?: number;
+    durationMinutes?: number;
+    isActive?: boolean;
+  }>;
 }
 
 export class CreateCategoryDto {

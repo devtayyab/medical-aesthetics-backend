@@ -433,7 +433,7 @@ export class BookingsController {
   ) {
     this.assertStaff(req.user);
     await this.assertCanAccess(id, req.user);
-    return this.bookingsService.recordAppointmentPayment(id, body.amount, body.method, body.notes || '', req.user.id);
+    return this.bookingsService.recordAppointmentPayment(id, body.amount, body.method, body.notes || '', req.user.id, req.user.role);
   }
 
   @Get('appointments/:id/payment-summary')

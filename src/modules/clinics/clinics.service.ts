@@ -794,20 +794,33 @@ export class ClinicsService {
   }
 
   async findByOwnerId(ownerId: string): Promise<Clinic> {
-    // 1. Check if user owns a clinic
-    const clinic = await this.clinicsRepository.findOne({
+    // 1. Check if user owns a clinic (prefer active clinics first, fall back to inactive onboarding clinics)
+    const activeOwned = await this.clinicsRepository.findOne({
       where: { ownerId, isActive: true },
       relations: ['services', 'owner', 'owners'],
     });
 
-    if (clinic) {
-      return clinic;
+    if (activeOwned) {
+      return activeOwned;
+    }
+
+    const anyOwned = await this.clinicsRepository.findOne({
+      where: { ownerId },
+      relations: ['services', 'owner', 'owners'],
+    });
+
+    if (anyOwned) {
+      return anyOwned;
     }
 
     // 2. Check if user is staff for a clinic (assignedClinicId takes priority over agent grants)
     const user = await this.usersRepository.findOne({ where: { id: ownerId } });
     if (user && user.assignedClinicId) {
-      return this.findById(user.assignedClinicId);
+      const assigned = await this.clinicsRepository.findOne({
+        where: { id: user.assignedClinicId },
+        relations: ['services', 'owner', 'owners'],
+      });
+      if (assigned) return assigned;
     }
 
     // 3. Check mapping table (co-ownership)
@@ -816,7 +829,11 @@ export class ClinicsService {
     });
 
     if (ownership) {
-      return this.findById(ownership.clinicId);
+      const coOwned = await this.clinicsRepository.findOne({
+        where: { id: ownership.clinicId },
+        relations: ['services', 'owner', 'owners'],
+      });
+      if (coOwned) return coOwned;
     }
 
     // 4. Check agent access grants (secretariat / salespeople / managers)
@@ -828,7 +845,11 @@ export class ClinicsService {
       });
 
       if (agentAccess && agentAccess.clinic) {
-        return this.findById(agentAccess.clinic.id);
+        const granted = await this.clinicsRepository.findOne({
+          where: { id: agentAccess.clinic.id },
+          relations: ['services', 'owner', 'owners'],
+        });
+        if (granted) return granted;
       }
     }
 
@@ -839,16 +860,17 @@ export class ClinicsService {
     const user = await this.usersRepository.findOne({ where: { id: ownerId } });
     const normalizedRole = String(user?.role || '').toLowerCase();
 
-    // 1. Get clinics directly owned
+    // 1. Get clinics directly owned (include inactive clinics so owners can configure prices during onboarding)
     const ownedClinics = await this.clinicsRepository.find({
-      where: { ownerId, isActive: true }
+      where: { ownerId },
+      order: { isActive: 'DESC', name: 'ASC' },
     });
 
     const all = [...ownedClinics];
 
     // 2. Check if user is staff for a clinic (assignedClinicId first for secretariat/doctor)
     if (user && user.assignedClinicId && !all.find(c => c.id === user.assignedClinicId)) {
-      const staffClinic = await this.findById(user.assignedClinicId);
+      const staffClinic = await this.clinicsRepository.findOne({ where: { id: user.assignedClinicId } });
       if (staffClinic) all.push(staffClinic);
     }
 
@@ -859,7 +881,7 @@ export class ClinicsService {
 
     for (const o of ownerships) {
       if (!all.find(c => c.id === o.clinicId)) {
-        const c = await this.findById(o.clinicId);
+        const c = await this.clinicsRepository.findOne({ where: { id: o.clinicId } });
         if (c) all.push(c);
       }
     }
@@ -871,7 +893,7 @@ export class ClinicsService {
         relations: ['clinic']
       });
       agentClinics.forEach(ac => {
-        if (ac.clinic && ac.clinic.isActive !== false && !all.find(c => c.id === ac.clinic.id)) {
+        if (ac.clinic && !all.find(c => c.id === ac.clinic.id)) {
           all.push(ac.clinic);
         }
       });
@@ -906,7 +928,12 @@ export class ClinicsService {
       if (!match) {
         throw new ForbiddenException('Access denied to this clinic');
       }
-      return this.findById(match.id);
+      const fullClinic = await this.clinicsRepository.findOne({
+        where: { id: match.id },
+        relations: ['services', 'owner', 'owners'],
+      });
+      if (!fullClinic) throw new NotFoundException('Clinic not found');
+      return fullClinic;
     }
     return this.findByOwnerId(ownerId);
   }
@@ -1513,6 +1540,12 @@ export class ClinicsService {
       throw new BadRequestException('Please set a price greater than €0 for this service.');
     }
 
+    const normalizedRole = String(role || '').toLowerCase();
+    const isAdminAction =
+      normalizedRole === String(UserRole.ADMIN).toLowerCase() ||
+      normalizedRole === String(UserRole.SUPER_ADMIN).toLowerCase() ||
+      normalizedRole === String(UserRole.MANAGER).toLowerCase();
+
     // One service per therapy per clinic: never create a duplicate
     const existing = await this.servicesRepository.findOne({
       where: { clinicId: clinic.id, treatmentId: treatment.id },
@@ -1524,24 +1557,27 @@ export class ClinicsService {
         throw new ConflictException('This therapy is already offered by this clinic. Edit the existing service instead.');
       }
       // A therapy linked by the admin waits as a hidden placeholder: fill it in instead of adding a second one
-      existing.price = serviceData.price;
+      existing.price = Number(serviceData.price);
       existing.durationMinutes = serviceData.durationMinutes ?? existing.durationMinutes;
       if (serviceData.imageUrl !== undefined) existing.imageUrl = serviceData.imageUrl;
       existing.isActive = (serviceData as any).isActive ?? true;
+      if (isAdminAction) {
+        existing.metadata = { ...(existing.metadata || {}), approvalStatus: 'APPROVED' };
+      }
       if (existing.isActive) this.validateServiceForPublishing(existing);
       return this.servicesRepository.save(existing);
     }
 
     const service = this.servicesRepository.create({
-      price: serviceData.price,
-      durationMinutes: serviceData.durationMinutes,
+      price: Number(serviceData.price),
+      durationMinutes: Number(serviceData.durationMinutes) || 30,
       clinicId: clinic.id,
       treatmentId: treatment.id,
       imageUrl: serviceData.imageUrl,
       isActive: (serviceData as any).isActive ?? true,
       metadata: {
         ...(serviceData.metadata || {}),
-        approvalStatus: 'PENDING'
+        approvalStatus: isAdminAction ? 'APPROVED' : 'PENDING',
       },
     });
 
@@ -1557,7 +1593,6 @@ export class ClinicsService {
     }
 
     const savedService = await this.servicesRepository.save(service);
-    const isAdminAction = role === UserRole.ADMIN || role === UserRole.SUPER_ADMIN;
     if (!isAdminAction) this.eventEmitter.emit('treatment.added', {
       treatment,
       clinicName: clinic.name,
@@ -1651,20 +1686,53 @@ export class ClinicsService {
       isActive: service.isActive,
     };
 
-    if (updateData.price !== undefined) service.price = updateData.price;
-    if (updateData.durationMinutes !== undefined) service.durationMinutes = updateData.durationMinutes;
-    if (updateData.treatmentId !== undefined) service.treatmentId = updateData.treatmentId;
-    if (updateData.isActive !== undefined) service.isActive = updateData.isActive;
+    const normalizedRole = String(role || '').toLowerCase();
+    const editedByAdmin =
+      normalizedRole === String(UserRole.ADMIN).toLowerCase() ||
+      normalizedRole === String(UserRole.SUPER_ADMIN).toLowerCase() ||
+      normalizedRole === String(UserRole.MANAGER).toLowerCase();
+
+    if (updateData.price !== undefined) {
+      const parsedPrice = Number(updateData.price);
+      if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+        throw new BadRequestException('Please set a valid price.');
+      }
+      service.price = parsedPrice;
+    }
+    if (updateData.durationMinutes !== undefined) {
+      const parsedDuration = Number(updateData.durationMinutes);
+      if (Number.isFinite(parsedDuration) && parsedDuration > 0) {
+        service.durationMinutes = parsedDuration;
+      }
+    }
+    if (updateData.treatmentId !== undefined && updateData.treatmentId) {
+      service.treatmentId = updateData.treatmentId;
+    }
+    if (updateData.isActive !== undefined) {
+      service.isActive = updateData.isActive;
+    } else if (before.price <= 0 && !before.isActive && Number(service.price) > 0) {
+      // Setting a real price on an unpriced €0 placeholder automatically activates the service.
+      service.isActive = true;
+    }
     if (updateData.imageUrl !== undefined) service.imageUrl = updateData.imageUrl;
     if (updateData.metadata !== undefined) service.metadata = updateData.metadata;
 
+    // An admin editing a clinic service approves it if it was still waiting in PENDING.
+    if (editedByAdmin && service.metadata?.approvalStatus === 'PENDING') {
+      service.metadata = { ...(service.metadata || {}), approvalStatus: 'APPROVED' };
+    }
+
     if (service.treatment) {
-      // Only a value that really changed counts: the edit form always sends every field, and
-      // saving a new price must not send the therapy back for approval.
+      // Only a value that really changed counts: saving a new price or duration must NEVER
+      // overwrite the shared catalog record or send the therapy back to PENDING approval.
       let treatmentUpdated = false;
       const setIfChanged = (field: 'name' | 'shortDescription' | 'fullDescription' | 'category' | 'imageUrl', value: any) => {
         if (value === undefined) return;
-        if (String(value ?? '') === String((service.treatment as any)[field] ?? '')) return;
+        const incomingStr = String(value ?? '').trim();
+        const existingStr = String((service.treatment as any)[field] ?? '').trim();
+        // A clinic editing price/duration must never blank out an existing catalog text.
+        if (!editedByAdmin && !incomingStr && existingStr) return;
+        if (incomingStr === existingStr) return;
         (service.treatment as any)[field] = value;
         treatmentUpdated = true;
       };
@@ -1692,10 +1760,12 @@ export class ClinicsService {
       setIfChanged('shortDescription', updateData.shortDescription);
       setIfChanged('fullDescription', updateData.fullDescription);
       setIfChanged('category', updateData.category);
-      setIfChanged('imageUrl', updateData.imageUrl);
+      // Service-level photo stays on service.imageUrl; only admins update the master therapy photo here.
+      if (editedByAdmin) {
+        setIfChanged('imageUrl', updateData.imageUrl);
+      }
 
-      // An admin's own edit is already approved; only a clinic's edit waits for the admin.
-      const editedByAdmin = [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(role as UserRole);
+      // An admin's own edit is already approved; only a clinic's catalog text edit waits for the admin.
       if (treatmentUpdated && editedByAdmin) {
         await this.treatmentsRepository.save(service.treatment);
       } else if (treatmentUpdated) {
@@ -2336,11 +2406,11 @@ export class ClinicsService {
     return qb.getMany();
   }
 
-  async updateTreatment(id: string, data: any): Promise<Treatment> {
+  async updateTreatment(id: string, data: any, actorId?: string): Promise<Treatment> {
     const treatment = await this.treatmentsRepository.findOne({ where: { id } });
     if (!treatment) throw new NotFoundException('Treatment not found');
 
-    const { clinicIds, ...treatmentData } = data;
+    const { clinicIds, clinicPricing, ...treatmentData } = data;
 
     if (treatmentData.categoryId) {
       const category = await this.categoryRepository.findOne({ where: { id: treatmentData.categoryId } });
@@ -2356,42 +2426,126 @@ export class ClinicsService {
     Object.assign(treatment, treatmentData);
     const savedTreatment = await this.treatmentsRepository.save(treatment);
 
-    if (clinicIds !== undefined) {
+    const pricingMap = new Map<string, { price?: number; durationMinutes?: number; isActive?: boolean }>();
+    if (Array.isArray(clinicPricing)) {
+      for (const entry of clinicPricing) {
+        if (entry?.clinicId) {
+          pricingMap.set(String(entry.clinicId), entry);
+        }
+      }
+    }
+
+    if (clinicIds !== undefined || pricingMap.size > 0) {
       const existingServices = await this.servicesRepository.find({
         where: { treatmentId: id },
       });
 
-      // 1. Create or reactivate services for new clinicIds
-      for (const clinicId of clinicIds) {
+      const targetClinicIds: string[] = Array.isArray(clinicIds)
+        ? clinicIds
+        : Array.from(new Set([...existingServices.map((s) => s.clinicId), ...pricingMap.keys()]));
+
+      // 1. Create or update services for target clinicIds
+      for (const clinicId of targetClinicIds) {
         const existing = existingServices.find(s => s.clinicId === clinicId);
+        const pricing = pricingMap.get(String(clinicId));
+        const hasValidPrice = pricing?.price !== undefined && Number.isFinite(Number(pricing.price)) && Number(pricing.price) >= 0;
+        const parsedPrice = hasValidPrice ? Number(pricing!.price) : undefined;
+        const parsedDuration =
+          pricing?.durationMinutes !== undefined && Number.isFinite(Number(pricing.durationMinutes)) && Number(pricing.durationMinutes) > 0
+            ? Number(pricing.durationMinutes)
+            : undefined;
+
         if (!existing) {
-          // Hidden until the clinic sets its price: never a live €0 service
+          const initialPrice = parsedPrice !== undefined ? parsedPrice : 0;
+          // Hidden until a price > 0 is set: never publish a €0 service
+          const initialActive = initialPrice > 0 ? (pricing?.isActive ?? true) : false;
           const newService = this.servicesRepository.create({
             clinicId,
             treatmentId: id,
-            price: 0,
-            durationMinutes: 30,
-            isActive: false,
+            price: initialPrice,
+            durationMinutes: parsedDuration ?? 30,
+            isActive: initialActive,
+            metadata: { approvalStatus: 'APPROVED' },
           });
-          await this.servicesRepository.save(newService);
-        } else if (!existing.isActive && Number(existing.price) > 0) {
-          existing.isActive = true;
-          await this.servicesRepository.save(existing);
+          const created = await this.servicesRepository.save(newService);
+          if (initialPrice > 0) {
+            this.eventEmitter.emit('audit.log', {
+              userId: actorId || null,
+              action: 'SERVICE_EDIT',
+              resource: 'services',
+              resourceId: created.id,
+              changes: {
+                before: { price: 0, durationMinutes: 30, isActive: false },
+                after: { price: Number(created.price), durationMinutes: created.durationMinutes, isActive: created.isActive },
+              },
+              data: { clinicId, serviceName: savedTreatment.name },
+            });
+          }
+        } else {
+          const before = {
+            price: Number(existing.price ?? 0),
+            durationMinutes: existing.durationMinutes,
+            isActive: existing.isActive,
+          };
+          let changed = false;
+
+          if (parsedPrice !== undefined && parsedPrice !== before.price) {
+            existing.price = parsedPrice;
+            changed = true;
+          }
+          if (parsedDuration !== undefined && parsedDuration !== existing.durationMinutes) {
+            existing.durationMinutes = parsedDuration;
+            changed = true;
+          }
+          if (pricing?.isActive !== undefined) {
+            const desiredActive = pricing.isActive && Number(existing.price) > 0;
+            if (desiredActive !== existing.isActive) {
+              existing.isActive = desiredActive;
+              changed = true;
+            }
+          } else if (!existing.isActive && Number(existing.price) > 0 && (parsedPrice !== undefined || Array.isArray(clinicIds))) {
+            existing.isActive = true;
+            changed = true;
+          } else if (existing.isActive && Number(existing.price) <= 0) {
+            existing.isActive = false;
+            changed = true;
+          }
+
+          if (changed) {
+            const savedSvc = await this.servicesRepository.save(existing);
+            this.eventEmitter.emit('audit.log', {
+              userId: actorId || null,
+              action: 'SERVICE_EDIT',
+              resource: 'services',
+              resourceId: savedSvc.id,
+              changes: {
+                before,
+                after: {
+                  price: Number(savedSvc.price ?? 0),
+                  durationMinutes: savedSvc.durationMinutes,
+                  isActive: savedSvc.isActive,
+                },
+              },
+              data: { clinicId, serviceName: savedTreatment.name },
+            });
+          }
         }
       }
 
-      // 2. Remove or deactivate services not in the new list
-      for (const existingService of existingServices) {
-        if (!clinicIds.includes(existingService.clinicId)) {
-          const appointmentCount = await this.appointmentsRepository.count({
-            where: { serviceId: existingService.id },
-          });
+      // 2. Remove or deactivate services not in the new list (only when clinicIds was explicitly provided)
+      if (Array.isArray(clinicIds)) {
+        for (const existingService of existingServices) {
+          if (!clinicIds.includes(existingService.clinicId)) {
+            const appointmentCount = await this.appointmentsRepository.count({
+              where: { serviceId: existingService.id },
+            });
 
-          if (appointmentCount > 0) {
-            existingService.isActive = false;
-            await this.servicesRepository.save(existingService);
-          } else {
-            await this.servicesRepository.remove(existingService);
+            if (appointmentCount > 0) {
+              existingService.isActive = false;
+              await this.servicesRepository.save(existingService);
+            } else {
+              await this.servicesRepository.remove(existingService);
+            }
           }
         }
       }
@@ -2426,11 +2580,11 @@ export class ClinicsService {
     await this.treatmentsRepository.delete(id);
   }
 
-  async createMasterTreatment(data: any): Promise<Treatment> {
+  async createMasterTreatment(data: any, actorId?: string): Promise<Treatment> {
     const category = await this.categoryRepository.findOne({ where: { id: data.categoryId as any } });
     if (!category) throw new NotFoundException('Category not found');
 
-    const { clinicIds, ...treatmentData } = data;
+    const { clinicIds, clinicPricing, ...treatmentData } = data;
 
     const treatment = this.treatmentsRepository.create({
       ...treatmentData,
@@ -2441,17 +2595,47 @@ export class ClinicsService {
     
     const savedTreatment = await this.treatmentsRepository.save(treatment);
 
+    const pricingMap = new Map<string, { price?: number; durationMinutes?: number; isActive?: boolean }>();
+    if (Array.isArray(clinicPricing)) {
+      for (const entry of clinicPricing) {
+        if (entry?.clinicId) pricingMap.set(String(entry.clinicId), entry);
+      }
+    }
+
     if (clinicIds && clinicIds.length > 0) {
       for (const clinicId of clinicIds) {
-        // Hidden until the clinic sets its price: never a live €0 service
+        const pricing = pricingMap.get(String(clinicId));
+        const parsedPrice =
+          pricing?.price !== undefined && Number.isFinite(Number(pricing.price)) && Number(pricing.price) > 0
+            ? Number(pricing.price)
+            : 0;
+        const parsedDuration =
+          pricing?.durationMinutes !== undefined && Number.isFinite(Number(pricing.durationMinutes)) && Number(pricing.durationMinutes) > 0
+            ? Number(pricing.durationMinutes)
+            : 30;
+        // Hidden until a price > 0 is set: never publish a €0 service
         const service = this.servicesRepository.create({
           clinicId,
           treatmentId: savedTreatment.id,
-          price: 0,
-          durationMinutes: 30,
-          isActive: false,
+          price: parsedPrice,
+          durationMinutes: parsedDuration,
+          isActive: parsedPrice > 0 ? (pricing?.isActive ?? true) : false,
+          metadata: { approvalStatus: 'APPROVED' },
         });
-        await this.servicesRepository.save(service);
+        const created = await this.servicesRepository.save(service);
+        if (parsedPrice > 0) {
+          this.eventEmitter.emit('audit.log', {
+            userId: actorId || null,
+            action: 'SERVICE_EDIT',
+            resource: 'services',
+            resourceId: created.id,
+            changes: {
+              before: { price: 0, durationMinutes: 30, isActive: false },
+              after: { price: Number(created.price), durationMinutes: created.durationMinutes, isActive: created.isActive },
+            },
+            data: { clinicId, serviceName: savedTreatment.name },
+          });
+        }
       }
     }
 

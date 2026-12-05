@@ -3,7 +3,7 @@ import { confirmDialog } from "@/components/molecules/ConfirmDialog";
 import { useDispatch, useSelector } from "react-redux";
 import {
   Building2, Edit2, Plus, Search, MapPin,
-  Clock, CheckCircle2, XCircle, Save, X, Trash2, Eye
+  Clock, CheckCircle2, XCircle, Save, X, Trash2, Eye, Check
 } from "lucide-react";
 import { fetchAdminClinics, createAdminClinic, updateAdminClinic, fetchUsers } from "@/store/slices/adminSlice";
 import { adminAPI } from "@/services/api";
@@ -110,6 +110,10 @@ export const Clinics: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"profile" | "hours" | "staff" | "blocked" | "services" | "bank">("profile");
   const [blockedSlots, setBlockedSlots] = useState<any[]>([]);
   const [clinicServices, setClinicServices] = useState<any[]>([]);
+  const [serviceSearch, setServiceSearch] = useState("");
+  const [inlineEditServiceId, setInlineEditServiceId] = useState<string | null>(null);
+  const [inlinePriceDraft, setInlinePriceDraft] = useState<string>("");
+  const [inlineSavingId, setInlineSavingId] = useState<string | null>(null);
   const [isAddingService, setIsAddingService] = useState(false);
   const [editingService, setEditingService] = useState<any | null>(null);
   const emptyServiceForm = {
@@ -117,7 +121,7 @@ export const Clinics: React.FC = () => {
     category: "",
     categoryId: "",
     treatmentId: "",
-    price: 0,
+    price: "" as string | number,
     durationMinutes: 45,
     shortDescription: "",
     fullDescription: "",
@@ -232,8 +236,14 @@ export const Clinics: React.FC = () => {
   const handleSaveService = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingClinic) return;
-    if (!(Number(serviceForm.price) > 0)) {
+    const parsedPrice = parseFloat(String(serviceForm.price));
+    const parsedDuration = parseInt(String(serviceForm.durationMinutes), 10);
+    if (!(Number.isFinite(parsedPrice) && parsedPrice > 0)) {
       toast.error(isGreek ? "Ορίστε τιμή μεγαλύτερη από €0." : "Please set a price greater than €0.");
+      return;
+    }
+    if (!(Number.isFinite(parsedDuration) && parsedDuration >= 5)) {
+      toast.error(isGreek ? "Ορίστε έγκυρη διάρκεια (τουλάχιστον 5 λεπτά)." : "Please set a valid duration (at least 5 minutes).");
       return;
     }
     if (!serviceForm.treatmentId && !serviceForm.name.trim()) {
@@ -241,7 +251,12 @@ export const Clinics: React.FC = () => {
       return;
     }
     const { categoryId, ...rest } = serviceForm;
-    const payload: any = { ...rest, clinicId: editingClinic.id };
+    const payload: any = {
+      ...rest,
+      price: parsedPrice,
+      durationMinutes: parsedDuration,
+      clinicId: editingClinic.id,
+    };
     if (!payload.treatmentId) delete payload.treatmentId;
     try {
       if (editingService) {
@@ -250,19 +265,21 @@ export const Clinics: React.FC = () => {
         const original = {
           name: editingService.treatment?.name || editingService.name || "",
           shortDescription: editingService.treatment?.shortDescription || editingService.description || "",
-          imageUrl: editingService.treatment?.imageUrl || editingService.imageUrl || "",
+          imageUrl: editingService.imageUrl || editingService.treatment?.imageUrl || "",
         };
         const updatePayload: any = {
           clinicId: editingClinic.id,
-          price: Number(serviceForm.price),
-          durationMinutes: Number(serviceForm.durationMinutes),
+          price: parsedPrice,
+          durationMinutes: parsedDuration,
         };
         (["name", "shortDescription", "imageUrl"] as const).forEach((key) => {
           if ((serviceForm[key] || "") !== original[key]) updatePayload[key] = serviceForm[key];
         });
         await adminAPI.updateClinicService(editingService.id, updatePayload);
+        toast.success(isGreek ? "Η υπηρεσία ενημερώθηκε." : "Service updated.");
       } else {
         await adminAPI.createClinicService(payload);
+        toast.success(isGreek ? "Η υπηρεσία προστέθηκε." : "Service created.");
       }
       setIsAddingService(false);
       setEditingService(null);
@@ -274,18 +291,44 @@ export const Clinics: React.FC = () => {
     }
   };
 
+  const handleQuickPriceSave = async (service: any) => {
+    if (!editingClinic) return;
+    const parsedPrice = parseFloat(inlinePriceDraft);
+    if (!(Number.isFinite(parsedPrice) && parsedPrice > 0)) {
+      toast.error(isGreek ? "Ορίστε τιμή μεγαλύτερη από €0." : "Please set a price greater than €0.");
+      return;
+    }
+    setInlineSavingId(service.id);
+    try {
+      await adminAPI.updateClinicService(service.id, {
+        clinicId: editingClinic.id,
+        price: parsedPrice,
+      });
+      toast.success(isGreek ? "Η τιμή ενημερώθηκε." : "Price updated.");
+      setInlineEditServiceId(null);
+      setInlinePriceDraft("");
+      fetchClinicServices(editingClinic.id);
+    } catch (err: any) {
+      console.error("Failed to update price", err);
+      toast.error(err?.response?.data?.message || (isGreek ? "Η ενημέρωση τιμής απέτυχε." : "Failed to update price."));
+    } finally {
+      setInlineSavingId(null);
+    }
+  };
+
   const handleEditService = (service: any) => {
+    setInlineEditServiceId(null);
     setEditingService(service);
     setServiceForm({
       name: service.treatment?.name || service.name || "",
       category: service.treatment?.category || service.category || "",
       categoryId: service.treatment?.categoryId || "",
       treatmentId: service.treatmentId || service.treatment?.id || "",
-      price: Number(service.price) || 0,
-      durationMinutes: service.durationMinutes,
+      price: Number(service.price) > 0 ? String(Number(service.price)) : "",
+      durationMinutes: service.durationMinutes || 30,
       shortDescription: service.treatment?.shortDescription || service.description || "",
       fullDescription: service.treatment?.fullDescription || "",
-      imageUrl: service.treatment?.imageUrl || service.imageUrl || ""
+      imageUrl: service.imageUrl || service.treatment?.imageUrl || ""
     });
     setIsAddingService(true);
   };
@@ -339,6 +382,9 @@ export const Clinics: React.FC = () => {
   const handleOpenModal = (clinic?: Clinic) => {
     // Start clean so another clinic's services / half-filled service form never show here.
     setClinicServices([]);
+    setServiceSearch("");
+    setInlineEditServiceId(null);
+    setInlinePriceDraft("");
     setIsAddingService(false);
     setEditingService(null);
     setServiceForm(emptyServiceForm);
@@ -406,6 +452,22 @@ export const Clinics: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Guard against Enter/submit inside the Services or Blocked Slots sub-editors silently discarding price edits.
+    if (activeTab === 'services') {
+      if (isAddingService) {
+        await handleSaveService(e);
+      }
+      return;
+    }
+    if (activeTab === 'blocked') {
+      if (isBlocking) {
+        await handleBlockSlot(e);
+      }
+      return;
+    }
+    if (activeTab === 'staff') {
+      return;
+    }
     const currentOwnerIds = formData.ownerIds && formData.ownerIds.length > 0
       ? formData.ownerIds
       : (formData.ownerId ? [formData.ownerId] : []);
@@ -1099,10 +1161,11 @@ export const Clinics: React.FC = () => {
                             <div className="space-y-1">
                               <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Price (€)</label>
                               <input
-                                type="number" required
-                                className="w-full p-2.5 bg-white border border-gray-200 rounded-xl outline-none"
+                                type="number" step="0.01" min="0.01" required
+                                className="w-full p-2.5 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#CBFF38]"
+                                placeholder="0.00"
                                 value={serviceForm.price}
-                                onChange={e => setServiceForm({ ...serviceForm, price: Number(e.target.value) })}
+                                onChange={e => setServiceForm({ ...serviceForm, price: e.target.value })}
                               />
                             </div>
                             <div className="space-y-1">
@@ -1209,75 +1272,153 @@ export const Clinics: React.FC = () => {
                   )}
 
                   {!isAddingService && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {clinicServices.map(service => (
-                        <div
-                          key={service.id}
-                          className="group bg-white border border-gray-100 rounded-2xl p-4 hover:shadow-xl hover:border-[#CBFF38]/30 transition-all duration-300 flex flex-col justify-between"
-                        >
-                          <div>
-                            <div className="flex justify-between items-start mb-2">
-                              <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${service.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
-                                }`}>
-                                {service.isActive ? "Active" : "Hidden"}
-                              </div>
-                              <div className="text-xs text-gray-400 font-medium">#{service.id.slice(0, 8)}</div>
-                            </div>
-                            <h5 className="font-bold text-gray-900 group-hover:text-[#CBFF38] transition-colors line-clamp-1">
-                              {service.treatment?.name || service.name || "Unnamed Service"}
-                            </h5>
-                            <p className="text-xs text-gray-500 mt-1 line-clamp-2 min-h-[32px]">
-                              {service.treatment?.shortDescription || service.description || "No description available."}
-                            </p>
-                            <div className="mt-4 grid grid-cols-2 gap-2">
-                              <div className="bg-gray-50 rounded-lg p-2 flex flex-col items-center">
-                                <span className="text-[10px] text-gray-400 uppercase font-bold">Price</span>
-                                <span className="font-bold text-gray-900">€{service.price}</span>
-                              </div>
-                              <div className="bg-gray-50 rounded-lg p-2 flex flex-col items-center">
-                                <span className="text-[10px] text-gray-400 uppercase font-bold">Time</span>
-                                <span className="font-bold text-gray-900">{service.durationMinutes}m</span>
-                              </div>
-                            </div>
-                          </div>
-                          <div className="mt-4 pt-4 border-t border-gray-50 flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleEditService(service)}
-                              className="flex-1 text-xs font-bold py-2 bg-gray-50 text-gray-600 rounded-lg hover:bg-[#CBFF38]/20 hover:text-gray-900 transition-all"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              className={`p-2 rounded-lg transition-all ${service.isActive ? "text-gray-400 hover:text-red-500 hover:bg-red-50" : "text-green-500 hover:bg-green-50"
-                                }`}
-                              title={service.isActive ? "Deactivate" : "Activate"}
-                              onClick={async () => {
-                                try {
-                                  await adminAPI.toggleServiceStatus(service.id, editingClinic!.id);
-                                  fetchClinicServices(editingClinic!.id);
-                                } catch (err) {
-                                  console.error("Toggle failed", err);
-                                }
-                              }}
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                      {clinicServices.length === 0 && (
-                        <div className="col-span-full py-12 bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex flex-col items-center text-center">
-                          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                            <Plus className="w-8 h-8 text-gray-300" />
-                          </div>
-                          <h5 className="font-bold text-gray-900">No services yet</h5>
-                          <p className="text-sm text-gray-500 max-w-xs mt-1">
-                            This clinic doesn't have any services listed. Click"Add Service" to get started.
-                          </p>
+                    <div className="space-y-4">
+                      {clinicServices.length > 0 && (
+                        <div className="relative max-w-sm">
+                          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={serviceSearch}
+                            onChange={(e) => setServiceSearch(e.target.value)}
+                            placeholder={isGreek ? "Αναζήτηση υπηρεσίας..." : "Search services..."}
+                            className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#CBFF38] focus:bg-white"
+                          />
                         </div>
                       )}
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {clinicServices
+                          .filter((s) => {
+                            const q = serviceSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            const n = String(s.treatment?.name || s.name || "").toLowerCase();
+                            const c = String(s.treatment?.category || s.category || "").toLowerCase();
+                            return n.includes(q) || c.includes(q);
+                          })
+                          .map(service => {
+                            const isInline = inlineEditServiceId === service.id;
+                            return (
+                              <div
+                                key={service.id}
+                                className="group bg-white border border-gray-100 rounded-2xl p-4 hover:shadow-xl hover:border-[#CBFF38]/30 transition-all duration-300 flex flex-col justify-between"
+                              >
+                                <div>
+                                  <div className="flex justify-between items-start mb-2">
+                                    <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${service.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"
+                                      }`}>
+                                      {service.isActive ? "Active" : Number(service.price) <= 0 ? "Needs Price" : "Hidden"}
+                                    </div>
+                                    <div className="text-xs text-gray-400 font-medium">#{service.id.slice(0, 8)}</div>
+                                  </div>
+                                  <h5 className="font-bold text-gray-900 group-hover:text-black transition-colors line-clamp-1">
+                                    {service.treatment?.name || service.name || "Unnamed Service"}
+                                  </h5>
+                                  <p className="text-xs text-gray-500 mt-1 line-clamp-2 min-h-[32px]">
+                                    {service.treatment?.shortDescription || service.description || "No description available."}
+                                  </p>
+                                  <div className="mt-4 grid grid-cols-2 gap-2">
+                                    <div className="bg-gray-50 rounded-lg p-2 flex flex-col items-center justify-center">
+                                      <span className="text-[10px] text-gray-400 uppercase font-bold">Price</span>
+                                      {isInline ? (
+                                        <div className="flex items-center gap-1 mt-1">
+                                          <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            autoFocus
+                                            value={inlinePriceDraft}
+                                            onChange={(e) => setInlinePriceDraft(e.target.value)}
+                                            onKeyDown={(e) => {
+                                              if (e.key === "Enter") {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                handleQuickPriceSave(service);
+                                              } else if (e.key === "Escape") {
+                                                setInlineEditServiceId(null);
+                                              }
+                                            }}
+                                            disabled={inlineSavingId === service.id}
+                                            className="w-16 px-1.5 py-0.5 border-2 border-black rounded text-xs font-bold text-center bg-white outline-none"
+                                          />
+                                          <button
+                                            type="button"
+                                            disabled={inlineSavingId === service.id}
+                                            onClick={() => handleQuickPriceSave(service)}
+                                            className="p-1 bg-[#CBFF38] text-black rounded hover:bg-lime-300"
+                                            title="Save price"
+                                          >
+                                            <Check className="w-3 h-3" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setInlineEditServiceId(null)}
+                                            className="p-1 bg-gray-200 text-gray-600 rounded hover:bg-gray-300"
+                                            title="Cancel"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setInlineEditServiceId(service.id);
+                                            setInlinePriceDraft(Number(service.price) > 0 ? String(Number(service.price)) : "");
+                                          }}
+                                          className="font-bold text-gray-900 hover:text-indigo-600 underline decoration-dotted underline-offset-2 cursor-pointer"
+                                          title={isGreek ? "Πατήστε για γρήγορη αλλαγή τιμής" : "Click for quick price edit"}
+                                        >
+                                          €{Number(service.price || 0).toFixed(2).replace(/\.00$/, "")}
+                                        </button>
+                                      )}
+                                    </div>
+                                    <div className="bg-gray-50 rounded-lg p-2 flex flex-col items-center justify-center">
+                                      <span className="text-[10px] text-gray-400 uppercase font-bold">Time</span>
+                                      <span className="font-bold text-gray-900">{service.durationMinutes}m</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="mt-4 pt-4 border-t border-gray-50 flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditService(service)}
+                                    className="flex-1 text-xs font-bold py-2 bg-gray-50 text-gray-600 rounded-lg hover:bg-[#CBFF38]/20 hover:text-gray-900 transition-all"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`p-2 rounded-lg transition-all ${service.isActive ? "text-gray-400 hover:text-red-500 hover:bg-red-50" : "text-green-500 hover:bg-green-50"
+                                      }`}
+                                    title={service.isActive ? "Deactivate" : "Activate"}
+                                    onClick={async () => {
+                                      try {
+                                        await adminAPI.toggleServiceStatus(service.id, editingClinic!.id);
+                                        toast.success(service.isActive ? "Service hidden" : "Service activated");
+                                        fetchClinicServices(editingClinic!.id);
+                                      } catch (err: any) {
+                                        console.error("Toggle failed", err);
+                                        toast.error(err?.response?.data?.message || "Failed to toggle service status.");
+                                      }
+                                    }}
+                                  >
+                                    <Eye className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        {clinicServices.length === 0 && (
+                          <div className="col-span-full py-12 bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex flex-col items-center text-center">
+                            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                              <Plus className="w-8 h-8 text-gray-300" />
+                            </div>
+                            <h5 className="font-bold text-gray-900">No services yet</h5>
+                            <p className="text-sm text-gray-500 max-w-xs mt-1">
+                              This clinic doesn't have any services listed. Click "Add Service" to get started.
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1509,21 +1650,38 @@ export const Clinics: React.FC = () => {
                 </div>
               )}
 
-              <div className="pt-6 border-t flex justify-end gap-3 sticky bottom-0 bg-white">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex items-center gap-2 px-8 py-2.5 bg-[#0B1120] text-white rounded-xl hover:bg-black font-bold transition-all shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <Save className="w-5 h-5" /> {saving ? "Saving…" : editingClinic ? "Update Clinic" : "Create Clinic"}
-                </button>
+              <div className="pt-6 border-t flex items-center justify-between gap-3 sticky bottom-0 bg-white">
+                {['services', 'staff', 'blocked'].includes(activeTab) ? (
+                  <>
+                    <p className="text-xs text-gray-500 font-medium">
+                      {isGreek ? "Οι αλλαγές σε αυτή την καρτέλα αποθηκεύονται απευθείας." : "Changes in this tab are saved directly."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCloseModal}
+                      className="px-6 py-2.5 bg-[#0B1120] text-white hover:bg-black rounded-xl font-bold transition-all"
+                    >
+                      {isGreek ? "Κλείσιμο" : "Done"}
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex justify-end gap-3 w-full">
+                    <button
+                      type="button"
+                      onClick={handleCloseModal}
+                      className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="flex items-center gap-2 px-8 py-2.5 bg-[#0B1120] text-white rounded-xl hover:bg-black font-bold transition-all shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <Save className="w-5 h-5" /> {saving ? "Saving…" : editingClinic ? "Update Clinic" : "Create Clinic"}
+                    </button>
+                  </div>
+                )}
               </div>
             </form>
           </div>

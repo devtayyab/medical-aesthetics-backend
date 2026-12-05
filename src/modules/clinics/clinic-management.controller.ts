@@ -533,6 +533,7 @@ export class ClinicManagementController {
       id,
       req.user.id,
       recordPaymentDto,
+      req.user.role,
     );
   }
 
@@ -642,7 +643,7 @@ export class ClinicManagementController {
 
   // Treatment/Service Management
   @Get('services')
-  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.SALESPERSON)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.SECRETARIAT, UserRole.DOCTOR, UserRole.SALESPERSON)
   @ApiOperation({ summary: 'Get clinic services/treatments' })
   @ApiResponse({ status: 200, description: 'Services retrieved successfully' })
   async getClinicServices(
@@ -657,7 +658,7 @@ export class ClinicManagementController {
   @ApiOperation({ summary: 'Create new service/treatment' })
   @ApiResponse({ status: 201, description: 'Service created successfully' })
   async createService(
-    @Body() createServiceDto: CreateServiceDto & { clinicId?: string },
+    @Body() createServiceDto: CreateServiceDto,
     @Request() req,
   ) {
     return this.clinicsService.createService(req.user.id, req.user.role, createServiceDto);
@@ -669,7 +670,7 @@ export class ClinicManagementController {
   @ApiResponse({ status: 200, description: 'Service updated successfully' })
   async updateService(
     @Param('id') id: string,
-    @Body() updateServiceDto: UpdateServiceDto & { clinicId?: string },
+    @Body() updateServiceDto: UpdateServiceDto,
     @Request() req,
   ) {
     return this.clinicsService.updateService(req.user.id, req.user.role, id, updateServiceDto);
@@ -902,21 +903,21 @@ export class ClinicManagementController {
 
   // Predefined Treatment Management
   @Get('treatment-categories')
-  @Roles(UserRole.ADMIN, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
   @ApiOperation({ summary: 'Get predefined treatment categories' })
   async getCategories() {
     return this.clinicsService.getCategories();
   }
 
   @Get('treatments-by-category/:catId')
-  @Roles(UserRole.ADMIN, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
   @ApiOperation({ summary: 'Get approved treatments for a category' })
   async getTreatmentsByCategory(@Param('catId') catId: string) {
     return this.clinicsService.getTreatmentsByCategory(catId);
   }
 
   @Post('manual-treatment')
-  @Roles(UserRole.ADMIN, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
   @ApiOperation({ summary: 'Create a manual treatment (requires admin approval)' })
   async createManualTreatment(
     @Body() body: { name: string; categoryId: string; shortDescription?: string; fullDescription?: string },
@@ -925,7 +926,7 @@ export class ClinicManagementController {
   }
 
   @Post('manual-category')
-  @Roles(UserRole.ADMIN, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT)
   @ApiOperation({ summary: 'Create a manual category (requires admin approval)' })
   async createManualCategory(
     @Body() body: { name: string; description?: string },
@@ -995,15 +996,15 @@ export class ClinicManagementController {
   @Post('master/treatments')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Create master treatment' })
-  async createTreatmentAdmin(@Body() body: CreateTreatmentDto) {
-    return this.clinicsService.createMasterTreatment(body);
+  async createTreatmentAdmin(@Body() body: CreateTreatmentDto, @Request() req) {
+    return this.clinicsService.createMasterTreatment(body, req.user?.id);
   }
 
   @Put('master/treatments/:id')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update master treatment' })
-  async updateTreatmentAdmin(@Param('id') id: string, @Body() body: UpdateTreatmentDto) {
-    return this.clinicsService.updateTreatment(id, body);
+  async updateTreatmentAdmin(@Param('id') id: string, @Body() body: UpdateTreatmentDto, @Request() req) {
+    return this.clinicsService.updateTreatment(id, body, req.user?.id);
   }
 
   @Delete('master/treatments/:id')

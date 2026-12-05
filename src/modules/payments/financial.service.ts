@@ -254,6 +254,8 @@ export class FinancialService {
         method?: PaymentMethod;
         limit?: number;
         offset?: number;
+        /** Client "Payment History": actual payments only, see below. */
+        clientView?: boolean;
     }) {
         const query = this.paymentRecordsRepository.createQueryBuilder('payment')
             .leftJoinAndSelect('payment.clinic', 'clinic')
@@ -269,6 +271,15 @@ export class FinancialService {
         if (filters.salespersonId) query.andWhere('payment.salespersonId = :salespersonId', { salespersonId: filters.salespersonId });
         if (filters.clientId) query.andWhere('payment.clientId = :clientId', { clientId: filters.clientId });
         if (filters.method) query.andWhere('payment.method = :method', { method: filters.method });
+
+        // What a client sees: only money they really paid and that still stands. Refund and void
+        // entries, the payments they reversed, pending/failed attempts and anything on a deleted
+        // appointment are internal admin records.
+        if (filters.clientView) {
+            query.andWhere('payment.type IN (:...clientTypes)', { clientTypes: [PaymentType.PAYMENT, PaymentType.DEPOSIT] });
+            query.andWhere('payment.status = :clientStatus', { clientStatus: PaymentStatus.COMPLETED });
+            query.andWhere('(payment.appointmentId IS NULL OR appointment.status != :deletedStatus)', { deletedStatus: AppointmentStatus.DELETED });
+        }
 
         // Whole Athens days, the same period rule as every other revenue page.
         const period = revenueDayRange(

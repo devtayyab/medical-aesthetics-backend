@@ -744,7 +744,7 @@ function AppContent() {
  <Route
  path="services"
  element={
- <ProtectedLayout allowedRoles={["clinic_owner","secretariat"]}>
+ <ProtectedLayout allowedRoles={["clinic_owner","secretariat","doctor"]}>
  <ServicesPage />
  </ProtectedLayout>
  }
