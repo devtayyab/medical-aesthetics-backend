@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { isSystemSuspended } from './common/system-lock';
 
 @ApiTags('Health')
 @Controller()
@@ -18,6 +19,18 @@ export class AppController {
   @ApiOperation({ summary: 'Health check endpoint' })
   checkHealth(): object {
     return this.getHealth();
+  }
+
+  @Get('system/status')
+  @ApiOperation({ summary: 'Public system availability status (for the client app)' })
+  getSystemStatus(): object {
+    const suspended = isSystemSuspended();
+    return {
+      active: !suspended,
+      message: suspended
+        ? 'Please contact support to restore access to your account.'
+        : null,
+    };
   }
 
   @Get('version')

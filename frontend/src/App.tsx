@@ -35,6 +35,7 @@ import { playMessageSound, playNotificationSound } from "@/utils/notificationSou
 import { isSafeRedirect } from "@/services/client";
 import { applyRouteMeta } from "@/utils/seo";
 import { GlobalDialer } from"./components/crm/GlobalDialer";
+import { SystemGate } from"./components/SystemGate";
 
 // Every page is its own chunk: a visitor downloads only the screens they open.
 
@@ -1380,7 +1381,9 @@ function App() {
  <ConfirmDialogHost />
  <GlobalDialer />
  <Router>
+ <SystemGate>
  <AppContent />
+ </SystemGate>
  </Router>
  </Provider>
  );
