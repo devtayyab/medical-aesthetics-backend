@@ -394,8 +394,9 @@ export class BookingsController {
   @Patch('appointments/:id/cancel')
   @ApiOperation({ summary: 'Cancel appointment' })
   async cancel(@Param('id') id: string, @Body() body: { refund?: boolean; reason?: string; cancellationReason?: string; notes?: string }, @Request() req) {
-    const appointment = await this.assertCanAccess(id, req.user);
-    if (this.isStaff(req.user)) this.assertNotLockedForSales(appointment, req.user);
+    await this.assertCanAccess(id, req.user);
+    // All staff may cancel an appointment; if it is paid, BookingsService leaves payment untouched
+    // and notifies admins (only an admin may set refund=true).
     const reasonText = body?.reason ?? body?.cancellationReason ?? body?.notes;
     return this.bookingsService.updateStatus(
       id,
@@ -463,9 +464,9 @@ export class BookingsController {
     const appointment = await this.assertCanAccess(id, req.user);
     // Status input is normalized server-side ('completed' -> 'COMPLETED'); unknown values are rejected.
     const status = this.bookingsService.normalizeStatus(body.status);
-    // All staff accounts may complete or progress a paid appointment; only cancelling/deleting a
-    // paid appointment remains restricted to admins (refund oversight).
-    if (status === AppointmentStatus.CANCELLED || status === AppointmentStatus.DELETED) {
+    // All staff accounts may complete or cancel appointments (paid cancellation leaves payment intact
+    // and alerts admins; only admins may issue refunds or soft-delete paid appointments).
+    if (status === AppointmentStatus.DELETED) {
       this.assertNotLockedForSales(appointment, req.user);
     }
     const reasonText = body.reason ?? body.cancellationReason ?? body.notes;

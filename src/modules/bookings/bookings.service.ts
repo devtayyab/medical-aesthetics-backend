@@ -2400,6 +2400,15 @@ export class BookingsService {
       // Reason shown to the client (QA Y33). Fallback to notes if sent via notes field.
       const reason = String(updateData?.reason ?? updateData?.cancellationReason ?? updateData?.notes ?? '').trim();
       if (reason) appointment.cancellationReason = reason.slice(0, 1000);
+      // Release any active hold on this slot immediately so the time can be rebooked right away.
+      try {
+        await this.holdsRepository.delete({
+          clinicId: appointment.clinicId,
+          startTime: appointment.startTime,
+        });
+      } catch (holdErr) {
+        console.error('[BookingsService] Failed to clear hold on cancel:', holdErr?.message);
+      }
     } else if (status === AppointmentStatus.NO_SHOW) {
       appointment.noShowMarkedAt = new Date();
       appointment.noShowMarkedById = userId;

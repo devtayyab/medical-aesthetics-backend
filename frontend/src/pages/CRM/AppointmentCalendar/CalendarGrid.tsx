@@ -234,37 +234,51 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   }, [viewDate, viewMode]);
 
   // ── Overlap lanes inside one day-view column ─────────────────────────────────
+  // Uses visual end time (minimum card height in minutes) + connected-component clustering
+  // so back-to-back short visits (e.g. 10-min) and multi-room visits NEVER paint on top of each other.
   const computeLanes = (apts: CalendarAppointment[]): Map<string, { lane: number; total: number }> => {
-    const sorted = [...apts].sort((a, b) => {
-      const diff = new Date(a.startTime).getTime() - new Date(b.startTime).getTime();
-      if (diff !== 0) return diff;
-      return new Date(b.endTime).getTime() - new Date(a.endTime).getTime();
-    });
-    const lanes: number[] = [];
-    const aptLane = new Map<string, number>();
-    for (const apt of sorted) {
+    const MIN_VISUAL_MS = Math.ceil((24 / HOUR_HEIGHT_PX) * 60) * 60000;
+    const intervals = apts.map(apt => {
       const start = new Date(apt.startTime).getTime();
-      let assigned = lanes.findIndex(end => end <= start);
-      if (assigned === -1) {
-        assigned = lanes.length;
-        lanes.push(0);
-      }
-      lanes[assigned] = new Date(apt.endTime).getTime();
-      aptLane.set(apt.id, assigned);
-    }
+      const rawEnd = new Date(apt.endTime).getTime();
+      const end = Math.max(Number.isFinite(rawEnd) ? rawEnd : start + 15 * 60000, start + MIN_VISUAL_MS);
+      return { id: apt.id, start, end };
+    });
+    intervals.sort((a, b) => (a.start !== b.start ? a.start - b.start : b.end - a.end));
+
     const result = new Map<string, { lane: number; total: number }>();
-    for (const apt of apts) {
-      const aptStart = new Date(apt.startTime).getTime();
-      const aptEnd = new Date(apt.endTime).getTime();
-      let maxLane = aptLane.get(apt.id)!;
-      for (const other of apts) {
-        if (other.id === apt.id) continue;
-        const os = new Date(other.startTime).getTime();
-        const oe = new Date(other.endTime).getTime();
-        if (aptStart < oe && aptEnd > os) maxLane = Math.max(maxLane, aptLane.get(other.id)!);
+    let cluster: typeof intervals = [];
+    let clusterEnd = -Infinity;
+
+    const flushCluster = () => {
+      if (cluster.length === 0) return;
+      const laneEnds: number[] = [];
+      const assigned = new Map<string, number>();
+      for (const item of cluster) {
+        let lane = laneEnds.findIndex(end => end <= item.start);
+        if (lane === -1) {
+          lane = laneEnds.length;
+          laneEnds.push(0);
+        }
+        laneEnds[lane] = item.end;
+        assigned.set(item.id, lane);
       }
-      result.set(apt.id, { lane: aptLane.get(apt.id)!, total: maxLane + 1 });
+      const total = Math.max(1, laneEnds.length);
+      for (const item of cluster) {
+        result.set(item.id, { lane: assigned.get(item.id) ?? 0, total });
+      }
+      cluster = [];
+      clusterEnd = -Infinity;
+    };
+
+    for (const item of intervals) {
+      if (cluster.length > 0 && item.start >= clusterEnd) {
+        flushCluster();
+      }
+      cluster.push(item);
+      if (item.end > clusterEnd) clusterEnd = item.end;
     }
+    flushCluster();
     return result;
   };
 
@@ -505,7 +519,9 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 >
                   {HOURS.map(hour => (
                     <div key={hour} className="absolute w-full border-b border-slate-100 pointer-events-none" style={{ top: hour * HOUR_HEIGHT_PX, height: HOUR_HEIGHT_PX }}>
-                      <div className="absolute w-full border-b border-slate-50" style={{ top: HOUR_HEIGHT_PX / 2 }} />
+                      <div className="absolute w-full border-b border-slate-50/70" style={{ top: HOUR_HEIGHT_PX * 0.25 }} />
+                      <div className="absolute w-full border-b border-slate-100/80" style={{ top: HOUR_HEIGHT_PX * 0.5 }} />
+                      <div className="absolute w-full border-b border-slate-50/70" style={{ top: HOUR_HEIGHT_PX * 0.75 }} />
                     </div>
                   ))}
 

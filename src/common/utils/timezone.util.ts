@@ -84,9 +84,21 @@ export function nextWorkingDayAt0800(from: Date = new Date()): Date {
   return addWorkingDaysAt(from, 1, 8, 0, BUSINESS_TIMEZONE);
 }
 
-/** Due date of the automatic confirmation call: 2 working days before the appointment, 08:00 Athens. */
+/**
+ * Due date of the automatic confirmation call: 1 day before the appointment at 08:00 Athens.
+ * Greek clinics & sales staff operate Mon-Sat, so if the previous calendar day is Sunday
+ * (i.e. a Monday appointment), the call is scheduled on Saturday at 08:00 Athens.
+ */
 export function confirmationCallDueDate(appointmentStart: Date): Date {
-  return addWorkingDaysAt(appointmentStart, -2, 8, 0, BUSINESS_TIMEZONE);
+  const [y, m, d] = formatInTimeZone(appointmentStart, BUSINESS_TIMEZONE, 'yyyy-MM-dd').split('-').map(Number);
+  const cursor = new Date(Date.UTC(y, m - 1, d, 12));
+  cursor.setUTCDate(cursor.getUTCDate() - 1);
+  // If 1 day before falls on Sunday (0), move back to Saturday (6).
+  if (cursor.getUTCDay() === 0) {
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  const local = `${cursor.getUTCFullYear()}-${pad2(cursor.getUTCMonth() + 1)}-${pad2(cursor.getUTCDate())}T08:00:00`;
+  return fromZonedTime(local, BUSINESS_TIMEZONE);
 }
 
 /**

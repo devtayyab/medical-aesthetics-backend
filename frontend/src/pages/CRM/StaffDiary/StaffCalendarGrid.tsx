@@ -122,42 +122,79 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
     });
   };
 
+  // Compute non-overlapping visual lanes per day column (connected-component cluster packing)
+  const computeDayLanes = (allDayApts: CalendarAppointment[]): Map<string, { lane: number; total: number }> => {
+    const MIN_VISUAL_MS = Math.ceil((24 / HOUR_HEIGHT_PX) * 60) * 60000;
+    const intervals = allDayApts.map(apt => {
+      const start = new Date(apt.startTime).getTime();
+      const rawEnd = new Date(apt.endTime).getTime();
+      const end = Math.max(Number.isFinite(rawEnd) ? rawEnd : start + 15 * 60000, start + MIN_VISUAL_MS);
+      return { id: apt.id, start, end };
+    });
+    intervals.sort((a, b) => (a.start !== b.start ? a.start - b.start : b.end - a.end));
+
+    const result = new Map<string, { lane: number; total: number }>();
+    let cluster: typeof intervals = [];
+    let clusterEnd = -Infinity;
+
+    const flushCluster = () => {
+      if (cluster.length === 0) return;
+      const laneEnds: number[] = [];
+      const assigned = new Map<string, number>();
+      for (const item of cluster) {
+        let lane = laneEnds.findIndex(end => end <= item.start);
+        if (lane === -1) {
+          lane = laneEnds.length;
+          laneEnds.push(0);
+        }
+        laneEnds[lane] = item.end;
+        assigned.set(item.id, lane);
+      }
+      const total = Math.max(1, laneEnds.length);
+      for (const item of cluster) {
+        result.set(item.id, { lane: assigned.get(item.id) ?? 0, total });
+      }
+      cluster = [];
+      clusterEnd = -Infinity;
+    };
+
+    for (const item of intervals) {
+      if (cluster.length > 0 && item.start >= clusterEnd) {
+        flushCluster();
+      }
+      cluster.push(item);
+      if (item.end > clusterEnd) clusterEnd = item.end;
+    }
+    flushCluster();
+    return result;
+  };
+
   // Compute pixel position for an appointment
-  const getAptStyle = (apt: CalendarAppointment, tz: string, allDayApts: CalendarAppointment[]): React.CSSProperties => {
+  const getAptStyle = (
+    apt: CalendarAppointment,
+    tz: string,
+    laneMap: Map<string, { lane: number; total: number }>,
+  ): React.CSSProperties => {
     const { hour, minute } = getClinicLocalTime(apt.startTime, tz);
     const top = hour * HOUR_HEIGHT_PX + (minute / 60) * HOUR_HEIGHT_PX;
     const start = parseISO(apt.startTime);
     const end = parseISO(apt.endTime);
     const durationHours = (end.getTime() - start.getTime()) / 3600000;
-    const height = Math.max(durationHours * HOUR_HEIGHT_PX, 20);
+    const height = Math.max(durationHours * HOUR_HEIGHT_PX - 2, 22);
 
-    // Detect overlaps and compute left/width
-    const overlapping = allDayApts.filter(other => {
-      if (other.id === apt.id) return false;
-      const otherStart = new Date(other.startTime).getTime();
-      const otherEnd = new Date(other.endTime).getTime();
-      const aptStart = new Date(apt.startTime).getTime();
-      const aptEnd = new Date(apt.endTime).getTime();
-      return aptStart < otherEnd && aptEnd > otherStart;
-    });
-
-    const overlapCount = overlapping.length + 1;
-    const aptIndex = allDayApts.filter(other => {
-      if (other.id === apt.id) return false;
-      const otherStart = new Date(other.startTime).getTime();
-      const aptStart = new Date(apt.startTime).getTime();
-      return otherStart <= aptStart;
-    }).length;
-
-    const widthPct = 100 / overlapCount;
-    const leftPct = (aptIndex % overlapCount) * widthPct;
+    const { lane, total } = laneMap.get(apt.id) ?? { lane: 0, total: 1 };
+    const widthPct = 100 / total;
 
     return {
       position: 'absolute',
+      zIndex: 10,
       top,
       height,
-      left: `${leftPct + 2}%`,
-      right: `${100 - leftPct - widthPct + 1}%`,
+      minHeight: 22,
+      left: `calc(${lane * widthPct}% + 2px)`,
+      width: `calc(${widthPct}% - 4px)`,
+      alignItems: 'flex-start',
+      paddingTop: 3,
     };
   };
 
@@ -183,19 +220,23 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
     const totalMinutes = Math.floor((relativeY / HOUR_HEIGHT_PX) * 60);
     const snappedMinutes = Math.round(totalMinutes / SLOT_INTERVAL_MIN) * SLOT_INTERVAL_MIN;
     
-    // Check if slot is booked
-    const isBooked = dayApts.some(apt => {
+    // Check if slot is booked up to clinic room capacity (ignoring cancelled / no-show / deleted)
+    const activeClinic = clinics.find(c => c.id === _selectedClinicId);
+    const maxRooms = Math.max(1, Number(activeClinic?.treatmentRooms) || 1);
+    const closedStatuses = ['CANCELLED', 'NO_SHOW', 'DELETED'];
+    const overlappingCount = dayApts.filter(apt => {
+      if (closedStatuses.includes(String(apt.status || '').toUpperCase())) return false;
       const tz = getAptTimezone(apt);
       const { hour: startHour, minute: startMin } = getClinicLocalTime(apt.startTime, tz);
       const { hour: endHour, minute: endMin } = getClinicLocalTime(apt.endTime, tz);
-      
+
       const aptStartMins = startHour * 60 + startMin;
       const aptEndMins = endHour * 60 + endMin;
-      
-      return snappedMinutes >= aptStartMins && snappedMinutes < aptEndMins;
-    });
 
-    if (isBooked) {
+      return snappedMinutes >= aptStartMins && snappedMinutes < aptEndMins;
+    }).length;
+
+    if (overlappingCount >= maxRooms) {
        toast.error(t('Αυτή η ώρα είναι ήδη κλεισμένη.', 'This time slot is already booked.'));
        return;
     }
@@ -271,6 +312,7 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
           {/* Day Columns */}
           {days.map((day) => {
             const dayApts = getAptsByDay(day);
+            const laneMap = computeDayLanes(dayApts);
             const dayBlocked = getBlockedByDay(day);
             const isDayToday = isToday(day);
 
@@ -283,18 +325,16 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
                 style={{ height: GRID_TOTAL_HEIGHT }}
                 onClick={e => handleColumnClick(e, day, dayApts)}
               >
-                {/* Hour grid lines */}
+                {/* Hour grid lines with 15-min ticks */}
                 {HOURS.map(hour => (
                   <div
                     key={hour}
-                    className="absolute w-full border-b border-slate-100"
+                    className="absolute w-full border-b border-slate-100 pointer-events-none"
                     style={{ top: hour * HOUR_HEIGHT_PX, height: HOUR_HEIGHT_PX }}
                   >
-                    {/* 30-min tick */}
-                    <div
-                      className="absolute w-full border-b border-slate-50"
-                      style={{ top: HOUR_HEIGHT_PX / 2 }}
-                    />
+                    <div className="absolute w-full border-b border-slate-50/70" style={{ top: HOUR_HEIGHT_PX * 0.25 }} />
+                    <div className="absolute w-full border-b border-slate-100/80" style={{ top: HOUR_HEIGHT_PX * 0.5 }} />
+                    <div className="absolute w-full border-b border-slate-50/70" style={{ top: HOUR_HEIGHT_PX * 0.75 }} />
                   </div>
                 ))}
 
@@ -351,16 +391,14 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
                 {/* Appointments */}
                 {dayApts.map(apt => {
                   const tz = getAptTimezone(apt);
-                  const aptStyle = getAptStyle(apt, tz, dayApts);
+                  const aptStyle = getAptStyle(apt, tz, laneMap);
                   return (
                     <AppointmentCard
                       key={apt.id}
                       appointment={apt}
                       style={aptStyle}
                       timezone={tz}
-                      onEdit={onAppointmentEdit}
-                      onDragStart={() => {}}
-                      onResizeStart={() => {}}
+                      onOpen={(clickedApt) => onAppointmentEdit(clickedApt)}
                     />
                   );
                 })}

@@ -315,15 +315,15 @@ export class ClinicManagementController {
     @Request() req,
   ) {
     const normalizedStatus = this.bookingsService.normalizeStatus(updateAppointmentStatusDto.status);
-    // All staff accounts may complete or progress a paid appointment; only cancelling/deleting a
-    // paid appointment remains restricted to admins for salespeople.
+    // All staff accounts may complete or cancel appointments (paid cancellation leaves payment intact
+    // and alerts admins; only admins may refund or delete paid appointments).
     if (
       String(req.user?.role || '').toLowerCase() === UserRole.SALESPERSON &&
-      (normalizedStatus === AppointmentStatus.CANCELLED || normalizedStatus === AppointmentStatus.DELETED)
+      normalizedStatus === AppointmentStatus.DELETED
     ) {
       const existing = await this.bookingsService.findById(id);
       if (Number(existing.amountPaid || 0) > 0) {
-        throw new ForbiddenException('This appointment is paid. Only an admin can cancel or delete it.');
+        throw new ForbiddenException('This appointment is paid. Only an admin can delete it.');
       }
     }
     return this.bookingsService.updateAppointmentStatus(

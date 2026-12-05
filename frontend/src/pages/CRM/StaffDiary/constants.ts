@@ -81,8 +81,8 @@ export const PAYMENT_STATUS_CONFIG: Record<
 
 // ─── Time Slot Config ─────────────────────────────────────────────────────────
 
-/** Height in px for one hour block */
-export const HOUR_HEIGHT_PX = 64;
+/** Height in px for one hour block (104px => 26px per 15 min so 15-min cards never overlap) */
+export const HOUR_HEIGHT_PX = 104;
 
 /** Default time slot interval in minutes */
 export const SLOT_INTERVAL_MIN = 30;

@@ -749,12 +749,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       if (answer === null) return;
       cancellationReason = answer.trim();
     }
-    if (!validateAndCheckConflict()) return;
-    const trimmedPrice = agreedPrice.trim();
-    const parsedAgreedPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
-    if (parsedAgreedPrice !== undefined && (!Number.isFinite(parsedAgreedPrice) || parsedAgreedPrice < 0)) {
-      toast.error(isGreek ? 'Παρακαλούμε εισάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).' : 'Please enter a valid price (€0 or higher).');
-      return;
+    const isCancelling = mode === 'edit' && targetStatus === 'CANCELLED';
+    // Never block cancelling an appointment on slot/overlap or price validation.
+    let parsedAgreedPrice: number | undefined;
+    if (!isCancelling) {
+      if (!validateAndCheckConflict()) return;
+      const trimmedPrice = agreedPrice.trim();
+      parsedAgreedPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
+      if (parsedAgreedPrice !== undefined && (!Number.isFinite(parsedAgreedPrice) || parsedAgreedPrice < 0)) {
+        toast.error(isGreek ? 'Παρακαλούμε εισάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).' : 'Please enter a valid price (€0 or higher).');
+        return;
+      }
     }
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
@@ -796,6 +801,16 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         await bookingAPI.createAppointment(payload);
 
         toast.success('Appointment created successfully!');
+      } else if (isCancelling) {
+        // Cancel directly via status endpoint so slot/past-time/detail checks never block cancellation.
+        const extra: { refund?: boolean; reason?: string; notes?: string } = {};
+        if (refund) extra.refund = true;
+        if (cancellationReason) extra.reason = cancellationReason;
+        if ((form.notes || '').trim() && (form.notes || '') !== (existingAppointment?.notes || '')) {
+          extra.notes = form.notes;
+        }
+        await bookingAPI.updateStatus(existingAppointment!.id, 'CANCELLED', Object.keys(extra).length ? extra : undefined);
+        toast.success(isGreek ? 'Το ραντεβού ακυρώθηκε.' : 'Appointment cancelled.');
       } else {
         await bookingAPI.updateAppointment(existingAppointment!.id, {
           clinicId: form.clinicId,
@@ -814,7 +829,6 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         if (finalStatus !== String(existingAppointment?.status || '').toUpperCase()) {
           const extra: { refund?: boolean; reason?: string } = {};
           if (refund) extra.refund = true;
-          if (finalStatus === 'CANCELLED' && cancellationReason) extra.reason = cancellationReason;
           await bookingAPI.updateStatus(existingAppointment!.id, finalStatus, Object.keys(extra).length ? extra : undefined);
         }
         toast.success('Appointment updated successfully!');

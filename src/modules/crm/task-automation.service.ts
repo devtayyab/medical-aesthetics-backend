@@ -42,10 +42,10 @@ const WALK_IN_DUMMY_ID = '00000000-0000-0000-0000-000000000000';
 /**
  * CRM task automation.
  *
- * Business rule (pre-launch item 36/37): exactly ONE automatic task per booking, the
- * confirmation call, due 2 working days (Mon-Fri) before the appointment at 08:00
- * Europe/Athens. It follows the appointment: reschedule moves it, cancel/no-show
- * cancels it, completion completes it. No other automatic tasks are created
+ * Business rule: exactly ONE automatic task per booking, the confirmation call,
+ * due 1 day before the appointment (Sat for Monday visits) at 08:00 Europe/Athens.
+ * It follows the appointment: reschedule moves it, cancel/no-show cancels it,
+ * completion completes it. No other automatic tasks are created
  * (no follow-ups, no-show, treatment or no-contact reminders).
  */
 @Injectable()
@@ -69,7 +69,7 @@ export class TaskAutomationService {
   private readonly rules: TaskAutomationRule[] = [
     {
       id: CONFIRMATION_RULE_ID,
-      name: 'Appointment confirmation call (2 working days before, 08:00 Athens)',
+      name: 'Appointment confirmation call (1 day before, 08:00 Athens)',
       trigger: 'appointment_scheduled',
       actionType: 'confirmation_call_reminder',
       priority: 'high',
@@ -234,7 +234,7 @@ export class TaskAutomationService {
       const startIso = new Date(appointment.startTime).toISOString();
       const now = new Date();
       let dueDate = confirmationCallDueDate(new Date(appointment.startTime));
-      if (dueDate < now) dueDate = now; // booked less than 2 working days ahead: call now
+      if (dueDate < now) dueDate = now; // booked less than 1 day ahead: call now
 
       const [primary, ...duplicates] = tasks;
 
@@ -250,11 +250,17 @@ export class TaskAutomationService {
         const sameStart = primary.metadata?.appointmentStart === startIso;
         const isOpen = OPEN_TASK_STATUSES.includes(primary.status);
         const ownerIsStaff = await this.isBdStaff(primary.salespersonId);
+        const needsOneDayMigration =
+          sameStart &&
+          isOpen &&
+          primary.metadata?.leadRule !== '1d' &&
+          (primary.metadata?.createdBy === 'system' || primary.metadata?.automationRule === CONFIRMATION_RULE_ID) &&
+          new Date(appointment.startTime) > now;
         const updates: Partial<CrmAction> = {};
 
         // Legacy task without a known appointment time that is already closed: leave history alone
-        if (!sameStart && (isOpen || primary.metadata?.appointmentStart)) {
-          // Legacy task shape, or the appointment moved: (re)schedule the call and reopen it
+        if ((!sameStart && (isOpen || primary.metadata?.appointmentStart)) || needsOneDayMigration) {
+          // Legacy task shape, appointment moved, or migrating open task from old 2-day to 1-day lead rule
           updates.dueDate = dueDate;
           updates.reminderDate = dueDate;
           if (primary.actionType !== 'confirmation_call_reminder') {
@@ -275,6 +281,7 @@ export class TaskAutomationService {
             automationRule: CONFIRMATION_RULE_ID,
             appointmentId: appointment.id,
             appointmentStart: startIso,
+            leadRule: '1d',
             workflow: 'call_center_confirmation',
             createdBy: primary.metadata?.createdBy || 'system',
           };
@@ -346,6 +353,7 @@ export class TaskAutomationService {
             appointmentId: appointment.id,
             appointmentStart: startIso,
             appointmentStatus: status,
+            leadRule: '1d',
             workflow: 'call_center_confirmation',
           },
         }),

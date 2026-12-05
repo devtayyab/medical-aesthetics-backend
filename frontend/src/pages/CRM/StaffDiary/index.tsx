@@ -114,13 +114,14 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onClinicChange
     }
   }, [clinics, clinicId]);
 
-  // ── Filtered appointments (by payment status, which isn't server-side) ──────
+  // ── Filtered appointments (hide cancelled unless explicitly filtered, plus payment status) ──
   const displayAppointments = useMemo(() => {
-    if (filters.paymentStatus === 'all') return appointments;
-    return appointments.filter(
-      (apt: CalendarAppointment) => apt.computedPaymentStatus === filters.paymentStatus,
-    );
-  }, [appointments, filters.paymentStatus]);
+    const showCancelled = String(filters.status || '').toUpperCase() === 'CANCELLED';
+    return appointments.filter((apt: CalendarAppointment) => {
+      if (!showCancelled && String(apt.status || '').toUpperCase() === 'CANCELLED') return false;
+      return filters.paymentStatus === 'all' || apt.computedPaymentStatus === filters.paymentStatus;
+    });
+  }, [appointments, filters.paymentStatus, filters.status]);
 
   // ── Stats ───────────────────────────────────────────────────────────────────
   const stats = useMemo(() => {
