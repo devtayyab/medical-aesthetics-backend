@@ -18,6 +18,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { VerifyLoginCodeDto, ResendLoginCodeDto } from './dto/login-code.dto';
 import { REFRESH_COOKIE, clearAuthCookies, readCookie, setAuthCookies } from './auth-cookies';
+import { assertSystemActive } from '../../common/system-lock';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -44,6 +45,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login: check password, issue session (or email code if ENABLE_LOGIN_CODE=true)' })
   async login(@Request() req, @Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
+    assertSystemActive();
     const user = await this.authService.validateUser(loginDto.email, loginDto.password);
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
@@ -63,6 +65,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login step 2: verify the emailed code and start the session' })
   async verifyLoginCode(@Request() req, @Body() body: VerifyLoginCodeDto, @Res({ passthrough: true }) res: Response) {
+    assertSystemActive();
     const session = await this.authService.verifyLoginCode(body.challengeToken, body.code);
     return this.withCookies(req, res, session);
   }
@@ -108,6 +111,7 @@ export class AuthController {
     @Body('refreshToken') bodyToken: string,
     @Res({ passthrough: true }) res: Response,
   ) {
+    assertSystemActive();
     const refreshToken = bodyToken || readCookie(req, REFRESH_COOKIE);
     try {
       const session = await this.authService.refreshToken(refreshToken);
