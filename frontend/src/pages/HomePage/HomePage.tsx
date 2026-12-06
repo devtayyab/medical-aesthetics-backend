@@ -31,7 +31,7 @@ import type { RootState, AppDispatch } from"@/store";
 import type { Clinic } from"@/types";
 
 // Images
-import HeaderBanner from"@/assets/HomeHeroBanner.png";
+import HeaderBanner from"@/assets/HomeHeroBanner.webp";
 import LayeredBG from"@/assets/LayeredBg.svg";
 import PlusIcon from"@/assets/Icons/PlusIcon.svg";
 import CalendarIcon from"@/assets/Icons/CalendarIcon.svg";
