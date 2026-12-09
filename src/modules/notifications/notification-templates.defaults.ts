@@ -148,7 +148,7 @@ export const DEFAULT_TEMPLATES: Array<{
     type: NotificationType.EMAIL,
     subject: 'Ακύρωση ραντεβού {{appointmentDate}} {{appointmentTime}}',
     content:
-      'Το ραντεβού {{appointmentDate}} {{appointmentTime}} στο {{clinicName}} ακυρώθηκε.\n\nΗ ώρα είναι πλέον διαθέσιμη στο ημερολόγιο.',
+      'Το ραντεβού {{appointmentDate}} {{appointmentTime}} στο {{clinicName}} ακυρώθηκε.\n\nΠελάτης: {{customerName}}\nΘεραπεία: {{serviceName}}\nΑκύρωση από: {{cancelledBy}}\n\nΗ ώρα είναι πλέον διαθέσιμη στο ημερολόγιο.',
   },
 
   // --- Admin ---
@@ -246,6 +246,8 @@ export const LEGACY_DEFAULT_SUBJECTS = new Set<string>([
 export const LEGACY_DEFAULT_CONTENTS = new Set<string>([
   'Αύριο {{appointmentDate}} στις {{appointmentTime}}: {{serviceName}}, {{clinicName}}.',
   'Σήμερα στις {{appointmentTime}}: {{serviceName}}, {{clinicName}}.',
+  // Clinic cancellation email before it named the customer, the treatment and who cancelled
+  'Το ραντεβού {{appointmentDate}} {{appointmentTime}} στο {{clinicName}} ακυρώθηκε.\n\nΗ ώρα είναι πλέον διαθέσιμη στο ημερολόγιο.',
 ]);
 
 /** English / 12-hour reminder text that must never reach a client. */

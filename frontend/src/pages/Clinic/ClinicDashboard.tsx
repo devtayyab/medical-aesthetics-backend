@@ -206,7 +206,7 @@ const ClinicDashboard: React.FC = () => {
  <div className="inline-flex items-center gap-2 px-3 py-1 bg-lime-50 rounded-xl border border-lime-200 mt-2">
  <BarChart3 size={12} className="text-lime-700" />
  <span className="text-[10px] font-black uppercase tracking-wider text-lime-900">
- {isGreek ? `Μηνιαίες κρατήσεις: ${stats.mtdTotal} · Έτος (YTD): ${stats.ytdTotal}` : `Monthly Bookings: ${stats.mtdTotal} · Year-to-date (YTD): ${stats.ytdTotal}`}
+ {isGreek ? `Μηνιαίες κρατήσεις: ${stats.mtdTotal} · Από αρχή έτους: ${stats.ytdTotal}` : `Monthly Bookings: ${stats.mtdTotal} · Year-to-date (YTD): ${stats.ytdTotal}`}
  </span>
  </div>
  </div>
@@ -262,7 +262,7 @@ const ClinicDashboard: React.FC = () => {
  <StatCard
  title={isGreek ? "Ολοκληρωμένα Ραντεβού" : "Completed Appointments"}
  value={stats.completed}
- percentage={isGreek ? `Μήνας: ${stats.mtdTotal} | Έτος: ${stats.ytdTotal}` : `MTD: ${stats.mtdTotal} | YTD: ${stats.ytdTotal}`}
+ percentage={isGreek ? `Μήνας: ${stats.mtdTotal} | Από αρχή έτους: ${stats.ytdTotal}` : `MTD: ${stats.mtdTotal} | YTD: ${stats.ytdTotal}`}
  trend="neutral"
  icon={<CheckCircle size={24} />}
  delay={0.2}
@@ -543,9 +543,6 @@ const AppointmentPremiumRow = React.forwardRef(({ appointment, index, onClick, i
  <h4 className="font-black uppercase tracking-tighter text-gray-900 group-hover:text-black text-sm">
  {appointment.client?.firstName} {appointment.client?.lastName}
  </h4>
- {isBeautyDoctors && (
- <span className="text-[7px] font-black bg-[#CBFF38] text-black px-1.5 py-0.5 rounded-full tracking-widest">DIAMOND</span>
- )}
  </div>
  <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">
  {appointment.service?.name || appointment.serviceName || (isGreek ? "Θεραπεία κλινικής" : "Premium Clinical Procedure")}

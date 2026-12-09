@@ -240,7 +240,7 @@ export const Search: React.FC = () => {
  <SearchBar 
  initialFilters={{ query, location, category, search_date: searchDate, search_time_window: searchTimeWindow }}
  onSearch={handleSearch}
- className={`transition-all duration-700 !max-w-none shadow-2xl ${isScrolled ? 'scale-90 origin-right' : ''}`}
+ className={`transition-all duration-700 !max-w-none shadow-2xl !bg-white ![backdrop-filter:none] !border-gray-200 ${isScrolled ? 'scale-90 origin-right' : ''}`}
  />
  </div>
  </div>
@@ -351,9 +351,7 @@ export const Search: React.FC = () => {
 
  <main className="transition-all duration-700 min-h-screen relative">
  {activeTab === 'treatments' && (
- <div className="absolute inset-0 bg-fixed bg-cover bg-center" style={{ backgroundImage: `url(${SearchHero})` }}>
- <div className="absolute inset-0 bg-black/85 backdrop-blur-[4px]"></div>
- </div>
+ <div className="absolute inset-0 bg-[#121212]" />
  )}
  <div className={`relative z-10 min-h-screen ${activeTab !== 'treatments' ? 'bg-[#FDFDFD]' : ''}`}>
  <div className="container mx-auto px-4 sm:px-8 py-4 sm:py-6">
@@ -380,7 +378,7 @@ export const Search: React.FC = () => {
  </motion.div>
  )}
 
- <div className={`max-w-7xl mx-auto transition-all ${activeTab === 'treatments' ? 'bg-black/40 backdrop-blur-3xl p-5 sm:p-8 rounded-[2rem] sm:rounded-[3rem] border border-white/5' : ''}`}>
+ <div className={`max-w-7xl mx-auto transition-all ${activeTab === 'treatments' ? 'bg-[#1C1C1C] p-5 sm:p-8 rounded-[2rem] sm:rounded-[3rem] border border-white/5' : ''}`}>
  {/* Results Header for Clinics */}
  {activeTab === 'clinics' && (
  <div className="mb-8">

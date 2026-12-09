@@ -21,6 +21,13 @@ const INVITATION_TRIGGERS = new Set<string>([
   NotificationTrigger.REVIEW_REQUEST,
 ]);
 
+/** Customer appointment emails that end with the "Reschedule / Cancel" button. */
+const MANAGE_BUTTON_TRIGGERS = new Set<string>([
+  NotificationTrigger.APPOINTMENT_BOOKED,
+  NotificationTrigger.APPOINTMENT_CONFIRMED,
+  NotificationTrigger.APPOINTMENT_RESCHEDULED,
+]);
+
 /**
  * Delivers one stored notification to its channel (FCM push or email). Used by the Bull
  * processor and, when the queue is unavailable, directly by NotificationsService so a
@@ -49,13 +56,26 @@ export class NotificationDeliveryService {
     const text = notification.message;
     try {
       const data: any = notification.data || {};
-      if (!INVITATION_TRIGGERS.has(String(data.trigger || ''))) return { text };
-      const invitation = await this.accountLinks.buildAppointmentEmailInvitation(notification.recipient, {
-        appointmentDate: data.appointmentDate,
-        clinicName: data.clinicName,
-        clinicPhone: data.clinicPhone,
-      });
-      if (!invitation) return { text };
+      const trigger = String(data.trigger || '');
+      const invitation = INVITATION_TRIGGERS.has(trigger)
+        ? await this.accountLinks.buildAppointmentEmailInvitation(notification.recipient, {
+            appointmentDate: data.appointmentDate,
+            clinicName: data.clinicName,
+            clinicPhone: data.clinicPhone,
+          })
+        : null;
+      if (!invitation) {
+        // Booking / confirmation / new-time emails carry a button to the customer's appointments,
+        // where the visit can be rescheduled or cancelled (up to 24 hours before it).
+        if (!MANAGE_BUTTON_TRIGGERS.has(trigger) || String(notification.recipient?.role || '').toLowerCase() !== 'client') return { text };
+        const base = (process.env.APP_FRONTEND_URL || process.env.FRONTEND_URL || 'https://beautydoctors.gr').replace(/\/$/, '');
+        const url = `${base}/appointments`;
+        const full = `${text}\n\nΑλλαγή ή ακύρωση ραντεβού (έως 24 ώρες πριν):\n${url}`;
+        return {
+          text: full,
+          html: this.mailService.renderLinkEmail(notification.title, full, { url, label: 'Αλλαγή / Ακύρωση ραντεβού' }),
+        };
+      }
       const full = `${text}\n\n────────────────\n\n${invitation.text}`;
       return {
         text: full,

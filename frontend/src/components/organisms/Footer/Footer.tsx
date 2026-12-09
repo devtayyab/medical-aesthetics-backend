@@ -4,7 +4,8 @@ import { FaFacebookF, FaLinkedinIn, FaApple, FaGooglePlay } from"react-icons/fa"
 import { FaXTwitter } from"react-icons/fa6";
 import { Phone, Mail } from"lucide-react";
 import toast from "react-hot-toast";
-import SiteLogo from"@/assets/SiteLogo.png";
+import SiteLogo from "@/assets/BeautyDoctors_logo_white.svg";
+import { GOOGLE_PLAY_URL, isInsideMobileApp } from "@/constants/appStores";
 
 export const Footer: React.FC = () => {
   const [isGreek, setIsGreek] = useState<boolean>(
@@ -35,8 +36,8 @@ export const Footer: React.FC = () => {
  to="/"
  className="inline-block"
  >
- <div className="w-[140px] sm:w-[160px] relative flex items-center justify-start">
- <img src={SiteLogo} alt="Site Logo" className="w-full h-auto object-contain drop-shadow-[0_0_15px_rgba(203,255,56,0.1)] pointer-events-none" />
+ <div className="relative flex items-center justify-start">
+ <img src={SiteLogo} alt="BeautyDoctors" width={3724} height={1440} className="h-14 sm:h-16 w-auto max-w-none pointer-events-none" />
  </div>
  </Link>
  <p className="mt-3 text-xs text-white text-left leading-relaxed max-w-sm opacity-90">
@@ -44,11 +45,24 @@ export const Footer: React.FC = () => {
    ? 'Το BeautyDoctors είναι μια ψηφιακή πλατφόρμα αναζήτησης θεραπειών και κράτησης ραντεβού με ανεξάρτητους ιατρούς και κλινικές. Η καταλληλότητα κάθε θεραπείας κρίνεται από τον θεράποντα ιατρό κατόπιν ιατρικής αξιολόγησης.'
    : 'BeautyDoctors is a digital platform for exploring treatments and booking appointments with independent doctors and clinics. Treatment suitability is determined by the treating healthcare professional following medical assessment.'}
  </p>
- {/* Mobile apps are not published yet: badges stay visible, disabled, marked "coming soon" */}
+ {/* Google Play is live (links to the listing); the iOS app is not published yet */}
+ {!isInsideMobileApp() && (
  <div className="mt-4 flex flex-wrap gap-2">
+ <a
+ href={GOOGLE_PLAY_URL}
+ target="_blank"
+ rel="noopener noreferrer"
+ aria-label={isGreek ? 'Κατεβάστε την εφαρμογή από το Google Play' : 'Get the app on Google Play'}
+ className="flex items-center gap-2 rounded-lg border border-white/20 bg-black/40 px-3 py-1.5 text-white transition hover:border-[#CBFF38] select-none"
+ >
+ <FaGooglePlay size={15} />
+ <span className="leading-none text-left">
+ <span className="block text-[8px] font-bold uppercase tracking-wider text-[#CBFF38]">{isGreek ? 'ΔΙΑΘΕΣΙΜΟ ΣΤΟ' : 'Get it on'}</span>
+ <span className="block text-[12px] font-bold">Google Play</span>
+ </span>
+ </a>
  {[
  { key: 'ios', icon: <FaApple size={18} />, store: 'App Store' },
- { key: 'android', icon: <FaGooglePlay size={15} />, store: 'Google Play' },
  ].map((app) => (
  <div
  key={app.key}
@@ -66,6 +80,7 @@ export const Footer: React.FC = () => {
  </div>
  ))}
  </div>
+ )}
  </div>
 
  {/* Right Side */}
@@ -157,11 +172,6 @@ export const Footer: React.FC = () => {
       <li>
         <Link to="/gift-card-terms" className="text-white transition hover:text-[#CBFF38]">
           {isGreek ? 'Όροι Δωροκάρτας' : 'Gift Card Terms'}
-        </Link>
-      </li>
-      <li>
-        <Link to="/provider-terms" className="text-white transition hover:text-[#CBFF38]">
-          {isGreek ? 'Όροι Παρόχων' : 'Provider Terms'}
         </Link>
       </li>
     </ul>

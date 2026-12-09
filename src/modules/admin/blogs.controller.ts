@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { BlogsService } from './blogs.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -25,6 +25,20 @@ export class BlogsController {
     @ApiOperation({ summary: 'Create a blog category' })
     createCategory(@Body() body: { name: string; slug: string }) {
         return this.blogsService.createCategory(body);
+    }
+
+    @Put('categories/:id')
+    @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER)
+    @ApiOperation({ summary: 'Rename a blog category (its articles keep following it)' })
+    updateCategory(@Param('id', ParseUUIDPipe) id: string, @Body() body: { name?: string; slug?: string }) {
+        return this.blogsService.updateCategory(id, body || {});
+    }
+
+    @Delete('categories/:id')
+    @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER)
+    @ApiOperation({ summary: 'Delete a blog category; pass ?moveTo=<categoryId> to move its articles first' })
+    deleteCategory(@Param('id', ParseUUIDPipe) id: string, @Query('moveTo') moveTo?: string) {
+        return this.blogsService.deleteCategory(id, moveTo);
     }
 
     @Get('posts')

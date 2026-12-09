@@ -58,6 +58,9 @@ export const ClinicMap: React.FC<ClinicMapProps> = ({
   const infoWindowRef = useRef<any>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
   const leafletMarkersRef = useRef<L.Marker[]>([]);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  /** Re-measures the active map and fits it to its pins again. */
+  const refitRef = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<'loading' | 'google' | 'leaflet'>(() =>
     isGoogleMapsAuthFailed() ? 'leaflet' : 'loading',
   );
@@ -160,15 +163,22 @@ export const ClinicMap: React.FC<ClinicMapProps> = ({
       bounds.extend(position);
     });
 
-    if (located.length > 1) {
-      map.fitBounds(bounds, 48);
-    } else if (located.length === 1) {
-      map.setCenter(bounds.getCenter());
-      map.setZoom(14);
-    } else {
-      map.setCenter({ lat: center[0], lng: center[1] });
-      map.setZoom(zoom);
-    }
+    const fit = () => {
+      if (located.length > 1) {
+        map.fitBounds(bounds, 48);
+      } else if (located.length === 1) {
+        map.setCenter(bounds.getCenter());
+        map.setZoom(14);
+      } else {
+        map.setCenter({ lat: center[0], lng: center[1] });
+        map.setZoom(zoom);
+      }
+    };
+    fit();
+    refitRef.current = () => {
+      google.maps.event.trigger(map, 'resize');
+      fit();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clinics, status, center?.[0], center?.[1], zoom, navigate]);
 
@@ -223,15 +233,42 @@ export const ClinicMap: React.FC<ClinicMapProps> = ({
       leafletMarkersRef.current.push(marker);
     });
 
-    if (latLngs.length > 1) {
-      map.fitBounds(L.latLngBounds(latLngs), { padding: [36, 36] });
-    } else if (latLngs.length === 1) {
-      map.setView(latLngs[0], 14);
-    } else {
-      map.setView([center[0], center[1]], zoom);
-    }
+    const fit = () => {
+      if (latLngs.length > 1) {
+        map.fitBounds(L.latLngBounds(latLngs), { padding: [36, 36] });
+      } else if (latLngs.length === 1) {
+        map.setView(latLngs[0], 14);
+      } else {
+        map.setView([center[0], center[1]], zoom);
+      }
+    };
+    fit();
+    refitRef.current = () => {
+      map.invalidateSize();
+      fit();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clinics, status, center?.[0], center?.[1], zoom, navigate, isGreek]);
+
+  // The map is often mounted inside a box that is still growing (the treatment page animates
+  // its width from 0). A map measured at that moment stays grey over the rest of the box, so
+  // whenever the box changes size the map is re-measured and re-centred on its pins.
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (el.clientWidth > 0 && el.clientHeight > 0) refitRef.current?.();
+      });
+    });
+    observer.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, []);
 
   // Clean up Leaflet instance on unmount
   useEffect(() => {
@@ -246,7 +283,7 @@ export const ClinicMap: React.FC<ClinicMapProps> = ({
   }, []);
 
   return (
-    <div className="w-full h-full min-h-[300px] relative z-0 overflow-hidden">
+    <div ref={wrapperRef} className="w-full h-full min-h-[300px] relative z-0 overflow-hidden">
       {status !== 'leaflet' && (
         <div
           ref={googleContainerRef}

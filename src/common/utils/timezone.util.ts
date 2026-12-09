@@ -85,20 +85,21 @@ export function nextWorkingDayAt0800(from: Date = new Date()): Date {
 }
 
 /**
- * Due date of the automatic confirmation call: 1 day before the appointment at 08:00 Athens.
- * Greek clinics & sales staff operate Mon-Sat, so if the previous calendar day is Sunday
- * (i.e. a Monday appointment), the call is scheduled on Saturday at 08:00 Athens.
+ * Due date of an automatic task created right now: 08:00 Athens of today when today is a
+ * working day (Mon-Fri), else 08:00 of the next working day. Automatic tasks are never due at
+ * another time of day or on a weekend; tasks made by hand keep whatever time staff choose.
+ */
+export function automaticTaskDueDate(from: Date = new Date()): Date {
+  const dow = Number(formatInTimeZone(from, BUSINESS_TIMEZONE, 'i')); // 1 = Monday ... 7 = Sunday
+  return addWorkingDaysAt(from, dow >= 6 ? 1 : 0, 8, 0, BUSINESS_TIMEZONE);
+}
+
+/**
+ * Due date of the automatic confirmation call: the previous WORKING day (Mon-Fri) before the
+ * appointment at 08:00 Athens. Monday, Sunday and Saturday appointments are all called on Friday.
  */
 export function confirmationCallDueDate(appointmentStart: Date): Date {
-  const [y, m, d] = formatInTimeZone(appointmentStart, BUSINESS_TIMEZONE, 'yyyy-MM-dd').split('-').map(Number);
-  const cursor = new Date(Date.UTC(y, m - 1, d, 12));
-  cursor.setUTCDate(cursor.getUTCDate() - 1);
-  // If 1 day before falls on Sunday (0), move back to Saturday (6).
-  if (cursor.getUTCDay() === 0) {
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
-  }
-  const local = `${cursor.getUTCFullYear()}-${pad2(cursor.getUTCMonth() + 1)}-${pad2(cursor.getUTCDate())}T08:00:00`;
-  return fromZonedTime(local, BUSINESS_TIMEZONE);
+  return addWorkingDaysAt(appointmentStart, -1, 8, 0, BUSINESS_TIMEZONE);
 }
 
 /**
@@ -132,4 +133,22 @@ export function parseWallClockInTz(
   if (m < 1 || m > 12 || d < 1 || d > 31 || hh > 23 || mm > 59) return null;
   const result = fromZonedTime(`${y}-${pad2(m)}-${pad2(d)}T${pad2(hh)}:${pad2(mm)}:00`, timezone);
   return isNaN(result.getTime()) ? null : result;
+}
+
+/**
+ * Task / reminder date coming from a client: a value with an explicit offset ("...Z", "+02:00")
+ * is an exact instant; anything else ("2026-12-10", "2026-12-10T09:30", "10/12/2026 09:30") is
+ * wall-clock time in the business timezone, 08:00 when no time is given. A bare date must never
+ * be read as UTC midnight, which is 02:00/03:00 in Athens.
+ */
+export function parseTaskDateInput(val: unknown): Date | undefined {
+  if (val === null || val === undefined || val === '') return undefined;
+  if (val instanceof Date) return isNaN(val.getTime()) ? undefined : val;
+  const s = String(val).trim();
+  if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    const parsed = parseWallClockInTz(s, null, BUSINESS_TIMEZONE);
+    if (parsed) return parsed;
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? undefined : d;
 }

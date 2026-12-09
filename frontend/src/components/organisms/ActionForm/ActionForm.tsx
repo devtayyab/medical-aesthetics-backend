@@ -48,6 +48,63 @@ const collectTreatmentNames = (categories: any[]): string[] => {
  return Array.from(names).sort((a, b) => a.localeCompare(b));
 };
 
+type ContactOption = { value: string; type: 'customer' | 'lead'; email?: string; label: string };
+
+const phoneKey = (phone?: string | null): string => {
+  const digits = String(phone || '').replace(/\D/g, '').replace(/^00/, '');
+  return digits.length >= 10 ? digits.slice(-10) : '';
+};
+
+const isRealEmail = (email?: string | null): boolean =>
+  !!email && !/(placeholder|noemail|no-email|@example\.|@local$|\.local$|\.invalid$)/i.test(email);
+
+/**
+ * One entry per person for the "New Task" search: the name first, then phone / email.
+ * A contact that exists both as a lead and as a customer account is listed once (the customer),
+ * matched by the link between them, then by mobile number, then by email.
+ */
+const buildContactOptions = (customersRaw: any, leadsRaw: any): ContactOption[] => {
+  const customers: any[] = Array.isArray(customersRaw) ? customersRaw : [];
+  const leads: any[] = Array.isArray(leadsRaw) ? leadsRaw : Array.isArray(leadsRaw?.data) ? leadsRaw.data : [];
+
+  const label = (p: any) => {
+    const name = `${p.firstName || ''} ${p.lastName || ''}`.trim() || p.phone || (isRealEmail(p.email) ? p.email : '—');
+    const details = [p.phone, isRealEmail(p.email) ? p.email : null].filter((v) => v && v !== name);
+    return details.length ? `${name} · ${details.join(' · ')}` : name;
+  };
+
+  const seenIds = new Set<string>();
+  const seenPhones = new Set<string>();
+  const seenEmails = new Set<string>();
+  const options: ContactOption[] = [];
+
+  const remember = (p: any) => {
+    seenIds.add(p.id);
+    const key = phoneKey(p.phone);
+    if (key) seenPhones.add(key);
+    if (isRealEmail(p.email)) seenEmails.add(String(p.email).trim().toLowerCase());
+  };
+  const alreadyListed = (p: any) => {
+    const key = phoneKey(p.phone);
+    return seenIds.has(p.id) || (!!key && seenPhones.has(key)) || (isRealEmail(p.email) && seenEmails.has(String(p.email).trim().toLowerCase()));
+  };
+
+  for (const u of customers) {
+    if (!u?.id || alreadyListed(u)) continue;
+    remember(u);
+    options.push({ value: u.id, type: 'customer', email: u.email, label: label(u) });
+  }
+  for (const l of leads) {
+    if (!l?.id || String(l.status).toLowerCase() === 'merged') continue;
+    const meta = l.metadata || {};
+    const linkedUserId = meta.convertedToUserId || meta.convertedToCustomerId || meta.existingCustomerId;
+    if ((linkedUserId && seenIds.has(linkedUserId)) || alreadyListed(l)) continue;
+    remember(l);
+    options.push({ value: l.id, type: 'lead', email: l.email, label: label(l) });
+  }
+  return options;
+};
+
 interface ActionFormProps {
  customerId: string;
  onSuccess?: () => void;
@@ -166,20 +223,7 @@ export const ActionForm: React.FC<ActionFormProps> = ({
  const customersData = Array.isArray(customerResponse.data) ? customerResponse.data : customerResponse.data.users || [];
  const leadsData = leadsResponse.data || [];
 
- const options = [
- ...customersData.map((u: any) => ({
- value: u.id,
- type: 'customer' as const,
- email: u.email,
- label: `${u.email || 'No email'} (${u.firstName} ${u.lastName})`
- })),
- ...leadsData.map((l: any) => ({
- value: l.id,
- type: 'lead' as const,
- email: l.email,
- label: `${l.email || 'No email'} (${l.firstName} ${l.lastName}) - LEAD`
- }))
- ];
+ const options = buildContactOptions(customersData, leadsData);
  setCustomers(options);
  } catch (err) {
  console.error('Search failed:', err);
@@ -230,26 +274,13 @@ export const ActionForm: React.FC<ActionFormProps> = ({
  const customersData = Array.isArray(custRes.data) ? custRes.data : custRes.data.users || [];
  const leadsData = leadRes.data || [];
 
- const options = [
- ...customersData.map((u: any) => ({
- value: u.id,
- type: 'customer' as const,
- email: u.email,
- label: `${u.email || 'No email'} (${u.firstName} ${u.lastName})`
- })),
- ...leadsData.map((l: any) => ({
- value: l.id,
- type: 'lead' as const,
- email: l.email,
- label: `${l.email || 'No email'} (${l.firstName} ${l.lastName}) - LEAD`
- }))
- ];
+ const options = buildContactOptions(customersData, leadsData);
  setCustomers(options);
 
  if (targetId) {
  const matched = options.find((o: any) => o.value === targetId);
  if (matched) {
- const displayLabel = matched.email || matched.label;
+ const displayLabel = matched.label;
  setSelectedCustomerLabel(displayLabel);
  setSearchTerm(displayLabel);
  } else {
@@ -257,7 +288,7 @@ export const ActionForm: React.FC<ActionFormProps> = ({
  const res = await crmAPI.getCustomerRecord(targetId);
  if (res.data?.record?.customer) {
  const c = res.data.record.customer;
- const display = c.email || `${c.firstName} ${c.lastName}`;
+ const display = `${c.firstName || ''} ${c.lastName || ''}`.trim() || c.email;
  setSelectedCustomerLabel(display);
  setSearchTerm(display);
  }
@@ -516,7 +547,7 @@ export const ActionForm: React.FC<ActionFormProps> = ({
  } else {
  handleInputChange('relatedLeadId', c.value);
  }
- const displayValue = c.email || c.label;
+ const displayValue = c.label;
  setSearchTerm(displayValue);
  setSelectedCustomerLabel(displayValue);
  setShowResults(false);

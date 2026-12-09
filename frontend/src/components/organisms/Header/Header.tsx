@@ -11,7 +11,8 @@ import { logout } from"@/store/slices/authSlice";
 import { fetchUnreadCount } from"@/store/slices/notificationsSlice";
 import { publicCatalogAPI } from"@/services/api";
 
-import SiteLogo from"@/assets/SiteLogo.png";
+import SiteLogo from "@/assets/BeautyDoctors_logo_white.svg";
+import { roleLabel } from "@/constants/roleLabels";
 import { NotificationDropdown } from"@/components/molecules/NotificationDropdown";
 import toast from "react-hot-toast";
 
@@ -364,6 +365,9 @@ export const Header: React.FC = () => {
 
  if (user.role === "client") {
     return [
+      { to: "/", label: isGreek ? "Αρχική" : "Home" },
+      { to: "/treatments", label: isGreek ? "Θεραπείες" : "Treatments" },
+      { to: "/search", label: isGreek ? "Ιατροί" : "Doctors" },
       { to: "/appointments", label: isGreek ? "Τα ραντεβού μου" : "My Appointments" },
       { to: "/my-account", label: isGreek ? "Ο λογαριασμός μου" : "My Account" },
       { to: "/messages", label: isGreek ? "Τα μηνύματά σας" : "Your inbox" },
@@ -495,8 +499,8 @@ export const Header: React.FC = () => {
  }
  className={`flex items-center no-underline ${clinicRoles.includes(user?.role ||"") ?"justify-center" :""}`}
  >
- <div className="w-[180px] sm:w-[220px] 2xl:w-[260px] h-12 sm:h-16 relative flex items-center justify-center mr-1 sm:mr-4 transition-all">
- <img src={SiteLogo} alt="Site Logo" className="w-full h-full object-contain drop-shadow-[0_0_15px_rgba(203,255,56,0.1)] pointer-events-none" />
+ <div className="relative flex items-center justify-center mr-1 sm:mr-4 transition-all">
+ <img src={SiteLogo} alt="BeautyDoctors" width={3724} height={1440} className="h-12 sm:h-14 2xl:h-16 w-auto max-w-none pointer-events-none" />
  </div>
  </Link>
  </div>
@@ -851,8 +855,8 @@ export const Header: React.FC = () => {
   <div className={mobileMenuStyle}>
   <div className={mobileMenuHeaderStyle}>
   <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className={logoStyle}>
-  <div className="w-[180px] sm:w-[200px] h-10 sm:h-12 relative flex items-center justify-start">
-  <img src={SiteLogo} alt="Site Logo" className="w-full h-full object-contain pointer-events-none drop-shadow-[0_0_10px_rgba(203,255,56,0.15)]" />
+  <div className="relative flex items-center justify-start">
+  <img src={SiteLogo} alt="BeautyDoctors" width={3724} height={1440} className="h-11 sm:h-12 w-auto max-w-none pointer-events-none" />
   </div>
   </Link>
   <button 
@@ -867,7 +871,7 @@ export const Header: React.FC = () => {
 
   {/* Universal Mobile Language Switcher (Visible to all users including SuperAdmin, Admin, Clinic, Client) */}
   <div className="flex items-center justify-between p-3.5 rounded-2xl bg-gray-50 border border-gray-200/80 shadow-sm">
-    <span className="text-xs font-black uppercase tracking-wider text-gray-500">Language</span>
+    <span className="text-xs font-black uppercase tracking-wider text-gray-500">{isGreek ? 'Γλώσσα' : 'Language'}</span>
     <div className="flex items-center rounded-xl overflow-hidden border border-gray-300 bg-white shadow-xs">
       <button
         onClick={() => handleLanguageSwitch('en')}
@@ -907,7 +911,7 @@ export const Header: React.FC = () => {
   {user?.firstName} {user?.lastName}
   </p>
   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-  {user?.role?.replace('_', ' ')}
+  {roleLabel(user?.role, isGreek)}
   </p>
   </div>
   </div>
@@ -984,6 +988,13 @@ export const Header: React.FC = () => {
               onClick={() => setIsMobileMenuOpen(false)}
             >
               {isGreek ? "Θεραπείες" : "Treatments"}
+            </Link>
+            <Link
+              to="/search"
+              className={`flex items-center px-4 py-3.5 rounded-xl font-black text-[12px] uppercase tracking-wider transition-all ${location.pathname.startsWith('/search') ? 'bg-[#CBFF38] text-black' : 'text-gray-700 hover:bg-gray-100'}`}
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              {isGreek ? "Ιατροί" : "Doctors"}
             </Link>
             <Link
               to="/services"

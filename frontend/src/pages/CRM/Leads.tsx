@@ -2,6 +2,8 @@ import { confirmDialog } from '@/components/molecules/ConfirmDialog';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { leadStatusBadge, leadStatusLabel, leadStatusOptions } from '@/constants/leadStatus';
+import { nextWorkingDay0800 } from '@/constants/callOutcomes';
 import {
  Search,
  Filter,
@@ -356,7 +358,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  const [createFollowUpTask, setCreateFollowUpTask] = useState(false);
  const [taskData, setTaskData] = useState({
  subject: '',
- dueDate: new Date(Date.now() + 86400000).toISOString().split('T')[0], // Default to tomorrow
+ dueDate: nextWorkingDay0800().split('T')[0], // Next working day (the server reads a bare date as 08:00 Athens)
  priority: 'medium'
  });
 
@@ -600,7 +602,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  actions.push(crmAPI.createAction({
  customerId: leadId,
  actionType: 'follow_up_call',
- title: taskData.subject || `Follow up: ${formData.firstName} ${formData.lastName}`,
+ title: taskData.subject || `${isGreek ? 'Επανεπικοινωνία' : 'Follow up'}: ${formData.firstName} ${formData.lastName}`,
  description: `Automated follow-up task created during lead creation.`,
  dueDate: taskData.dueDate,
  priority: taskData.priority as any,
@@ -720,7 +722,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  actions.push(crmAPI.createAction({
  customerId: editingLead.id,
  actionType: 'follow_up_call',
- title: taskData.subject || `Follow up: ${editingLead.firstName} ${editingLead.lastName}`,
+ title: taskData.subject || `${isGreek ? 'Επανεπικοινωνία' : 'Follow up'}: ${editingLead.firstName} ${editingLead.lastName}`,
  description: `Automated follow-up task created during lead edit.`,
  dueDate: taskData.dueDate,
  priority: taskData.priority as any,
@@ -838,16 +840,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  };
 
  // UI Helpers
- const getStatusBadge = (status: string) => {
- const styles = {
- new:"bg-blue-50 text-blue-700 border-blue-100",
- contacted:"bg-amber-50 text-amber-700 border-amber-100",
- qualified:"bg-purple-50 text-purple-700 border-purple-100",
- converted:"bg-emerald-50 text-emerald-700 border-emerald-100",
- lost:"bg-gray-50 text-gray-500 border-gray-100",
- };
- return styles[status as keyof typeof styles] || styles.new;
- };
+ const getStatusBadge = (status: string) => leadStatusBadge(status);
 
  const formatDate = (dateString: string) => {
  return new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -927,11 +920,10 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  onChange={(e) => handleFilterChange('status', e.target.value)}
  className="h-10 px-3 sm:px-4 bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none cursor-pointer rounded-2xl hover:bg-white/80 transition-all appearance-none pr-7 sm:pr-8 bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%236b7280%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E')] bg-[length:0.65rem_auto] bg-[right_0.75rem_center] bg-no-repeat"
  >
- <option value="">All Statuses</option>
- <option value="new">New</option>
- <option value="contacted">Contacted</option>
- <option value="converted">Converted</option>
- <option value="lost">Lost</option>
+ <option value="">{isGreek ? 'Όλες οι καταστάσεις' : 'All Statuses'}</option>
+ {leadStatusOptions(isGreek).map((o) => (
+ <option key={o.value} value={o.value}>{o.label}</option>
+ ))}
  </select>
 
  <div className="h-6 w-[1px] bg-slate-200 mx-1 hidden xs:block" />
@@ -995,11 +987,8 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
                 value={leadFilters.status || ''}
                 onChange={(val) => handleFilterChange('status', val)}
                 options={[
-                  { value: '', label: 'All Statuses' },
-                  { value: 'new', label: 'New' },
-                  { value: 'contacted', label: 'Contacted' },
-                  { value: 'converted', label: 'Converted' },
-                  { value: 'lost', label: 'Lost' },
+                  { value: '', label: isGreek ? 'Όλες οι καταστάσεις' : 'All Statuses' },
+                  ...leadStatusOptions(isGreek),
                 ]}
                 className="h-9 text-xs border-gray-200"
               />
@@ -1198,7 +1187,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  onClick={() => handleFilterChange('status', '')}
  />
  <StatCard
- title="New Inquiries"
+ title={isGreek ? 'Νέα αιτήματα' : 'New Inquiries'}
  value={stats ? stats.newInquiries : leads.filter(l => l.status === 'new').length}
  icon={AlertTriangle}
  color="bg-amber-50 text-amber-600"
@@ -1206,7 +1195,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  onClick={() => handleFilterChange('status', 'new')}
  />
  <StatCard
- title="Contacted"
+ title={leadStatusLabel('contacted', isGreek)}
  value={stats ? stats.contacted : leads.filter(l => (l.status as string) === 'contacted' || (l.status as string) === 'follow_up').length}
  icon={Clock}
  color="bg-purple-50 text-purple-600"
@@ -1214,7 +1203,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  onClick={() => handleFilterChange('status', 'contacted')}
  />
  <StatCard
- title="Converted"
+ title={leadStatusLabel('converted', isGreek)}
  value={stats ? stats.converted : leads.filter(l => l.status === 'converted').length}
  icon={CheckCircle}
  color="bg-[#b3d81b] text-white"
@@ -1222,7 +1211,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  onClick={() => handleFilterChange('status', 'converted')}
  />
  <StatCard
- title="Lost Leads"
+ title={isGreek ? 'Χαμένα leads' : 'Lost Leads'}
  value={stats?.lost ?? leads.filter(l => l.status === 'lost').length}
  icon={UserX}
  color="bg-rose-50 text-rose-600"
@@ -1236,9 +1225,11 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  {[
  { key: '', label: 'All Leads', count: stats?.total },
  { key: 'new', label: 'New Inquiries', count: stats?.newInquiries },
- { key: 'contacted', label: 'Contacted', count: stats?.contacted },
- { key: 'converted', label: 'Converted', count: stats?.converted },
- { key: 'lost', label: 'Lost', count: stats?.lost },
+ { key: 'contacted', label: leadStatusLabel('contacted', isGreek), count: stats?.contacted },
+ { key: 'appointment_scheduled', label: leadStatusLabel('appointment_scheduled', isGreek), count: (stats as any)?.appointmentBooked },
+ { key: 'converted', label: leadStatusLabel('converted', isGreek), count: stats?.converted },
+ { key: 'wrong_number', label: leadStatusLabel('wrong_number', isGreek), count: (stats as any)?.wrongNumber },
+ { key: 'lost', label: leadStatusLabel('lost', isGreek), count: stats?.lost },
  ].map((tab) => {
  const isActive = (leadFilters.status || '') === tab.key;
  return (
@@ -1526,7 +1517,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
             <TableCell className="py-2.5 px-3 text-center">
               <div className="flex flex-col items-center gap-1">
                 <Badge className={`${getStatusBadge(lead.status)} border px-2 py-0.5 rounded-full capitalize font-bold text-[9px] tracking-wider`}>
-                  {lead.status}
+                  {leadStatusLabel(lead.status, isGreek)}
                 </Badge>
                 {(((lead as any).metadata?.isRepeat || ((lead as any).metadata?.formHistory?.length > 1) || (((lead as any).metadata?.previousFacebookLeadIds?.length) || 0) > 0) && (
                   <span className="bg-amber-100 text-amber-800 border border-amber-300 text-[8px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-wider" title="Repeat Customer / Re-inquiry">
@@ -1725,10 +1716,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  value={editingLead.status}
  onChange={(value) => setEditingLead({ ...editingLead, status: value as any })}
  options={[
-                      { value: 'new', label: isGreek ? 'Νέο Lead' : 'New' },
-                      { value: 'contacted', label: isGreek ? 'Σε επικοινωνία' : 'Contacted' },
-                      { value: 'converted', label: isGreek ? 'Μετατράπηκε σε πελάτη' : 'Converted' },
-                      { value: 'lost', label: isGreek ? 'Lost' : 'Lost' }
+                      ...leadStatusOptions(isGreek)
                     ]}
  className="bg-slate-50/50 h-12 rounded-xl font-bold border-slate-100"
  />
@@ -1783,7 +1771,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  {/* Header */}
  <div className="px-8 py-6 border-b border-gray-100 bg-white flex items-start justify-between flex-none">
  <div>
- <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Add New Lead</h2>
+ <h2 className="text-2xl font-bold text-gray-900 tracking-tight">{isGreek ? 'Προσθήκη νέου lead' : 'Add New Lead'}</h2>
  <p className="text-gray-500 mt-1.5 text-sm font-medium">Create a new prospect entry in your CRM</p>
  </div>
  <button
@@ -1909,7 +1897,7 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  <input type="checkbox" className="hidden" checked={createFollowUpTask} onChange={() => setCreateFollowUpTask(!createFollowUpTask)} />
  </div>
  <div>
- <span className="text-sm font-bold text-slate-800">Create Follow-up Task</span>
+ <span className="text-sm font-bold text-slate-800">{isGreek ? 'Δημιουργία εργασίας επανεπικοινωνίας' : 'Create Follow-up Task'}</span>
  <p className="text-[10px] text-slate-500 font-medium">Add a reminder to your task list</p>
  </div>
  </label>

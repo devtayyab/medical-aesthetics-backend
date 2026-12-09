@@ -32,7 +32,7 @@ export const ForClinics: React.FC = () => {
   const features = isGreek
     ? [
         "Αυτόματος αμφίδρομος συγχρονισμός με το Google Calendar",
-        "Προφίλ ιατρών με επαληθευμένα ιατρικά διαπιστευτήρια & ειδικότητες",
+        "Προφίλ ιατρών με ειδικότητες και τομείς εξειδίκευσης",
         "Προσαρμοσμένες τιμές θεραπειών, διάρκειες και προδιαγραφές πρωτοκόλλων",
         "Μονόδρομες λειτουργικές ειδοποιήσεις πλατφόρμας",
         "Αυτόματες υπενθυμίσεις ραντεβού μέσω SMS & Email για μείωση των ακυρώσεων",
@@ -40,7 +40,7 @@ export const ForClinics: React.FC = () => {
       ]
     : [
         "Automated Google Calendar two-way synchronization",
-        "Doctor profiles with verifiable medical credentials & specialties",
+        "Doctor profiles with specialties and areas of expertise",
         "Custom treatment pricing, durations, and protocol specifications",
         "One-way operational platform notifications",
         "Automated appointment reminders via SMS & Email to reduce no-shows",
@@ -77,7 +77,7 @@ export const ForClinics: React.FC = () => {
             <p className="text-gray-300 text-base sm:text-lg leading-relaxed max-w-xl">
               {isGreek
                 ? "Συνδεθείτε με ενδιαφερόμενους ασθενείς που αναζητούν εξειδικευμένες υπηρεσίες αισθητικής ιατρικής. Διαχειριστείτε ραντεβού και πληροφορίες σε μία πλατφόρμα."
-                : "Connect with patients interested in specialized aesthetic medicine services. Manage appointments, consultations, and verified clinic credentials on one compliant platform."}
+                : "Connect with patients interested in specialized aesthetic medicine services. Manage appointments and consultations on one platform."}
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 pt-2 justify-center lg:justify-start">
@@ -99,7 +99,7 @@ export const ForClinics: React.FC = () => {
               </span>
               <span className="flex items-center gap-1.5">
                 <Award className="size-4 text-[#CBFF38]" />{" "}
-                {isGreek ? "Μόνο Πιστοποιημένες Κλινικές" : "Verified Clinics Only"}
+                {isGreek ? "Συνεργαζόμενες Κλινικές" : "Partner Clinics"}
               </span>
             </div>
           </div>
@@ -121,7 +121,7 @@ export const ForClinics: React.FC = () => {
                 <div className="absolute bottom-3 sm:bottom-4 left-3 sm:left-4 right-3 sm:right-4 flex items-center justify-between text-[10px] sm:text-xs font-black uppercase tracking-wider sm:tracking-widest text-white/90 bg-black/60 backdrop-blur-md px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl border border-white/10">
                   <span className="flex items-center gap-2">
                     <span className="size-2 rounded-full bg-[#CBFF38] animate-pulse" />
-                    {isGreek ? "Πιστοποιημένο Δίκτυο Συνεργατών" : "Verified Partner Network"}
+                    {isGreek ? "Δίκτυο Συνεργατών" : "Partner Network"}
                   </span>
                   <span className="text-[#CBFF38]">BeautyDoctors</span>
                 </div>
@@ -157,8 +157,8 @@ export const ForClinics: React.FC = () => {
               </h3>
               <p className="text-gray-600 text-sm leading-relaxed">
                 {isGreek
-                  ? "Λάβετε αιτήματα από ασθενείς που αναζητούν πιστοποιημένες θεραπείες αισθητικής ιατρικής στην περιοχή σας, με διαφανή προγραμματισμό ραντεβού."
-                  : "Receive inquiries from patients seeking verified medical aesthetic treatments in your area, with transparent consultation scheduling."}
+                  ? "Λάβετε αιτήματα από ασθενείς που αναζητούν θεραπείες αισθητικής ιατρικής στην περιοχή σας, με διαφανή προγραμματισμό ραντεβού."
+                  : "Receive inquiries from patients seeking medical aesthetic treatments in your area, with transparent consultation scheduling."}
               </p>
             </div>
 
@@ -185,8 +185,8 @@ export const ForClinics: React.FC = () => {
               </h3>
               <p className="text-gray-600 text-sm leading-relaxed">
                 {isGreek
-                  ? "Όλα τα προφίλ παρόχων υποβάλλονται σε διαδικασία ένταξης και επαλήθευσης διαπιστευτηρίων από το BeautyDoctors πριν από την ενεργοποίησή τους."
-                  : "All provider profiles are subject to BeautyDoctors onboarding and credential verification before activation."}
+                  ? "Όλα τα προφίλ παρόχων ενεργοποιούνται μετά την ολοκλήρωση της διαδικασίας ένταξης στο BeautyDoctors."
+                  : "All provider profiles are activated once BeautyDoctors onboarding has been completed."}
               </p>
             </div>
           </div>
@@ -250,8 +250,8 @@ export const ForClinics: React.FC = () => {
                     </h4>
                     <p className="text-gray-600 text-sm">
                       {isGreek
-                        ? "Στείλτε email στο info@beautydoctors.gr με το προφίλ της κλινικής σας, την τοποθεσία, τους ιατρούς και τα έγγραφα άδειας ασκήσεως επαγγέλματος. Η ομάδα μας δημιουργεί τον λογαριασμό σας."
-                        : "Email info@beautydoctors.gr with your clinic profile, location, doctors, and medical license documentation. Our team creates your account."}
+                        ? "Στείλτε email στο info@beautydoctors.gr με το προφίλ της κλινικής σας, την τοποθεσία και τους ιατρούς σας. Η ομάδα μας δημιουργεί τον λογαριασμό σας."
+                        : "Email info@beautydoctors.gr with your clinic profile, location and doctors. Our team creates your account."}
                     </p>
                   </div>
                 </div>
@@ -262,12 +262,12 @@ export const ForClinics: React.FC = () => {
                   </div>
                   <div>
                     <h4 className="font-bold text-gray-900 mb-1">
-                      {isGreek ? "Ιατρική Επαλήθευση" : "Medical Verification"}
+                      {isGreek ? "Ρύθμιση Προφίλ" : "Profile Setup"}
                     </h4>
                     <p className="text-gray-600 text-sm">
                       {isGreek
-                        ? "Η ομάδα μας επαληθεύει τα διαπιστευτήρια ώστε να διασφαλίζονται τα πρότυπα ποιότητας και η δεοντολογική συμμόρφωση της πλατφόρμας."
-                        : "Our medical advisory team verifies credentials to ensure platform standards and ethical compliance."}
+                        ? "Η ομάδα μας ετοιμάζει μαζί σας το προφίλ της κλινικής, τις θεραπείες και τις τιμές σας."
+                        : "Our team sets up your clinic profile, treatments and prices together with you."}
                     </p>
                   </div>
                 </div>
@@ -293,8 +293,8 @@ export const ForClinics: React.FC = () => {
                 <Clock className="size-5 shrink-0 text-lime-700" />
                 <span>
                   {isGreek
-                    ? "Η επαλήθευση ολοκληρώνεται συνήθως εντός 24–48 εργάσιμων ωρών από την παραλαβή όλων των απαραίτητων δικαιολογητικών."
-                    : "Verification is typically completed within 24–48 business hours after all required documentation has been received."}
+                    ? "Η ενεργοποίηση ολοκληρώνεται συνήθως εντός 24–48 εργάσιμων ωρών από την παραλαβή των στοιχείων σας."
+                    : "Activation is typically completed within 24–48 business hours after we receive your details."}
                 </span>
               </div>
             </div>

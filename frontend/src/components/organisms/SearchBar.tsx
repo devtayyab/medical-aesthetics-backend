@@ -33,6 +33,16 @@ const containerStyle = css`
   flex-direction: column;
   width: 100%;
   max-width: 500px;
+
+  /* Phones: solid white card (no glass), it sits below the hero photo, not on it */
+  @media (max-width: 767px) {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid #E5E7EB;
+    border-radius: 24px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  }
 `;
 
 const searchInputBlock = css`
@@ -40,9 +50,15 @@ const searchInputBlock = css`
   display: flex;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
   transition: all 0.25s ease;
   cursor: pointer;
+
+  @media (max-width: 767px) {
+    padding: 12px 16px;
+    gap: 14px;
+    border-bottom-color: #F1F5F9;
+  }
 
   &:hover {
     background: rgba(255, 255, 255, 0.25);
@@ -117,7 +133,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
  className={searchInputBlock}
  style={{ borderTopLeftRadius: '28px', borderTopRightRadius: '28px' }}
  >
- <div className="size-12 bg-white/95 shadow-sm rounded-2xl flex items-center justify-center text-gray-600 flex-shrink-0">
+ <div className="size-11 md:size-12 bg-gray-100 md:bg-white/95 md:shadow-sm rounded-2xl flex items-center justify-center text-gray-600 flex-shrink-0">
  <Search size={20} />
  </div>
  <div className="flex-1 text-left">
@@ -198,7 +214,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
  onClick={() => setShowDatePicker(!showDatePicker)}
  style={{ borderBottomLeftRadius: '28px', borderBottomRightRadius: '28px' }}
  >
- <div className="size-12 bg-white/95 shadow-sm rounded-2xl flex items-center justify-center text-gray-600 flex-shrink-0">
+ <div className="size-11 md:size-12 bg-gray-100 md:bg-white/95 md:shadow-sm rounded-2xl flex items-center justify-center text-gray-600 flex-shrink-0">
  <CalendarIcon size={20} />
  </div>
  <div className="flex-1 text-left">

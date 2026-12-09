@@ -238,6 +238,8 @@ export class AppointmentNotificationsListener {
 
   private async notifyClient(apt: Appointment, trigger: NotificationTrigger, treatments: string) {
     if (!this.hasRealClient(apt)) return;
+    // "No notifications" on the appointment / customer silences the CUSTOMER only.
+    if (this.isNotificationDisabled(apt)) return;
     await this.notificationsService.sendTriggeredNotification(trigger, apt.clientId, this.clientContext(apt, treatments));
   }
 
@@ -260,8 +262,11 @@ export class AppointmentNotificationsListener {
     const apt = await this.loadAppointment(p.appointmentId);
     if (!apt) return;
 
-    if (this.isNotificationDisabled(apt)) {
-      this.logger.debug(`Suppressing "${p.kind}" notifications for appointment ${apt.id} (disableNotifications / Fresha import)`);
+    // Muted appointments (disableNotifications / Fresha import) never notify the customer (see
+    // notifyClient). Staff and the clinic are still told about cancellations and changes; only
+    // the creation of a muted appointment (e.g. a bulk import) stays completely silent.
+    if (p.kind === 'created' && this.isNotificationDisabled(apt)) {
+      this.logger.debug(`Suppressing "created" notifications for appointment ${apt.id} (disableNotifications / Fresha import)`);
       return;
     }
 
@@ -369,10 +374,11 @@ export class AppointmentNotificationsListener {
         if (ownerChanged) changes.push(`υπεύθυνος: ${personName(apt.representative || apt.bookedBy, '-')}`);
         const pendingNote = p.isClientReschedule ? ' · Αναμένει επιβεβαίωση' : '';
 
+        const changePhone = apt.client?.phone || apt.clientDetails?.phone || '-';
         await this.notificationsService.notifyAllStaff(
-          'Αλλαγή ραντεβού',
-          `${client} · ${clinicName} · ${when} · ${changes.join(', ')} · Αλλαγή από: ${actor.label}${pendingNote}`,
-          data,
+          p.isClientReschedule ? 'Αλλαγή ραντεβού από πελάτη' : 'Αλλαγή ραντεβού',
+          `${client} · Τηλ: ${changePhone} · ${treatments} · ${clinicName} · ${when} · ${changes.join(', ')} · Αλλαγή από: ${actor.label}${pendingNote}`,
+          { ...data, link: `/crm/calendar?appointmentId=${apt.id}` },
           exclude,
         );
 
@@ -397,6 +403,9 @@ export class AppointmentNotificationsListener {
             appointmentDate: athensDate(oldDate),
             appointmentTime: athensTime(oldDate),
             clinicName: oldClinicName,
+            customerName: client,
+            serviceName: treatments,
+            cancelledBy: 'BeautyDoctors',
           }, exclude);
 
           // New clinic: a new appointment
@@ -417,10 +426,11 @@ export class AppointmentNotificationsListener {
 
       case 'cancelled': {
         const paid = Number(p.paidAmount || 0);
+        const cancelPhone = apt.client?.phone || apt.clientDetails?.phone || '-';
         await this.notificationsService.notifyAllStaff(
-          'Ακύρωση ραντεβού',
-          `${client} · ${treatments} · ${clinicName} · ${when} · Ακύρωση από: ${actor.label}${paid > 0 ? ` · Πληρωμένο ${euro(paid)}` : ''}`,
-          data,
+          actor.isClient ? 'Ακύρωση ραντεβού από πελάτη' : 'Ακύρωση ραντεβού',
+          `${client} · Τηλ: ${cancelPhone} · ${treatments} · ${clinicName} · ${when} · Ακύρωση από: ${actor.label}${paid > 0 ? ` · Πληρωμένο ${euro(paid)}` : ''}`,
+          { ...data, link: `/crm/calendar?appointmentId=${apt.id}` },
           exclude,
         );
 
@@ -434,7 +444,7 @@ export class AppointmentNotificationsListener {
             [],
             exclude,
           );
-          await this.emailClinic(apt.clinicId, NotificationTrigger.CLINIC_APPOINTMENT_CANCELLED, this.clinicContext(apt, treatments), exclude);
+          await this.emailClinic(apt.clinicId, NotificationTrigger.CLINIC_APPOINTMENT_CANCELLED, { ...this.clinicContext(apt, treatments), cancelledBy: actor.label }, exclude);
         }
         // Always send cancellation confirmation email/notification to the client (even when the client cancels their own appointment)
         await this.notifyClient(apt, NotificationTrigger.APPOINTMENT_CANCELED, treatments);
@@ -476,7 +486,7 @@ export class AppointmentNotificationsListener {
 
       case 'completed': {
         // One review request per appointment, right after the visit.
-        if (this.hasRealClient(apt) && (await this.notificationsService.claimDispatch(`review_request:${apt.id}`, 'review_request', apt.id))) {
+        if (this.hasRealClient(apt) && !this.isNotificationDisabled(apt) && (await this.notificationsService.claimDispatch(`review_request:${apt.id}`, 'review_request', apt.id))) {
           const base = (process.env.APP_FRONTEND_URL || process.env.FRONTEND_URL || 'https://beautydoctors.gr').replace(/\/$/, '');
           await this.notificationsService.sendTriggeredNotification(NotificationTrigger.REVIEW_REQUEST, apt.clientId, {
             ...this.clientContext(apt, treatments),

@@ -818,7 +818,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onNewAppointme
                                                     title={t(`Αποκλεισμένο: ${apt.displayName || apt.serviceName || 'Χωρίς αιτιολογία'}. Κάντε κλικ για κατάργηση του αποκλεισμού.`, `Blocked: ${apt.displayName || apt.serviceName || 'No reason'}. Click to unblock.`)}
                                                 >
                                                     <div className="flex flex-col items-center justify-center p-1 text-center">
-                                                        <span className="text-[8px] font-black text-orange-600 uppercase tracking-tighter leading-none">{t('Αποκλεισμένο', 'BLOCKED')}</span>
+                                                        <span className="text-[8px] font-black text-orange-600 uppercase tracking-tighter leading-none">{t('Δεσμευμένο', 'BLOCKED')}</span>
                                                         {height > 40 && <span className="text-[7px] font-bold text-orange-500/70 truncate w-full px-1">{apt.displayName || apt.serviceName || t('Μη διαθέσιμο', 'Unavailable')}</span>}
                                                     </div>
                                                     <button

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from"react";
+import { useLanguage } from '@/hooks/useLanguage';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { DataTable } from"@/components/ui/DataTable";
 import { fetchAdvertisementStats, fetchServicePerformance, AdvertisementStat, ServicePerformance } from"@/services/managerCrm.service";
@@ -8,6 +9,7 @@ export const Advertising: React.FC = () => {
  const [services, setServices] = useState<ServicePerformance[]>([]);
  const [loading, setLoading] = useState(true);
  const [error, setError] = useState<string | null>(null);
+ const { isGreek } = useLanguage();
 
  useEffect(() => {
  const load = async () => {
@@ -33,7 +35,7 @@ export const Advertising: React.FC = () => {
 
  return (
  <div className="container mx-auto p-4 space-y-6">
- <h1 className="text-2xl font-bold">Advertising & Services Performance</h1>
+ <h1 className="text-2xl font-bold">{isGreek ? 'Απόδοση διαφημίσεων & υπηρεσιών' : 'Advertising & Services Performance'}</h1>
 
  {error && (
  <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
@@ -43,19 +45,22 @@ export const Advertising: React.FC = () => {
 
  <Card>
  <CardHeader>
- <CardTitle>Advertisements</CardTitle>
+ <CardTitle>{isGreek ? 'Διαφημίσεις' : 'Advertisements'}</CardTitle>
  </CardHeader>
  <CardContent>
- {loading ?"Loading..." : (
+ {loading ? (isGreek ? 'Φόρτωση...' : 'Loading...') : (
  <DataTable
  columns={[
- { accessorKey:"channel", header:"Channel" },
- { accessorKey:"campaignName", header:"Campaign" },
- { accessorKey:"agentBudgetOwner", header:"Budget Owner" },
- { accessorKey:"spent", header:"Spent", cell: ({ row }: any) => money(row.original.spent) },
- { accessorKey:"patientsCame", header:"Patients Came" },
- { accessorKey:"cancelled", header:"Cancelled" },
- { accessorKey:"totalRevenue", header:"Revenue", cell: ({ row }: any) => money(row.original.totalRevenue) },
+ { accessorKey:"channel", header: isGreek ? "Κανάλι" : "Channel" },
+ { accessorKey:"campaignName", header: isGreek ? "Καμπάνια / Φόρμα" : "Campaign / Form" },
+ { accessorKey:"leads", header: isGreek ? "Leads" : "Leads" },
+ { accessorKey:"appointments", header: isGreek ? "Ραντεβού" : "Appointments" },
+ { accessorKey:"bookingRate", header: isGreek ? "% Κράτησης" : "Booking %", cell: ({ row }: any) => `${Number(row.original.bookingRate || 0).toFixed(1)}%` },
+ { accessorKey:"patientsCame", header: isGreek ? "Προσήλθαν" : "Patients Came" },
+ { accessorKey:"cancelled", header: isGreek ? "Ακυρώσεις" : "Cancelled" },
+ { accessorKey:"noShows", header: isGreek ? "Μη εμφάνιση" : "No-show" },
+ { accessorKey:"spent", header: isGreek ? "Δαπάνη" : "Spent", cell: ({ row }: any) => money(row.original.spent) },
+ { accessorKey:"totalRevenue", header: isGreek ? "Έσοδα" : "Revenue", cell: ({ row }: any) => money(row.original.totalRevenue) },
  ] as any}
  data={ads as any}
  searchKey="campaignName"
@@ -66,10 +71,10 @@ export const Advertising: React.FC = () => {
 
  <Card>
  <CardHeader>
- <CardTitle>Statistics per Service</CardTitle>
+ <CardTitle>{isGreek ? 'Στατιστικά ανά υπηρεσία' : 'Statistics per Service'}</CardTitle>
  </CardHeader>
  <CardContent>
- {loading ?"Loading..." : (
+ {loading ? (isGreek ? 'Φόρτωση...' : 'Loading...') : (
  <DataTable
  columns={[
  { accessorKey:"serviceName", header:"Service" },

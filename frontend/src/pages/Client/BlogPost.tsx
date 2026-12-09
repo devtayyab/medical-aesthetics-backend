@@ -12,6 +12,7 @@ import { setPageMeta, stripHtmlForMeta } from "@/utils/seo";
 import HeroBg from "@/assets/image copy.png";
 import { formatDate } from "@/utils/formatters";
 import { useLanguage } from "@/hooks/useLanguage";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 const sectionStyles = css`
   min-height: 100vh;
@@ -19,12 +20,10 @@ const sectionStyles = css`
 `;
 
 const glassCard = css`
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: #ffffff;
   border-radius: 32px;
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
+  border: 1px solid #E5E7EB;
   position: relative;
   overflow: hidden;
 `;
@@ -70,8 +69,7 @@ const articleBody = css`
 
   blockquote {
     border-left: 6px solid #CBFF38;
-    background: rgba(255, 255, 255, 0.6);
-    backdrop-filter: blur(8px);
+    background: #ffffff;
     margin: 2rem 0;
     padding: 1.5rem 2rem;
     @media (min-width: 640px) {
@@ -86,9 +84,9 @@ const articleBody = css`
     font-weight: 700;
     color: #111827;
     line-height: 1.6;
-    border-top: 1px solid rgba(255, 255, 255, 0.8);
-    border-right: 1px solid rgba(255, 255, 255, 0.8);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+    border-top: 1px solid #E5E7EB;
+    border-right: 1px solid #E5E7EB;
+    border-bottom: 1px solid #E5E7EB;
   }
 
   img {
@@ -96,7 +94,7 @@ const articleBody = css`
     margin: 3.5rem 0;
     width: 100%;
     box-shadow: 0 30px 60px rgba(0,0,0,0.08);
-    border: 1px solid rgba(255, 255, 255, 0.8);
+    border: 1px solid #E5E7EB;
   }
 
   ul, ol {
@@ -210,7 +208,7 @@ export const BlogPost: React.FC = () => {
   return (
     <div className={`${sectionStyles} relative overflow-x-hidden`}>
       {/* Reading Progress Bar */}
-      <div className="fixed top-0 left-0 right-0 z-[100] h-1.5 bg-white/40 backdrop-blur-md">
+      <div className="fixed top-0 left-0 right-0 z-[100] h-1.5 bg-white">
         <motion.div
           className="h-full bg-[#CBFF38] shadow-[0_0_10px_rgba(203,255,56,0.8)]"
           initial={{ width: 0 }}
@@ -218,27 +216,12 @@ export const BlogPost: React.FC = () => {
         />
       </div>
 
-      {/* Hero Header - 100% Crisp Visual with Model moved UPWARDS */}
-      <div className="absolute top-0 inset-x-0 h-[440px] sm:h-[500px] lg:h-[540px] z-0 pointer-events-none overflow-hidden">
-        <img 
-          src={HeroBg} 
-          style={{ objectPosition: 'center 50%', filter: 'none', imageRendering: 'auto' }}
-          className="w-full h-full object-cover" 
-          alt="Article Background" 
-        />
-        {/* Soft Ambient Left Gradient behind typography so title is 100% readable while the model and spa elements remain crisp */}
-        <div className="absolute inset-y-0 left-0 w-full sm:w-2/3 max-w-2xl bg-gradient-to-r from-white/95 via-white/45 to-transparent pointer-events-none" />
-        {/* Soft bottom blend into page base */}
-        <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent pointer-events-none" />
-      </div>
-
-      <div className="relative z-10 max-w-[1360px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-28">
-        {/* Page Title & Floating Glass Breadcrumbs */}
-        <div className="max-w-3xl mb-10 sm:mb-14">
+      <PageHeroBanner image={HeroBg} imagePosition="center 50%" maxWidthClass="max-w-[1360px]">
+        <div className="max-w-3xl">
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
+            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
             <Link to="/blog" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">
               {isGreek ? 'ΑΡΘΡΑ' : 'ARTICLES'}
@@ -263,22 +246,24 @@ export const BlogPost: React.FC = () => {
             </h1>
             
             <div className="flex flex-wrap items-center gap-3 sm:gap-6 pt-2">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 backdrop-blur-sm border border-white/85 text-[10px] font-black uppercase tracking-widest text-gray-500 shadow-xs">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] font-black uppercase tracking-widest text-gray-500 shadow-xs">
                 <Calendar size={13} className="text-[#84cc16]" />
                 {formatDate(post.publishedAt || post.createdAt)}
               </div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 backdrop-blur-sm border border-white/85 text-[10px] font-black uppercase tracking-widest text-gray-500 shadow-xs">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] font-black uppercase tracking-widest text-gray-500 shadow-xs">
                 <Clock size={13} className="text-[#84cc16]" />
                 {isGreek ? `${readingTime} ΛΕΠΤΑ ΑΝΑΓΝΩΣΗΣ` : `${readingTime} MIN READ`}
               </div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/70 backdrop-blur-sm border border-white/85 text-[10px] font-black uppercase tracking-widest text-[#84cc16] shadow-xs">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] font-black uppercase tracking-widest text-[#84cc16] shadow-xs">
                 <Sparkles size={13} />
                 {isGreek ? 'ΙΑΤΡΙΚΗ ΕΝΗΜΕΡΩΣΗ' : 'CLINICAL INSIGHT'}
               </div>
             </div>
           </motion.div>
         </div>
+      </PageHeroBanner>
 
+      <div className="relative z-10 max-w-[1360px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-28">
         {/* Article Content Section */}
         <main className="relative z-20">
           <div className="flex flex-col xl:flex-row gap-10 items-start">
@@ -290,7 +275,7 @@ export const BlogPost: React.FC = () => {
                 className={`${glassCard} mb-12`}
               >
                 {post.imageUrl && !imageError && (
-                  <div className="aspect-[16/9] max-h-[460px] overflow-hidden bg-white/30 border-b border-white/80">
+                  <div className="aspect-[16/9] max-h-[460px] overflow-hidden bg-white border-b border-gray-200">
                     <img
                       src={getImageUrl(post.imageUrl)}
                       alt={post.title}
@@ -330,7 +315,7 @@ export const BlogPost: React.FC = () => {
             {/* Sidebar / Sidebar Metadata */}
             <aside className="w-full xl:w-80 shrink-0 space-y-6">
               {/* Quick CTA */}
-              <div className="bg-black/90 backdrop-blur-xl rounded-[32px] p-7 sm:p-9 relative overflow-hidden group shadow-2xl min-h-[360px] flex flex-col justify-between border border-white/10">
+              <div className="bg-black rounded-[32px] p-7 sm:p-9 relative overflow-hidden group shadow-2xl min-h-[360px] flex flex-col justify-between border border-white/10">
                 <div className="relative z-10">
                   <div className="size-10 rounded-2xl bg-[#CBFF38]/20 text-[#CBFF38] flex items-center justify-center mb-5 border border-[#CBFF38]/30">
                     <Sparkles size={20} />

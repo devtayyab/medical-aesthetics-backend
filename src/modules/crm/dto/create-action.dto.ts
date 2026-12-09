@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsUUID, IsString, IsEnum, IsOptional, IsDate, IsObject } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { parseTaskDateInput } from '../../../common/utils/timezone.util';
 
 export class CreateActionDto {
   @ApiProperty({ example: 'b3f1c2d0-8f4a-4d3e-a123-56789abcde01', required: false })
@@ -49,13 +50,14 @@ export class CreateActionDto {
   @ApiProperty({ example: '2025-10-29T10:00:00Z', required: false })
   @IsOptional()
   @IsDate()
-  @Type(() => Date)
+  // Not `@Type(() => Date)`: a bare "2026-12-10" would become UTC midnight = 02:00 in Athens
+  @Transform(({ value }) => parseTaskDateInput(value))
   dueDate?: Date;
 
   @ApiProperty({ example: '2025-10-29T09:00:00Z', required: false })
   @IsOptional()
   @IsDate()
-  @Type(() => Date)
+  @Transform(({ value }) => parseTaskDateInput(value))
   reminderDate?: Date;
 
   @ApiProperty({ example: '2025-10-30T12:00:00Z', required: false })

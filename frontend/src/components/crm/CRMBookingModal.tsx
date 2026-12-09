@@ -7,6 +7,7 @@ import { RootState } from '@/store';
 import { format } from 'date-fns';
 
 import { clinicsAPI, bookingAPI, crmAPI } from '@/services/api';
+import { useLanguage } from '@/hooks/useLanguage';
 import { createClinicUTCDateTime, getClinicLocalTime } from '@/pages/CRM/AppointmentCalendar/useCalendarData';
 
 const formatSlotHm = (value: string | undefined | null, tz: string): string => {
@@ -77,6 +78,8 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  const propCustomerPhone = customer?.phone || customerPhone || '';
 
  const { user } = useSelector((state: RootState) => state.auth);
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
  
  // Internal state for selected client (if selection happens in Step 0)
  const [selectedClient, setSelectedClient] = useState<any>(null);
@@ -309,7 +312,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  const trimmedPrice = customPrice.trim();
  const parsedCustomPrice = trimmedPrice !== '' ? Number(trimmedPrice) : undefined;
  if (parsedCustomPrice !== undefined && (!Number.isFinite(parsedCustomPrice) || parsedCustomPrice < 0)) {
- toast.error('Please enter a valid price (€0 or higher).');
+ toast.error(t('Εισαγάγετε έγκυρη τιμή (€0 ή μεγαλύτερη).', 'Please enter a valid price (€0 or higher).'));
  return;
  }
 
@@ -360,8 +363,8 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
 
   if (initialAppointment?.id) {
     const isCompleted = ['COMPLETED', 'EXECUTED'].includes(String(initialAppointment.status || '').toUpperCase());
-    if (isCompleted) {
-      toast.error("Completed appointments are locked and cannot be modified.");
+    if (isCompleted && String(user?.role || '').toUpperCase() !== 'SUPER_ADMIN') {
+      toast.error(t('Τα ολοκληρωμένα ραντεβού είναι κλειδωμένα και δεν μπορούν να τροποποιηθούν.', 'Completed appointments are locked and cannot be modified.'));
       return;
     }
     // UPDATE branch
@@ -388,7 +391,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  onClose();
  } catch (err: any) {
  console.error("Booking failed", err);
- toast.error(err?.response?.data?.message || "Failed to process appointment. Slot might be taken or invalid.");
+ toast.error(err?.response?.data?.message || t('Η καταχώριση του ραντεβού απέτυχε. Η ώρα ίσως δεν είναι διαθέσιμη ή έγκυρη.', 'Failed to process appointment. Slot might be taken or invalid.'));
  } finally {
  submittingRef.current = false;
  setIsLoading(false);
@@ -400,14 +403,14 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  case 0:
  return (
  <div className="space-y-4">
- <div className="text-sm font-bold text-slate-500 mb-2">Search & Select a Client</div>
+ <div className="text-sm font-bold text-slate-500 mb-2">{t('Αναζήτηση & επιλογή πελάτη', 'Search & Select a Client')}</div>
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
  <input 
  type="text"
  value={clientSearch}
  onChange={(e) => setClientSearch(e.target.value)}
- placeholder="Search by name, email or phone..."
+ placeholder={t('Αναζήτηση με όνομα, email ή τηλέφωνο...', 'Search by name, email or phone...')}
  className="w-full h-11 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold"
  />
  </div>
@@ -426,13 +429,13 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  </div>
  <div className="flex-1">
  <div className="text-sm font-black text-slate-800">{client.firstName} {client.lastName}</div>
- <div className="text-[10px] text-slate-500 font-medium">{client.email} | {client.phone || 'No phone'}</div>
+ <div className="text-[10px] text-slate-500 font-medium">{client.email} | {client.phone || t('Χωρίς τηλέφωνο', 'No phone')}</div>
  </div>
  <ChevronRight className="w-4 h-4 text-slate-300" />
  </button>
  ))}
  {clientSearch.length >= 2 && clientResults.length === 0 && !isLoading && (
- <div className="text-center py-6 text-slate-400 text-xs font-bold">No clients found matching"{clientSearch}"</div>
+ <div className="text-center py-6 text-slate-400 text-xs font-bold">{t('Δεν βρέθηκαν πελάτες για', 'No clients found matching')} "{clientSearch}"</div>
  )}
  </div>
  </div>
@@ -446,7 +449,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <ChevronLeft className="w-4 h-4" />
  </Button>
  )}
- <div className="text-sm font-bold text-slate-500">Select a Clinic Location</div>
+ <div className="text-sm font-bold text-slate-500">{t('Επιλέξτε κλινική', 'Select a Clinic Location')}</div>
  </div>
  <div className="grid grid-cols-1 gap-2">
  {clinics.map(c => (
@@ -482,12 +485,12 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <Button variant="ghost" size="sm" onClick={() => setStep(clinicId ? 0 : 1)} className="h-8 w-8 p-0 rounded-full">
  <ChevronLeft className="w-4 h-4" />
  </Button>
- <span className="text-sm font-black text-slate-800">Choose Treatments</span>
+ <span className="text-sm font-black text-slate-800">{t('Επιλέξτε θεραπείες', 'Choose Treatments')}</span>
  </div>
- <div className="text-[10px] text-slate-500 font-medium -mt-2">You can select several treatments for one appointment.</div>
+ <div className="text-[10px] text-slate-500 font-medium -mt-2">{t('Μπορείτε να επιλέξετε περισσότερες από μία θεραπείες για το ίδιο ραντεβού.', 'You can select several treatments for one appointment.')}</div>
  <div className="grid grid-cols-1 gap-2">
  {services.length === 0 ? (
- <div className="text-center py-10 text-slate-400 text-xs font-bold uppercase tracking-widest border border-dashed border-slate-200 rounded-2xl">No services found for this clinic</div>
+ <div className="text-center py-10 text-slate-400 text-xs font-bold uppercase tracking-widest border border-dashed border-slate-200 rounded-2xl">{t('Δεν βρέθηκαν υπηρεσίες για αυτή την κλινική', 'No services found for this clinic')}</div>
  ) : (
  services.map(s => (
  <button
@@ -500,14 +503,14 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <div className="font-black text-slate-800 text-sm uppercase tracking-tight">{s.name?.trim() || (s.treatment?.name)}</div>
  <div className="text-blue-600 font-black text-xs">€{s.price}</div>
  </div>
- <div className="text-[10px] text-slate-500 mt-1 font-medium">{s.durationMinutes} minutes duration</div>
+ <div className="text-[10px] text-slate-500 mt-1 font-medium">{t(`Διάρκεια ${s.durationMinutes} λεπτά`, `${s.durationMinutes} minutes duration`)}</div>
  </button>
  ))
  )}
  </div>
  {selectedServiceObjects.length > 0 && (
  <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-[11px] font-bold text-slate-700 flex items-center justify-between">
- <span>{selectedServiceObjects.length} selected · {totalDurationMinutes} min</span>
+ <span>{selectedServiceObjects.length} {t('επιλεγμένες', 'selected')} · {totalDurationMinutes} {t('λεπτά', 'min')}</span>
  <span className="text-blue-600 font-black">€{totalPrice}</span>
  </div>
  )}
@@ -520,12 +523,12 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <Button variant="ghost" size="sm" onClick={() => setStep(2)} className="h-8 w-8 p-0 rounded-full">
  <ChevronLeft className="w-4 h-4" />
  </Button>
- <span className="text-sm font-black text-slate-800">Select Date & Time</span>
+ <span className="text-sm font-black text-slate-800">{t('Επιλέξτε ημερομηνία & ώρα', 'Select Date & Time')}</span>
  </div>
  
  <div className="space-y-4">
  <div>
- <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Available Date</label>
+ <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">{t('Ημερομηνία', 'Available Date')}</label>
  <input 
  type="date" 
  value={selectedDate} 
@@ -536,10 +539,10 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  </div>
 
  <div>
- <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Choose Slot</label>
+ <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">{t('Επιλέξτε ώρα', 'Choose Slot')}</label>
  <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
  {slots.length === 0 ? (
- <div className="col-span-3 py-6 text-center text-slate-400 text-[10px] font-bold uppercase tracking-widest">No predefined slots available — enter custom time below</div>
+ <div className="col-span-3 py-6 text-center text-slate-400 text-[10px] font-bold uppercase tracking-widest">{t('Δεν υπάρχουν διαθέσιμες προκαθορισμένες ώρες — εισαγάγετε ώρα παρακάτω', 'No predefined slots available — enter custom time below')}</div>
  ) : slots.map((slot, idx) => {
  const isAvailable = slot.available !== false;
  const slotLabel = formatSlotHm(slot.startTime, clinicTz) || slot.startTimeDisplay || slot.startTime;
@@ -579,20 +582,20 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
  <div className="flex items-center justify-between">
  <label className="text-[10px] font-black uppercase text-slate-600 tracking-widest flex items-center gap-1.5">
- <Clock className="w-3.5 h-3.5 text-blue-600" /> Custom Start &amp; End Time (Staff)
+ <Clock className="w-3.5 h-3.5 text-blue-600" /> {t('Προσαρμοσμένη ώρα έναρξης & λήξης (Προσωπικό)', 'Custom Start & End Time (Staff)')}
  </label>
  {hasValidCustomTime && (
  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
- {customTimeDiff} min
+ {customTimeDiff} {t('λεπτά', 'min')}
  </span>
  )}
  </div>
  <p className="text-[10px] text-slate-500">
- Select a slot above or type any custom start and end time (e.g. 17:45 – 18:00).
+ {t('Επιλέξτε ώρα από τις παραπάνω ή πληκτρολογήστε δική σας ώρα έναρξης και λήξης (π.χ. 17:45 – 18:00).', 'Select a slot above or type any custom start and end time (e.g. 17:45 – 18:00).')}
  </p>
  <div className="grid grid-cols-2 gap-3">
  <div>
- <label className="text-[9px] font-black uppercase text-slate-400 tracking-widest mb-1 block">Start Time</label>
+ <label className="text-[9px] font-black uppercase text-slate-400 tracking-widest mb-1 block">{t('Ώρα έναρξης', 'Start Time')}</label>
  <input
  type="time"
  value={customStartTime}
@@ -608,7 +611,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  />
  </div>
  <div>
- <label className="text-[9px] font-black uppercase text-slate-400 tracking-widest mb-1 block">End Time</label>
+ <label className="text-[9px] font-black uppercase text-slate-400 tracking-widest mb-1 block">{t('Ώρα λήξης', 'End Time')}</label>
  <input
  type="time"
  value={customEndTime}
@@ -629,7 +632,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  </div>
  </div>
  {isCustomTimeInvalid && (
- <p className="text-[10px] font-bold text-red-600">End time must be after start time.</p>
+ <p className="text-[10px] font-bold text-red-600">{t('Η ώρα λήξης πρέπει να είναι μετά την ώρα έναρξης.', 'End time must be after start time.')}</p>
  )}
  </div>
  </div>
@@ -642,7 +645,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <Button variant="ghost" size="sm" onClick={() => setStep(3)} className="h-8 w-8 p-0 rounded-full">
  <ChevronLeft className="w-4 h-4" />
  </Button>
- <span className="text-sm font-black text-slate-800">Verify Final Details</span>
+ <span className="text-sm font-black text-slate-800">{t('Έλεγχος στοιχείων', 'Verify Final Details')}</span>
  </div>
 
  <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100 space-y-4">
@@ -651,45 +654,41 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <UserIcon className="w-5 h-5" />
  </div>
  <div className="flex flex-col">
- <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Client</span>
+ <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">{t('Πελάτης', 'Client')}</span>
  <span className="text-sm font-black text-slate-900">{finalCustomerName}</span>
  </div>
  </div>
 
  <div className="grid grid-cols-2 gap-4">
  <div className="flex flex-col gap-1">
- <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Treatment</span>
+ <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">{t('Θεραπεία', 'Treatment')}</span>
  <span className="text-[11px] font-black text-slate-800">
  {selectedServiceObjects.length > 0
- ? selectedServiceObjects.map(s => s.name?.trim() || s.treatment?.name || 'Treatment').join(' + ')
- : 'Treatment'}
+ ? selectedServiceObjects.map(s => s.name?.trim() || s.treatment?.name || t('Θεραπεία', 'Treatment')).join(' + ')
+ : t('Θεραπεία', 'Treatment')}
  </span>
- <span className="text-[10px] font-bold text-slate-500">{totalDurationMinutes} min</span>
+ <span className="text-[10px] font-bold text-slate-500">{totalDurationMinutes} {t('λεπτά', 'min')}</span>
  </div>
  <div className="flex flex-col gap-1">
- <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Location</span>
+ <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">{t('Κλινική', 'Location')}</span>
  <span className="text-[11px] font-black text-slate-800">{clinics.find(c => c.id === selectedClinic)?.name}</span>
  </div>
  <div className="flex flex-col gap-1">
- <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Reservation</span>
+ <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">{t('Ημερομηνία & ώρα', 'Date & time')}</span>
  <span className="text-[11px] font-black text-slate-800">
- {new Date(selectedDate + 'T00:00:00').toLocaleDateString()} at {
+ {new Date(selectedDate + 'T00:00:00').toLocaleDateString(isGreek ? 'el-GR' : 'en-GB')} {t('στις', 'at')} {
  customStartTime
  ? `${customStartTime}${customEndTime ? ` – ${customEndTime}` : ''}`
  : (selectedSlot ? formatSlotHm(selectedSlot.startTime, clinicTz) : '')
  }
  </span>
  </div>
- <div className="flex flex-col gap-1">
- <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Internal ID</span>
- <span className="text-[11px] font-black text-blue-600">APP-NEW-{Math.random().toString(36).substr(2, 4).toUpperCase()}</span>
- </div>
  </div>
  </div>
 
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
  <div>
- <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Duration (minutes)</label>
+ <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">{t('Διάρκεια (λεπτά)', 'Duration (minutes)')}</label>
  <input
    type="number"
    min={5}
@@ -710,14 +709,14 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
 
  <div>
  <div className="flex items-center justify-between mb-2">
-   <label className="text-[10px] font-black uppercase text-emerald-700 tracking-widest block">Appointment Price (€)</label>
+   <label className="text-[10px] font-black uppercase text-emerald-700 tracking-widest block">{t('Τιμή ραντεβού (€)', 'Appointment Price (€)')}</label>
    {customPrice.trim() !== '' && Math.abs(Number(customPrice) - totalPrice) > 0.005 && (
      <button
        type="button"
        onClick={() => setCustomPrice(String(totalPrice))}
        className="text-[10px] font-bold text-blue-600 hover:text-blue-800 underline"
      >
-       Reset (€{totalPrice.toFixed(2)})
+       {t('Επαναφορά', 'Reset')} (€{totalPrice.toFixed(2)})
      </button>
    )}
  </div>
@@ -733,16 +732,16 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
      className="w-full h-10 pl-8 pr-4 bg-emerald-50/50 border border-emerald-300 rounded-xl text-xs font-black text-slate-900"
    />
  </div>
- <p className="text-[10px] text-slate-400 mt-1">Catalog: €{totalPrice.toFixed(2)}</p>
+ <p className="text-[10px] text-slate-400 mt-1">{t('Τιμή καταλόγου', 'Catalog')}: €{totalPrice.toFixed(2)}</p>
  </div>
  </div>
 
  <div>
- <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">Special Coordination Notes</label>
+ <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">{t('Σημειώσεις', 'Notes')}</label>
  <textarea 
  value={notes} 
  onChange={(e) => setNotes(e.target.value)}
- placeholder="Add specific requirements or prep instructions..."
+ placeholder={t('Προσθέστε ειδικές απαιτήσεις ή οδηγίες προετοιμασίας...', 'Add specific requirements or prep instructions...')}
  className="w-full h-24 p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium focus:bg-white transition-all shadow-inner"
  />
  </div>
@@ -759,7 +758,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
      }}
      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
    />
-   <span className="text-xs font-bold text-slate-700">Disable automatic notifications (Email &amp; Push)</span>
+   <span className="text-xs font-bold text-slate-700">{t('Απενεργοποίηση αυτόματων ειδοποιήσεων (Email & Push)', 'Disable automatic notifications (Email & Push)')}</span>
  </label>
  {!initialAppointment?.id && (
    <label className={`flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl select-none ${(disableNotifications || /^\s*(απ[όο]|from)\s+fresha\b/i.test(notes || '')) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
@@ -770,7 +769,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
        onChange={(e) => setSendInvitation(e.target.checked)}
        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
      />
-     <span className="text-xs font-bold text-slate-700">Send Invitation to Customer (Set your password email)</span>
+     <span className="text-xs font-bold text-slate-700">{t('Αποστολή πρόσκλησης στον πελάτη (email ορισμού κωδικού)', 'Send Invitation to Customer (Set your password email)')}</span>
    </label>
  )}
  </div>
@@ -787,18 +786,14 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  <div className="bg-white w-full max-w-xl rounded-[2.5rem] shadow-2xl relative z-10 pointer-events-auto overflow-hidden border border-slate-100 flex flex-col h-full max-h-[85vh]">
  <div className="p-8 border-b border-slate-50 flex items-center justify-between">
  <div>
- <h2 className="text-xl font-black text-slate-800 tracking-tight">Clinical Scheduler</h2>
- <div className="flex items-center gap-2 mt-1">
- <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
- <p className="text-[9px] font-black uppercase text-slate-400 tracking-[0.2em]">Booking Interface v2.5</p>
- </div>
+ <h2 className="text-xl font-black text-slate-800 tracking-tight">{t('Προγραμματισμός Ραντεβού', 'Appointment Scheduling')}</h2>
  </div>
  <button
     type="button"
     onClick={onClose}
     className="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center cursor-pointer border border-slate-200 shadow-sm shrink-0"
-    title="Close"
-    aria-label="Close modal"
+    title={t('Κλείσιμο', 'Close')}
+    aria-label={t('Κλείσιμο παραθύρου', 'Close modal')}
   >
     <X className="w-5 h-5 stroke-[2.5]" />
   </button>
@@ -828,11 +823,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  </div>
  </div>
 
- <div className="p-8 border-t border-slate-50 bg-slate-50/50 flex items-center justify-between">
- <div className="flex flex-col">
- <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Security Protocol</span>
- <span className="text-[10px] font-black text-emerald-500">Encrypted Transmission</span>
- </div>
+ <div className="p-8 border-t border-slate-50 bg-slate-50/50 flex items-center justify-end">
  <div className="flex items-center gap-3">
  {(step > 0 && !(step === 1 && propCustomerId) && !(step === 2 && clinicId && propCustomerId)) && (
  <Button 
@@ -843,7 +834,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  }} 
  className="h-12 px-6 text-slate-400 hover:text-slate-800 font-black text-xs uppercase tracking-widest rounded-2xl transition-all active:scale-95"
  >
- <ChevronLeft className="w-4 h-4 mr-2" /> Previous
+ <ChevronLeft className="w-4 h-4 mr-2" /> {t('Προηγούμενο', 'Previous')}
  </Button>
  )}
  {step < 4 ? (
@@ -858,7 +849,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  onClick={() => setStep(step + 1)} 
  className="h-12 px-8 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl hover:bg-slate-800 transition-all active:scale-95"
  >
- {isLoading ? 'Searching...' : 'Next Step'} <ChevronRight className="w-4 h-4 ml-2" />
+ {isLoading ? t('Φόρτωση...', 'Loading...') : t('Επόμενο βήμα', 'Next Step')} <ChevronRight className="w-4 h-4 ml-2" />
  </Button>
  ) : (
  <Button 
@@ -866,7 +857,7 @@ export const CRMBookingModal: React.FC<CRMBookingModalProps> = ({
  disabled={isLoading}
  className="h-12 px-10 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-500/20 transition-all active:scale-95"
  >
- {isLoading ? 'Processing...' : 'Complete Booking'}
+ {isLoading ? t('Επεξεργασία...', 'Processing...') : t('Ολοκλήρωση κράτησης', 'Complete Booking')}
  </Button>
  )}
  </div>

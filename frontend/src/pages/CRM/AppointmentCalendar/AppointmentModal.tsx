@@ -74,6 +74,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   // A completed appointment stays locked, except that the Super Admin can still record a payment on it.
   const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
   const paymentsLocked = isCompleted && !isSuperAdmin;
+  // ...and can still correct its date, time, treatment, amount and person responsible.
+  const detailsLocked = isCompleted && !isSuperAdmin;
 
   // Partial payments: total / paid / balance and each payment with its method (from the server).
   const [paymentSummary, setPaymentSummary] = useState<{
@@ -703,12 +705,15 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
   const handleSave = async (eOrOverrideStatus?: any) => {
     if (isSubmittingRef.current) return;
-    if (isCompleted) {
+    if (detailsLocked) {
       toast.error(isGreek ? 'Το ολοκληρωμένο ραντεβού είναι κλειδωμένο και δεν μπορεί να τροποποιηθεί.' : 'Completed appointments are locked and cannot be modified.');
       return;
     }
     const overrideStatus = typeof eOrOverrideStatus === 'string' ? eOrOverrideStatus.toUpperCase() : undefined;
-    const targetStatus = String(overrideStatus || form.status || '').toUpperCase();
+    // Super Admin correcting a completed appointment: details only, the status never changes.
+    const targetStatus = isCompleted
+      ? String(existingAppointment?.status || '').toUpperCase()
+      : String(overrideStatus || form.status || '').toUpperCase();
     const statusChanged = mode === 'create' || targetStatus !== String(existingAppointment?.status || '').toUpperCase();
     if (statusChanged && STARTED_ONLY_STATUSES.includes(targetStatus)) {
       const startMs = mode === 'edit' && existingAppointment
@@ -847,7 +852,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   };
 
   const handleDelete = async () => {
-    if (isCompleted) {
+    if (detailsLocked) {
       toast.error(isGreek ? 'Το ολοκληρωμένο ραντεβού είναι κλειδωμένο και δεν μπορεί να διαγραφεί.' : 'Completed appointments are locked and cannot be deleted.');
       return;
     }
@@ -1066,7 +1071,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-emerald-600 to-emerald-500">
           <div>
             <h2 className="text-base font-black text-white">
-              {mode === 'create' ? 'New Appointment' : 'Edit Appointment'}
+              {mode === 'create' ? (isGreek ? 'Νέο Ραντεβού' : 'New Appointment') : (isGreek ? 'Επεξεργασία Ραντεβού' : 'Edit Appointment')}
             </h2>
             <p className="text-[10px] text-emerald-100 font-semibold">
               {mode === 'create' ? 'Fill in the details below' : existingAppointment ? `ID: #${existingAppointment.id.slice(-8).toUpperCase()}` : ''}
@@ -1109,12 +1114,12 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   ? 'Αυτό το ραντεβού έχει ολοκληρωθεί και είναι κλειδωμένο. Η ημερομηνία, ώρα, θεραπεία, ποσό και κατάσταση δεν μπορούν να τροποποιηθούν.'
                   : 'This appointment is completed and locked. Date, time, treatment, price, and status cannot be modified.'}
                 {isSuperAdmin && (isGreek
-                  ? ' Ως Super Admin μπορείτε ακόμη να καταχωρήσετε πληρωμή παρακάτω.'
-                  : ' As Super Admin you can still record a payment below.')}
+                  ? ' Ως Super Admin μπορείτε να διορθώσετε ημερομηνία, ώρα, θεραπεία, ποσό και υπεύθυνο, και να καταχωρήσετε πληρωμή. Η κατάσταση δεν αλλάζει.'
+                  : ' As Super Admin you can still correct the date, time, treatment, amount and person responsible, and record a payment. The status does not change.')}
               </span>
             </div>
           )}
-          <div className={`space-y-4 ${isCompleted ? 'pointer-events-none opacity-75 select-none' : ''}`}>
+          <div className={`space-y-4 ${detailsLocked ? 'pointer-events-none opacity-75 select-none' : ''}`}>
             {/* Patient Search */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -1331,7 +1336,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             {/* Editable Agreed Price (€) — always visible so staff never miss it; activates as soon as a treatment is picked */}
             {(() => {
               const hasTreatment = Boolean(form.serviceId);
-              const priceLocked = !hasTreatment || isCompleted;
+              const priceLocked = !hasTreatment || detailsLocked;
               const numericAgreed = agreedPrice.trim() !== '' ? Number(agreedPrice) : null;
               const isOverridden = hasTreatment && numericAgreed !== null && Number.isFinite(numericAgreed) && Math.abs(numericAgreed - catalogPrice) > 0.005;
               return (
@@ -1679,6 +1684,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     <button
                       key={opt.value}
                       onClick={() => setForm(prev => ({ ...prev, status: opt.value as any }))}
+                      disabled={isCompleted}
                       className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-[10px] font-bold transition-all ${isSelected
                         ? `${cfg.bg} ${cfg.border} ${cfg.text} shadow-sm`
                         : 'bg-slate-50 border-slate-200 text-slate-400 hover:border-slate-300'
@@ -1962,7 +1968,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/50">
-          {mode === 'edit' && !isCompleted && (form.paymentStatus === 'UNPAID' || isAdmin) ? (
+          {mode === 'edit' && !detailsLocked && (form.paymentStatus === 'UNPAID' || isAdmin) ? (
             <button
               onClick={handleDelete}
               disabled={isDeleting}
@@ -1982,14 +1988,14 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             >
               {isGreek ? 'Κλείσιμο' : 'Close'}
             </button>
-            {isCompleted ? (
+            {detailsLocked ? (
               <div className="flex items-center gap-1.5 px-4 py-2.5 bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-[11px] font-black uppercase tracking-wider">
                 <Lock className="w-3.5 h-3.5" />
                 {isGreek ? 'Ολοκληρωμένο & Κλειδωμένο' : 'Completed & Locked'}
               </div>
             ) : (
               <>
-                {mode === 'edit' && form.paymentStatus === 'PAID' && !isFutureAppointment && !isCancelledOrClosed && (
+                {mode === 'edit' && !isCompleted && form.paymentStatus === 'PAID' && !isFutureAppointment && !isCancelledOrClosed && (
                   <button
                     onClick={() => handleSave('COMPLETED')}
                     disabled={isSubmitting}
@@ -2003,7 +2009,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   onClick={handleSave}
                   disabled={isSubmitting}
                   className={
-                    mode === 'edit' && form.paymentStatus === 'PAID' && !isFutureAppointment && !isCancelledOrClosed
+                    mode === 'edit' && !isCompleted && form.paymentStatus === 'PAID' && !isFutureAppointment && !isCancelledOrClosed
                       ? 'px-4 py-2.5 text-[12px] font-black bg-white border border-emerald-300 text-emerald-700 rounded-xl hover:bg-emerald-50 transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer'
                       : 'px-5 py-2.5 text-[12px] font-black bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-200 hover:shadow-emerald-300 hover:scale-[1.01] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer'
                   }

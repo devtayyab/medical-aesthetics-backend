@@ -502,11 +502,6 @@ const AppointmentCard = ({ appointment, user, isGreek, onConfirm, onCancel, onEx
     return appointment.status.replace('_', ' ');
   })()}
  </span>
- {isPlatform && (
- <span className="px-2 py-0.5 bg-gray-900 text-[#CBFF38] text-[7px] font-black rounded-full uppercase tracking-widest">
- Diamond
- </span>
- )}
  <span className="text-[8px] font-black text-gray-300 uppercase tracking-widest">
  #{appointment.id.slice(0, 8)}
  </span>

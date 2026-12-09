@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { PenTool, Plus, BookOpen, Search, Trash2, Tag as TagIcon, Eye, EyeOff } from 'lucide-react';
+import { PenTool, Plus, BookOpen, Search, Trash2, Tag as TagIcon, Eye, EyeOff, Pencil, Check, X, FolderCog } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { adminAPI } from '@/services/api';
+import { confirmDialog } from '@/components/molecules/ConfirmDialog';
 import { useDispatch, useSelector } from 'react-redux';
 import {
  fetchBlogCategories,
@@ -37,6 +40,14 @@ export const BlogManagement: React.FC = () => {
  const [postAuthorId, setPostAuthorId] = useState('');
  const [postScheduledAt, setPostScheduledAt] = useState('');
 
+ // Category management state
+ const [showManageCategories, setShowManageCategories] = useState(false);
+ const [renamingCategoryId, setRenamingCategoryId] = useState<string | null>(null);
+ const [renameValue, setRenameValue] = useState('');
+ const [deletingCategory, setDeletingCategory] = useState<any | null>(null);
+ const [moveToCategoryId, setMoveToCategoryId] = useState('');
+ const [categoryBusy, setCategoryBusy] = useState(false);
+
  useEffect(() => {
  if (postTitle && !postSlug) {
  setPostSlug(postTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
@@ -57,12 +68,91 @@ export const BlogManagement: React.FC = () => {
  dispatch(fetchBlogPosts(val));
  };
 
- const handleSaveCategory = () => {
+ const handleSaveCategory = async () => {
  if (!catName.trim()) return;
  const slug = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
- dispatch(createBlogCategory({ name: catName, slug }));
+ const result = await dispatch(createBlogCategory({ name: catName.trim(), slug }));
+ if (createBlogCategory.rejected.match(result)) {
+ toast.error(t('Η κατηγορία δεν δημιουργήθηκε. Ίσως υπάρχει ήδη κατηγορία με αυτό το όνομα.', 'The category was not created. A category with this name may already exist.'));
+ return;
+ }
  setCatName('');
  setShowCategoryModal(false);
+ };
+
+ // ── Category management (rename / delete) ──
+ const categoryPostCount = (c: any): number =>
+ typeof c?.postCount === 'number' ? c.postCount : Array.isArray(c?.posts) ? c.posts.length : 0;
+
+ const apiErrorMessage = (err: any, fallback: string) => {
+ const msg = err?.response?.data?.message;
+ return (Array.isArray(msg) ? msg.join(', ') : msg) || fallback;
+ };
+
+ const openManageCategories = () => {
+ setRenamingCategoryId(null);
+ setDeletingCategory(null);
+ dispatch(fetchBlogCategories()); // fresh article counts
+ setShowManageCategories(true);
+ };
+
+ const startRenameCategory = (c: any) => {
+ setRenamingCategoryId(c.id);
+ setRenameValue(c.name || '');
+ };
+
+ const handleRenameCategory = async (c: any) => {
+ const name = renameValue.trim();
+ if (!name) return;
+ if (name === c.name) {
+ setRenamingCategoryId(null);
+ return;
+ }
+ setCategoryBusy(true);
+ try {
+ await adminAPI.updateBlogCategory(c.id, { name });
+ toast.success(t('Η κατηγορία μετονομάστηκε', 'Category renamed'));
+ setRenamingCategoryId(null);
+ dispatch(fetchBlogCategories());
+ dispatch(fetchBlogPosts(searchTerm)); // the articles table shows the category name
+ } catch (err: any) {
+ toast.error(apiErrorMessage(err, t('Η μετονομασία απέτυχε', 'Failed to rename the category')));
+ } finally {
+ setCategoryBusy(false);
+ }
+ };
+
+ const deleteCategoryRequest = async (c: any, moveTo?: string) => {
+ setCategoryBusy(true);
+ try {
+ await adminAPI.deleteBlogCategory(c.id, moveTo);
+ toast.success(t('Η κατηγορία διαγράφηκε', 'Category deleted'));
+ setDeletingCategory(null);
+ setMoveToCategoryId('');
+ if (postCategory === c.id) setPostCategory('');
+ dispatch(fetchBlogCategories());
+ if (moveTo) dispatch(fetchBlogPosts(searchTerm));
+ } catch (err: any) {
+ toast.error(apiErrorMessage(err, t('Η διαγραφή απέτυχε', 'Failed to delete the category')));
+ dispatch(fetchBlogCategories());
+ } finally {
+ setCategoryBusy(false);
+ }
+ };
+
+ const handleDeleteCategory = async (c: any) => {
+ if (categoryPostCount(c) > 0) {
+ // Not empty: the admin must choose where its articles go.
+ setRenamingCategoryId(null);
+ setMoveToCategoryId('');
+ setDeletingCategory(c);
+ return;
+ }
+ const ok = await confirmDialog({
+ message: t(`Διαγραφή της κατηγορίας «${c.name}»; Η ενέργεια δεν αναιρείται.`, `Delete the category "${c.name}"? This cannot be undone.`),
+ danger: true,
+ });
+ if (ok) deleteCategoryRequest(c);
  };
 
  const handleSavePost = () => {
@@ -129,6 +219,12 @@ export const BlogManagement: React.FC = () => {
  <p className="text-sm text-gray-500 mt-1">{t('Διαχειριστείτε τα άρθρα του blog και το δυναμικό περιεχόμενο της εφαρμογής (κατηγορίες, συχνές ερωτήσεις)', 'Manage blog articles and dynamic app content (categories, FAQs)')}</p>
  </div>
  <div className="flex flex-wrap gap-3">
+ <button
+ onClick={openManageCategories}
+ className="flex items-center gap-2 border border-gray-300 bg-white text-gray-700 px-4 py-2 font-bold rounded-lg hover:bg-gray-50 transition-colors"
+ >
+ <FolderCog className="w-5 h-5" /> {t('Κατηγορίες', 'Categories')}
+ </button>
  <button
  onClick={() => setShowCategoryModal(true)}
  className="flex items-center gap-2 border border-gray-300 bg-white text-gray-700 px-4 py-2 font-bold rounded-lg hover:bg-gray-50 transition-colors"
@@ -260,6 +356,161 @@ export const BlogManagement: React.FC = () => {
  </table>
  </div>
  </div>
+
+ {/* Manage Categories Modal (rename / delete) */}
+ {showManageCategories && (
+ <div className="fixed inset-0 bg-black/50 z-[9000] flex items-center justify-center p-4">
+ <div className="bg-white rounded-xl shadow-xl max-w-xl w-full p-6 max-h-[90vh] overflow-y-auto">
+ <div className="flex items-start justify-between gap-4 mb-4">
+ <div>
+ <h3 className="text-lg font-bold text-gray-900">{t('Κατηγορίες', 'Categories')}</h3>
+ <p className="text-sm text-gray-500 mt-1">
+ {t('Μετονομάστε ή διαγράψτε κατηγορίες άρθρων. Οι κατηγορίες χωρίς δημοσιευμένα άρθρα δεν εμφανίζονται στη δημόσια σελίδα.', 'Rename or delete article categories. Categories without published articles are not shown on the public page.')}
+ </p>
+ </div>
+ <button
+ onClick={() => setShowManageCategories(false)}
+ title={t('Κλείσιμο', 'Close')}
+ className="text-gray-400 hover:text-gray-700 transition-colors"
+ >
+ <X className="w-5 h-5" />
+ </button>
+ </div>
+
+ {(!blogCategories || blogCategories.length === 0) ? (
+ <p className="py-8 text-center text-sm text-gray-500">{t('Δεν υπάρχουν κατηγορίες.', 'There are no categories yet.')}</p>
+ ) : (
+ <ul className="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+ {blogCategories.map((c: any) => {
+ const count = categoryPostCount(c);
+ const isRenaming = renamingCategoryId === c.id;
+ const isDeleting = deletingCategory?.id === c.id;
+ const otherCategories = blogCategories.filter((o: any) => o.id !== c.id);
+ return (
+ <li key={c.id} className="px-4 py-3">
+ <div className="flex items-center gap-3">
+ {isRenaming ? (
+ <>
+ <input
+ type="text"
+ autoFocus
+ className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+ value={renameValue}
+ onChange={(e) => setRenameValue(e.target.value)}
+ onKeyDown={(e) => {
+ if (e.key === 'Enter') handleRenameCategory(c);
+ if (e.key === 'Escape') setRenamingCategoryId(null);
+ }}
+ />
+ <button
+ title={t('Αποθήκευση', 'Save')}
+ disabled={categoryBusy || !renameValue.trim()}
+ onClick={() => handleRenameCategory(c)}
+ className="text-green-600 hover:text-green-700 disabled:opacity-40 transition-colors"
+ >
+ <Check className="w-5 h-5" />
+ </button>
+ <button
+ title={t('Ακύρωση', 'Cancel')}
+ onClick={() => setRenamingCategoryId(null)}
+ className="text-gray-400 hover:text-gray-700 transition-colors"
+ >
+ <X className="w-5 h-5" />
+ </button>
+ </>
+ ) : (
+ <>
+ <div className="flex-1 min-w-0">
+ <p className="text-sm font-bold text-gray-900 truncate">{c.name}</p>
+ <p className="text-xs text-gray-500">
+ {count === 0
+ ? t('Κενή - κανένα άρθρο', 'Empty - no articles')
+ : count === 1
+ ? t('1 άρθρο', '1 article')
+ : t(`${count} άρθρα`, `${count} articles`)}
+ </p>
+ </div>
+ <button
+ title={t('Μετονομασία', 'Rename')}
+ disabled={categoryBusy}
+ onClick={() => startRenameCategory(c)}
+ className="text-gray-400 hover:text-blue-600 disabled:opacity-40 transition-colors"
+ >
+ <Pencil className="w-5 h-5" />
+ </button>
+ <button
+ title={count > 0
+ ? t('Η κατηγορία έχει άρθρα - θα σας ζητηθεί να τα μεταφέρετε', 'This category has articles - you will be asked to move them')
+ : t('Διαγραφή κατηγορίας', 'Delete category')}
+ disabled={categoryBusy}
+ onClick={() => handleDeleteCategory(c)}
+ className="text-gray-400 hover:text-red-600 disabled:opacity-40 transition-colors"
+ >
+ <Trash2 className="w-5 h-5" />
+ </button>
+ </>
+ )}
+ </div>
+
+ {isDeleting && (
+ <div className="mt-3 rounded-lg border border-red-100 bg-red-50 p-3">
+ <p className="text-sm text-red-800">
+ {t(
+ `Η κατηγορία «${c.name}» έχει ${count} ${count === 1 ? 'άρθρο' : 'άρθρα'} και δεν μπορεί να διαγραφεί όπως είναι. Επιλέξτε σε ποια κατηγορία θα μεταφερθούν.`,
+ `The category "${c.name}" has ${count} ${count === 1 ? 'article' : 'articles'} and cannot be deleted as it is. Choose the category to move them to.`,
+ )}
+ </p>
+ {otherCategories.length === 0 ? (
+ <p className="text-xs text-red-700 mt-2">
+ {t('Δεν υπάρχει άλλη κατηγορία. Δημιουργήστε πρώτα μία ή διαγράψτε τα άρθρα.', 'There is no other category. Create one first or delete the articles.')}
+ </p>
+ ) : (
+ <select
+ className="mt-2 w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+ value={moveToCategoryId}
+ onChange={(e) => setMoveToCategoryId(e.target.value)}
+ >
+ <option value="">{t('Μεταφορά άρθρων σε...', 'Move articles to...')}</option>
+ {otherCategories.map((o: any) => (
+ <option key={o.id} value={o.id}>{o.name}</option>
+ ))}
+ </select>
+ )}
+ <div className="flex justify-end gap-2 mt-3">
+ <button
+ onClick={() => setDeletingCategory(null)}
+ className="px-3 py-1.5 text-sm text-gray-600 hover:bg-white rounded-lg transition-colors"
+ >
+ {t('Ακύρωση', 'Cancel')}
+ </button>
+ <button
+ disabled={categoryBusy || !moveToCategoryId}
+ onClick={() => deleteCategoryRequest(c, moveToCategoryId)}
+ className="px-3 py-1.5 text-sm font-bold bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+ >
+ {t('Μεταφορά & διαγραφή', 'Move & delete')}
+ </button>
+ </div>
+ </div>
+ )}
+ </li>
+ );
+ })}
+ </ul>
+ )}
+
+ <div className="flex justify-between gap-3 mt-6">
+ <button
+ onClick={() => setShowCategoryModal(true)}
+ className="flex items-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 font-bold rounded-lg hover:bg-gray-50 transition-colors"
+ >
+ <Plus className="w-4 h-4" /> {t('Νέα κατηγορία', 'New Category')}
+ </button>
+ <button onClick={() => setShowManageCategories(false)} className="px-4 py-2 bg-[#0B1120] text-white rounded-lg hover:bg-gray-800 transition-colors">{t('Κλείσιμο', 'Close')}</button>
+ </div>
+ </div>
+ </div>
+ )}
 
  {/* Category Modal */}
  {showCategoryModal && (

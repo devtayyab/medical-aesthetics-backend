@@ -32,6 +32,7 @@ import EyesImg from "@/assets/Treatments/eyes_surgery_elite.png";
 import RejuvenationImg from "@/assets/Treatments/rejuvenation_elite.png";
 import PrpImg from "@/assets/Treatments/prp_therapy_elite.png";
 import BeardTransplantImg from "@/assets/Treatments/beard_transplant_elite.png";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 const getFallbackImg = (name: string): string => {
   const n = (name || "").toLowerCase();
@@ -104,8 +105,8 @@ const getDefaultCategoryDesc = (name: string, isGreek: boolean): string => {
       : "Advanced FUE and DHI hair restoration techniques delivering maximum density, natural hairline and clinical precision.";
   }
   return isGreek
-    ? "Κλινικές θεραπείες και πρωτόκολλα υψηλών προδιαγραφών από πιστοποιημένους ιατρούς και κλινικές του δικτύου BeautyDoctors."
-    : "High-standard clinical treatments and protocols by certified doctors and clinics of the BeautyDoctors network.";
+    ? "Κλινικές θεραπείες και πρωτόκολλα υψηλών προδιαγραφών από συνεργαζόμενους ιατρούς και κλινικές του δικτύου BeautyDoctors."
+    : "High-standard clinical treatments and protocols by partner doctors and clinics of the BeautyDoctors network.";
 };
 
 const getFallbackProcedures = (name: string, isGreek: boolean): PublicTreatment[] => {
@@ -225,7 +226,7 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
       initial={{ opacity: 0, y: 25 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: idx * 0.08 }}
-      className="bg-white/80 hover:bg-white/95 backdrop-blur-md rounded-[32px] sm:rounded-[36px] p-6 sm:p-8 border border-white/90 shadow-[0_12px_40px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_50px_rgba(0,0,0,0.12)] hover:border-[#CBFF38] transition-all duration-300 flex flex-col justify-between group"
+      className="bg-white rounded-[32px] sm:rounded-[36px] p-6 sm:p-8 border border-gray-200 shadow-[0_12px_40px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_50px_rgba(0,0,0,0.12)] hover:border-[#CBFF38] transition-all duration-300 flex flex-col justify-between group"
     >
       <div>
         {/* Top Header Row */}
@@ -238,14 +239,14 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
               <h3 className="text-base sm:text-lg md:text-xl font-black uppercase text-gray-900 tracking-tight leading-snug group-hover:text-black">
                 <span className="notranslate" translate="no">{getCategoryLabel(category.name, isGreek)}</span>
               </h3>
-              <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">
+              <p className="text-[10px] sm:text-[11px] font-bold text-gray-600 uppercase tracking-widest mt-0.5">
                 {isGreek ? "ΕΞΕΙΔΙΚΕΥΜΕΝΗ ΚΛΙΝΙΚΗ ΕΙΔΙΚΟΤΗΤΑ" : "ELITE CLINICAL SPECIALTY"}
               </p>
             </div>
           </div>
           <div
             onClick={() => navigate(`/search?category=${encodeURIComponent(category.name)}`)}
-            className="size-9 rounded-full bg-white/80 border border-gray-150 flex items-center justify-center text-gray-400 group-hover:bg-[#CBFF38] group-hover:text-black group-hover:border-[#CBFF38] transition-all shrink-0 cursor-pointer shadow-2xs"
+            className="size-9 rounded-full bg-white border border-gray-150 flex items-center justify-center text-gray-600 group-hover:bg-[#CBFF38] group-hover:text-black group-hover:border-[#CBFF38] transition-all shrink-0 cursor-pointer shadow-2xs"
           >
             <ArrowRight size={16} />
           </div>
@@ -264,7 +265,7 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
                 <button
                   key={sub.id}
                   onClick={() => navigate(`/search?category=${encodeURIComponent(sub.name)}`)}
-                  className="px-3 py-1 bg-white/90 hover:bg-[#CBFF38] hover:text-black border border-gray-150 rounded-full text-[10px] font-bold tracking-wider text-gray-700 transition-all cursor-pointer shadow-2xs"
+                  className="px-3 py-1 bg-white hover:bg-[#CBFF38] hover:text-black border border-gray-150 rounded-full text-[10px] font-bold tracking-wider text-gray-700 transition-all cursor-pointer shadow-2xs"
                 >
                   {sub.icon ? `${sub.icon} ` : ""}{sub.name}
                 </button>
@@ -285,7 +286,7 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
               <div
                 key={t.id || pIdx}
                 onClick={() => navigate(`/search?query=${encodeURIComponent(t.name)}`)}
-                className="bg-white/85 hover:bg-white border border-gray-150/80 hover:border-[#CBFF38] rounded-2xl p-2.5 flex items-center gap-3 transition-all cursor-pointer shadow-2xs group/proc"
+                className="bg-white hover:bg-white border border-gray-150/80 hover:border-[#CBFF38] rounded-2xl p-2.5 flex items-center gap-3 transition-all cursor-pointer shadow-2xs group/proc"
               >
                 <div className="size-11 sm:size-12 rounded-xl overflow-hidden shrink-0 bg-gray-100 flex items-center justify-center shadow-2xs">
                   <img
@@ -299,7 +300,7 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
                   <h5 className="text-xs font-black uppercase tracking-tight text-gray-900 leading-snug truncate">
                     {t.name}
                   </h5>
-                  <p className="text-[10px] font-bold text-gray-400 tracking-wider truncate mt-0.5">
+                  <p className="text-[10px] font-bold text-gray-600 tracking-wider truncate mt-0.5">
                     {t.shortDescription || getProcedureSubtitle(t.name, isGreek)}
                   </p>
                 </div>
@@ -338,18 +339,7 @@ export const Treatments: React.FC = () => {
     : DEFAULT_MOCKUP_CATEGORIES;
 
   return (
-    <div className="min-h-screen relative bg-[#F8FAFC] overflow-x-hidden flex flex-col justify-between">
-      {/* Background Hero Banner - Sized so image stays sharp, unzoomed, and the clinic room & chair are fully visible */}
-      <div className="absolute top-0 inset-x-0 h-[650px] sm:h-[750px] md:h-[820px] lg:h-[880px] z-0 pointer-events-none overflow-hidden">
-        <img
-          src={HeroBg}
-          className="w-full h-full object-cover object-[60%_40%] sm:object-[58%_45%]"
-          style={{ filter: "none", imageRendering: "auto" }}
-          alt="Clinical Treatments Hero"
-        />
-        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/80 to-transparent pointer-events-none" />
-      </div>
-
+    <div className="min-h-screen relative bg-[#F8FAFC] overflow-x-hidden">
       <AnimatePresence>
         {showConsultModal && (
           <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
@@ -367,7 +357,7 @@ export const Treatments: React.FC = () => {
               className="bg-white w-[90%] sm:w-full max-w-md rounded-[2rem] sm:rounded-[2.5rem] p-6 sm:p-10 relative z-10 shadow-2xl overflow-hidden border border-gray-100"
             >
               <div className="absolute top-0 right-0 p-6">
-                <button onClick={() => setShowConsultModal(false)} className="text-gray-400 hover:text-black transition-colors cursor-pointer">
+                <button onClick={() => setShowConsultModal(false)} className="text-gray-600 hover:text-black transition-colors cursor-pointer">
                   <Sparkles size={24} className="text-[#CBFF38]" />
                 </button>
               </div>
@@ -399,14 +389,14 @@ export const Treatments: React.FC = () => {
                     <h4 className="font-black uppercase text-gray-900 text-lg group-hover:text-[#CBFF38]">
                       {isGreek ? "Επικοινωνία μέσω Email" : "Email Inquiry"}
                     </h4>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest group-hover:text-gray-300">
+                    <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest group-hover:text-gray-300">
                       info@beautydoctors.gr
                     </p>
                   </div>
                 </a>
               </div>
 
-              <p className="text-center mt-10 text-[9px] font-black uppercase tracking-widest text-gray-300">
+              <p className="text-center mt-10 text-[9px] font-black uppercase tracking-widest text-gray-500">
                 <span className="notranslate">BeautyDoctors</span> Official Network
               </p>
             </motion.div>
@@ -414,14 +404,13 @@ export const Treatments: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <div className="relative z-10 max-w-[1400px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-24">
-        {/* Top Header Section (Pushed down cards with generous spacing so clinic room & chair are fully visible) */}
-        <div className="mb-28 sm:mb-36 md:mb-48 lg:mb-56">
+      <PageHeroBanner image={HeroBg} imagePosition="60% 40%" maxWidthClass="max-w-[1400px]">
+        <div className="max-w-3xl">
           {/* Breadcrumb / Category Badge */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
-            className="flex items-center gap-2 mb-3 text-gray-400 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em]"
+            className="flex items-center gap-2 mb-3 text-gray-600 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em]"
           >
             <Link to="/" className="text-gray-950 border-b border-gray-950 pb-0.5 hover:text-black">
               {isGreek ? "ΑΡΧΙΚΗ" : "HOME"}
@@ -472,13 +461,15 @@ export const Treatments: React.FC = () => {
               : "“Selecting a medical treatment indicates your Treatment of Interest. Suitability and the final treatment plan are determined by the treating doctor following medical assessment.”"}
           </motion.p>
         </div>
+      </PageHeroBanner>
 
+      <div className="relative z-10 max-w-[1400px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-24">
         {/* 2-Column Clinical Categories Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
           {loading && (
             <div className="lg:col-span-2 flex flex-col items-center justify-center py-24 gap-4">
               <Loader2 size={44} className="animate-spin text-[#CBFF38]" />
-              <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Loading Clinical Protocols...</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-gray-600">Loading Clinical Protocols...</p>
             </div>
           )}
 

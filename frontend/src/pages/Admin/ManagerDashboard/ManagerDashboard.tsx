@@ -33,7 +33,7 @@ import { RootState } from '@/store';
 import { StaffDiary } from '@/components/organisms/StaffDiary/StaffDiary';
 import { SalesWeekCalendar } from '@/pages/CRM/SalesWeekCalendar';
 import { DataTable } from '../../../components/ui/DataTable';
-import { fetchAgentKpis, fetchServiceStats, fetchClinicAnalytics, ClinicAnalytics, fetchPerformanceDashboard } from '../../../services/managerAnalytics.service';
+import { fetchAgentKpis, fetchServiceStats, fetchClinicAnalytics, ClinicAnalytics, fetchPerformanceDashboard, fetchPlatformTotals, PlatformTotals } from '../../../services/managerAnalytics.service';
 import { Input } from '@/components/atoms/Input/Input';
 import { LeadsPage } from '../../CRM/Leads';
 import { userAPI } from '../../../services/api';
@@ -117,9 +117,17 @@ export const ManagerDashboard = () => {
  const [clinicStats, setClinicStats] = useState<ClinicAnalytics[]>([]);
  const [revenueData, setRevenueData] = useState<any[]>([]);
  const [ledgerTotalRevenue, setLedgerTotalRevenue] = useState<number | null>(null);
+ // Platform-wide totals: every appointment counts, also those without an assigned salesperson.
+ const [platformTotals, setPlatformTotals] = useState<PlatformTotals | null>(null);
  const [isLoading, setIsLoading] = useState(true);
  const [error, setError] = useState<string | null>(null);
  const [selectedPeriod, setSelectedPeriod] = useState('30');
+ useEffect(() => {
+ let cancelled = false;
+ const { startDate, endDate } = getPeriodDates(selectedPeriod);
+ fetchPlatformTotals(startDate, endDate).then(t => { if (!cancelled) setPlatformTotals(t); });
+ return () => { cancelled = true; };
+ }, [selectedPeriod]);
  const [showPeriodDropdown, setShowPeriodDropdown] = useState(false);
  const [searchParams] = useSearchParams();
  const tabFromUrl = searchParams.get('tab') || 'overview';
@@ -182,7 +190,7 @@ export const ManagerDashboard = () => {
  ['Total Appointments', totalAppointments],
  ['Completed Appointments', completedAppointments],
  ['Average Conversion Rate', `${(avgConversionRate * 100).toFixed(1)}%`],
- ['Active Agents Count', agentKpis.length],
+ ['Active Agents Count', activeSalespeople],
  ];
  }
 
@@ -412,11 +420,16 @@ export const ManagerDashboard = () => {
  const totalRevenue = ledgerTotalRevenue !== null
  ? ledgerTotalRevenue
  : agentKpis.reduce((sum, agent) => sum + agent.totalRevenue, 0);
- const totalAppointments = agentKpis.reduce((sum, agent) => sum + agent.totalAppointments, 0);
- const completedAppointments = agentKpis.reduce((sum, agent) => sum + agent.completedAppointments, 0);
+ const totalAppointments = platformTotals
+ ? platformTotals.totalAppointments
+ : agentKpis.reduce((sum, agent) => sum + agent.totalAppointments, 0);
+ const completedAppointments = platformTotals
+ ? platformTotals.completedAppointments
+ : agentKpis.reduce((sum, agent) => sum + agent.completedAppointments, 0);
  const avgConversionRate = agentKpis.length > 0
  ? agentKpis.reduce((sum, agent) => sum + agent.conversionRate, 0) / agentKpis.length
  : 0;
+ const activeSalespeople = platformTotals ? platformTotals.activeSalespeople : agentKpis.length;
 
  if (isLoading) {
  return <LoadingState message="Loading dashboard data..." className="min-h-[60vh]" />;
@@ -808,7 +821,7 @@ export const ManagerDashboard = () => {
  value={totalAppointments.toString()}
  icon={<Calendar className="h-4 w-4" />}
  iconBg="bg-blue-100 text-blue-600"
- description={`${completedAppointments} completed`}
+ description={isGreek ? `${completedAppointments} ολοκληρωμένα` : `${completedAppointments} completed`}
  />
  <StatCard
  title={isGreek ? "Ποσοστό Μετατροπής" : "Conversion Rate"}
@@ -818,7 +831,7 @@ export const ManagerDashboard = () => {
  />
  <StatCard
  title={isGreek ? "Ενεργοί Πωλητές" : "Active Sales Team"}
- value={agentKpis.length.toString()}
+ value={activeSalespeople.toString()}
  icon={<Users className="h-4 w-4" />}
  iconBg="bg-amber-100 text-amber-600"
  />

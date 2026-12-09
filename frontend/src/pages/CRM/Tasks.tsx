@@ -13,6 +13,9 @@ import { bookingAPI, crmAPI } from '@/services/api';
 import { TaskCallNotes } from '@/components/crm/TaskCallNotes';
 import {
   CALL_OUTCOMES,
+  CONFIRMATION_OUTCOMES,
+  isConfirmationTask,
+  outcomeLabel,
   KEEP_TASK_OPEN_OUTCOMES,
   formatAthens,
   nextWorkingDay0800,
@@ -205,7 +208,18 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterType, setFilterType] = useState<string>('all');
-  const [filterDateRange, setFilterDateRange] = useState<string>('today');
+  // Default view: everything overdue together with today's tasks
+  const [filterDateRange, setFilterDateRange] = useState<string>('today_overdue');
+  const overdueOnly = filterStatus === 'overdue';
+  const toggleOverdueOnly = () => {
+    if (overdueOnly) {
+      setFilterStatus('all');
+      setFilterDateRange('today_overdue');
+    } else {
+      setFilterStatus('overdue');
+      setFilterDateRange('all');
+    }
+  };
   const [selectedSalespersonId, setSelectedSalespersonId] = useState<string>(user?.role === 'SUPER_ADMIN' ? 'all' : (user?.id || 'all'));
   const [selectedTask, setSelectedTask] = useState<CrmAction | null>(null);
   const [viewingTask, setViewingTask] = useState<CrmAction | null>(null);
@@ -555,6 +569,16 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
       }
     }
 
+    // Confirmation call answered "Cancelled": the appointment itself is cancelled (below)
+    const confirmationAppointmentId = isConfirmationTask(interactionTask)
+      ? (interactionTask?.metadata?.appointmentId || (interactionTask as any)?.relatedAppointmentId)
+      : undefined;
+    const cancelsAppointment = effectiveOutcome === 'cancelled' && !!confirmationAppointmentId;
+    if (cancelsAppointment && !noteText) {
+      toast.error(isGreek ? 'Γράψτε τον λόγο ακύρωσης στη σημείωση.' : 'Write the cancellation reason in the note.');
+      return;
+    }
+
     let finalNotes = noteText;
     if (nextCall) {
       finalNotes = `[Επόμενη κλήση: ${formatAthens(nextCall)}]\n${finalNotes}`;
@@ -607,9 +631,16 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
         await dispatch(updateAction({ id: interactionTask.id, updates })).unwrap();
       }
 
+      // After the task is closed, so the appointment sync finds nothing left to cancel
+      if (cancelsAppointment) {
+        await bookingAPI.updateStatus(confirmationAppointmentId, 'CANCELLED', { reason: noteText });
+      }
+
       resetInteractionState();
       refreshTasks();
-      toast.success(nextCall
+      toast.success(cancelsAppointment
+        ? (isGreek ? 'Το ραντεβού ακυρώθηκε και η εργασία έκλεισε' : 'Appointment cancelled and task closed')
+        : nextCall
         ? `Η εργασία μεταφέρθηκε στις ${formatAthens(nextCall)}`
         : 'Η εργασία ολοκληρώθηκε');
     } catch (error) {
@@ -618,8 +649,45 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
     }
   };
 
+  // Confirmation call answered "Wants to Reschedule": the EXISTING appointment was moved in the
+  // booking window. The same task stays open and follows the appointment to its new date.
+  const handleRescheduleSuccess = async () => {
+    if (!interactionTask) return;
+    try {
+      const note = interactionNotes.trim() || (isGreek ? 'Ο πελάτης ζήτησε αλλαγή ώρας' : 'Customer asked to reschedule');
+      await dispatch(logCommunication({
+        customerId: interactionTask?.customerId || (interactionTask?.customer as any)?.id || undefined,
+        relatedLeadId: interactionTask?.relatedLeadId || undefined,
+        salespersonId: currentUserId || undefined,
+        type: 'call',
+        direction: 'outgoing',
+        status: 'completed',
+        subject: `[RESCHEDULE] ${interactionTask?.title || 'Confirmation call'}`,
+        notes: note,
+        createdAt: new Date().toISOString(),
+        durationSeconds: callDuration || 0,
+        metadata: { clickOnly: true, callOutcome: 'reschedule', outcome: 'reschedule', originalTaskId: interactionTask?.id },
+      })).unwrap();
+      await dispatch(updateAction({
+        id: interactionTask.id,
+        updates: {
+          metadata: { ...(interactionTask.metadata || {}), callOutcome: 'reschedule' },
+          callNote: { note, outcome: 'reschedule' },
+        } as any,
+      })).unwrap();
+      setShowBookingModal(false);
+      resetInteractionState();
+      refreshTasks();
+      toast.success(isGreek ? 'Το ραντεβού μεταφέρθηκε' : 'Appointment rescheduled');
+    } catch (error) {
+      console.error('Failed to save reschedule:', error);
+      toast.error(isGreek ? 'Η αλλαγή ώρας δεν καταγράφηκε.' : 'Failed to record the reschedule.');
+    }
+  };
+
   const handleBookingSuccess = async () => {
     if (!interactionTask) return;
+    if (isConfirmationTask(interactionTask)) return handleRescheduleSuccess();
 
     try {
       // 1. Log the communication for the booking outcome
@@ -729,8 +797,8 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-100 rounded-lg shadow-sm">
         <div>
-          <h2 className="text-lg font-bold leading-tight text-slate-800">Task Management</h2>
-          <p className="text-gray-500 text-[11px] mt-0.5">Manage your tasks and follow-ups</p>
+          <h2 className="text-lg font-bold leading-tight text-slate-800">{isGreek ? 'Διαχείριση εργασιών' : 'Task Management'}</h2>
+          <p className="text-gray-500 text-[11px] mt-0.5">{isGreek ? 'Διαχειριστείτε τις εργασίες και τις επανεπικοινωνίες σας' : 'Manage your tasks and follow-ups'}</p>
         </div>
         <div className="flex items-center gap-2">
           {isAdmin && (
@@ -767,7 +835,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
         <div className="bg-white border border-slate-100 rounded-xl shadow-sm p-4 flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-2 text-blue-600">
             <Users className="h-4 w-4" />
-            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">Total</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">{isGreek ? 'Σύνολο' : 'Total'}</span>
           </div>
           <div className="text-2xl font-black text-slate-900 leading-none">{taskKpis?.total || 0}</div>
         </div>
@@ -775,23 +843,31 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
         <div className="bg-white border border-slate-100 rounded-xl shadow-sm p-4 flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-2 text-yellow-600">
             <Clock className="h-4 w-4" />
-            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">Pending</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">{isGreek ? 'Εκκρεμεί' : 'Pending'}</span>
           </div>
           <div className="text-2xl font-black text-slate-900 leading-none">{taskKpis?.pending || 0}</div>
         </div>
 
-        <div className="bg-white border border-slate-100 rounded-xl shadow-sm p-4 flex flex-col justify-center">
+        <button
+          type="button"
+          onClick={toggleOverdueOnly}
+          aria-pressed={overdueOnly}
+          title={overdueOnly
+            ? (isGreek ? 'Εμφάνιση εκπρόθεσμων και σημερινών' : 'Show overdue and today')
+            : (isGreek ? 'Εμφάνιση μόνο εκπρόθεσμων' : 'Show only overdue tasks')}
+          className={`text-left rounded-xl shadow-sm p-4 flex flex-col justify-center border transition-colors cursor-pointer hover:border-red-300 ${overdueOnly ? 'bg-red-50 border-red-400 ring-1 ring-red-300' : 'bg-white border-slate-100'}`}
+        >
           <div className="flex items-center gap-2 mb-2 text-red-600">
             <AlertTriangle className="h-4 w-4" />
-            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">Overdue</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">{isGreek ? 'Εκπρόθεσμα' : 'Overdue'}</span>
           </div>
           <div className="text-2xl font-black text-slate-900 leading-none">{taskKpis?.overdue || 0}</div>
-        </div>
+        </button>
 
         <div className="bg-white border border-slate-100 rounded-xl shadow-sm p-4 flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-2 text-indigo-600">
             <Repeat className="h-4 w-4" />
-            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">In-progress</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">{isGreek ? 'Σε εξέλιξη' : 'In-progress'}</span>
           </div>
           <div className="text-2xl font-black text-slate-900 leading-none">{taskKpis?.inProgress || 0}</div>
         </div>
@@ -799,7 +875,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
         <div className="bg-white border border-slate-100 rounded-xl shadow-sm p-4 flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-2 text-green-600">
             <CheckCircle className="h-4 w-4" />
-            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">Done</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">{isGreek ? 'Ολοκληρωμένα' : 'Done'}</span>
           </div>
           <div className="text-2xl font-black text-slate-900 leading-none">{taskKpis?.completed || 0}</div>
         </div>
@@ -838,9 +914,9 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
           )}
           <Select
             options={[
-              { value: 'all', label: 'All Statuses' },
+              { value: 'all', label: isGreek ? 'Όλες οι καταστάσεις' : 'All Statuses' },
               { value: 'pending', label: isGreek ? 'Εκκρεμεί' : 'Pending' },
-              { value: 'in_progress', label: 'In Progress' },
+              { value: 'in_progress', label: isGreek ? 'Σε εξέλιξη' : 'In Progress' },
               { value: 'overdue', label: isGreek ? 'Εκπρόθεσμο' : 'Overdue' },
               { value: 'completed', label: isGreek ? 'Ολοκληρωμένα' : 'Done' }
             ]}
@@ -862,16 +938,17 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
           />
           <Select
             options={[
-              { value: 'all', label: 'Timeline: Any' },
-              { value: 'today', label: 'Due: Today' },
-              { value: 'tomorrow', label: 'Due: Tomorrow' },
-              { value: 'next_7_days', label: 'Due: Next 7 Days' },
-              { value: 'next_15_days', label: 'Due: Next 15 Days' },
-              { value: 'next_month', label: 'Due: Next Month' },
-              { value: 'yesterday', label: 'Due: Yesterday' },
-              { value: 'previous_7_days', label: 'Due: Previous 7 Days' },
-              { value: 'previous_month', label: 'Due: Previous Month' },
-              { value: 'overdue', label: 'Status: Overdue' }
+              { value: 'today_overdue', label: isGreek ? 'Εκπρόθεσμα + Σήμερα' : 'Overdue + Today' },
+              { value: 'all', label: isGreek ? 'Όλες οι ημερομηνίες' : 'Timeline: Any' },
+              { value: 'today', label: isGreek ? 'Λήξη: Σήμερα' : 'Due: Today' },
+              { value: 'tomorrow', label: isGreek ? 'Λήξη: Αύριο' : 'Due: Tomorrow' },
+              { value: 'next_7_days', label: isGreek ? 'Λήξη: Επόμενες 7 ημέρες' : 'Due: Next 7 Days' },
+              { value: 'next_15_days', label: isGreek ? 'Λήξη: Επόμενες 15 ημέρες' : 'Due: Next 15 Days' },
+              { value: 'next_month', label: isGreek ? 'Λήξη: Επόμενος μήνας' : 'Due: Next Month' },
+              { value: 'yesterday', label: isGreek ? 'Λήξη: Χθες' : 'Due: Yesterday' },
+              { value: 'previous_7_days', label: isGreek ? 'Λήξη: Προηγούμενες 7 ημέρες' : 'Due: Previous 7 Days' },
+              { value: 'previous_month', label: isGreek ? 'Λήξη: Προηγούμενος μήνας' : 'Due: Previous Month' },
+              { value: 'overdue', label: isGreek ? 'Μόνο εκπρόθεσμα' : 'Status: Overdue' }
             ]}
             value={filterDateRange}
             onChange={(val) => setFilterDateRange(val)}
@@ -1502,7 +1579,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-[#CBFF38] animate-pulse" />
-                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-tighter">Process Task</h3>
+                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-tighter">{isGreek ? 'Διεκπεραίωση εργασίας' : 'Process Task'}</h3>
                 </div>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest leading-none">
                   {interactionTask.customer?.customer
@@ -1617,10 +1694,13 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
-                    {CALL_OUTCOMES.map((o) => ({
+                    {(isConfirmationTask(interactionTask) ? CONFIRMATION_OUTCOMES : CALL_OUTCOMES).map((o) => ({
                       ...o,
                       label: isGreek ? o.labelEl : o.label,
                       ...({
+                        confirmed: { icon: <CheckCircle2 className="w-5 h-5 text-emerald-500" />, color: 'hover:border-emerald-400 hover:bg-emerald-50' },
+                        cancelled: { icon: <XCircle className="w-5 h-5 text-red-500" />, color: 'hover:border-red-400 hover:bg-red-50' },
+                        reschedule: { icon: <Calendar className="w-5 h-5 text-indigo-500" />, color: 'hover:border-indigo-400 hover:bg-indigo-50' },
                         interested: { icon: <Star className="w-5 h-5 fill-amber-400 text-amber-400" />, color: 'hover:border-amber-400 hover:bg-amber-50' },
                         call_later: { icon: <Clock className="w-5 h-5 text-blue-500" />, color: 'hover:border-blue-400 hover:bg-blue-50' },
                         no_answer: { icon: <PhoneOff className="w-5 h-5 text-slate-400" />, color: 'hover:border-gray-400 hover:bg-gray-50' },
@@ -1639,6 +1719,13 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                             setShowInterestedRemarks(true);
                             if (!callbackDate || outcomeChanged) setCallbackDate(defaultNextCallFor(opt.value));
                           } else if (opt.value === 'appointment_booked') {
+                            setShowBookingModal(true);
+                          } else if (opt.value === 'reschedule') {
+                            // Opens the EXISTING appointment for editing: never a second booking
+                            if (!appointmentDetail?.id) {
+                              toast.error(isGreek ? 'Το ραντεβού δεν έχει φορτωθεί ακόμη. Δοκιμάστε ξανά.' : 'The appointment has not loaded yet. Try again.');
+                              return;
+                            }
                             setShowBookingModal(true);
                           } else if (opt.value === 'call_later' || opt.value === 'no_answer') {
                             // Default next call: Call Back today, No Answer next working day 08:00
@@ -1840,7 +1927,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                   <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xl space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-[8px] font-black text-white/30 uppercase tracking-[0.3em]">Outcome</span>
-                      <span className="text-[10px] font-black text-[#CBFF38] uppercase tracking-widest">{interactionOutcome?.replace('_', ' ')}</span>
+                      <span className="text-[10px] font-black text-[#CBFF38] uppercase tracking-widest">{outcomeLabel(interactionOutcome, isGreek)}</span>
                     </div>
 
                     <Textarea
@@ -1850,7 +1937,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                       className="min-h-[120px] rounded-xl border-white/10 bg-white/5 text-white text-[11px] font-medium p-4 focus:bg-white/10"
                     />
 
-                    {(interactionOutcome === 'interested' || interactionOutcome === 'appointment_booked') && (
+                    {!isConfirmationTask(interactionTask) && (interactionOutcome === 'interested' || interactionOutcome === 'appointment_booked') && (
                       <Button
                         onClick={() => setShowBookingModal(true)}
                         className="w-full h-10 bg-[#CBFF38] text-black font-black text-[9px] uppercase tracking-widest rounded-lg flex items-center justify-center gap-2"
@@ -1867,7 +1954,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                         <span className="text-[10px] font-black text-slate-900 uppercase">Επόμενη κλήση (η ίδια εργασία)</span>
                       </div>
                       <Input
-                        placeholder="Στόχος επόμενης επαφής (προαιρετικό)..."
+                        placeholder={isGreek ? 'Τίτλος επόμενης κλήσης (γίνεται ο τίτλος της εργασίας)...' : 'Title of the next call (becomes the task title)...'}
                         value={followUpData.title}
                         onChange={(e) => setFollowUpData({ ...followUpData, title: e.target.value })}
                         className="h-10 text-[11px] font-bold rounded-lg border-amber-200"
@@ -1958,6 +2045,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
           }
           customerPhone={interactionTask.customer?.customer?.phone || interactionTask.relatedLead?.phone}
           customerEmail={interactionTask.customer?.customer?.email || interactionTask.relatedLead?.email}
+          initialAppointment={isConfirmationTask(interactionTask) ? (appointmentDetail || undefined) : undefined}
           onClose={() => setShowBookingModal(false)}
           onSuccess={handleBookingSuccess}
         />

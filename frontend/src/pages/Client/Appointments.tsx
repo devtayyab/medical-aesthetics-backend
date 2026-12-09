@@ -21,6 +21,7 @@ import { RescheduleModal } from "@/components/organisms/RescheduleModal";
 // Luxury Clinic Assets
 import HeroBg from "@/assets/Appointments_Hero.png";
 import { formatDate, formatTime, APP_TIMEZONE } from "@/utils/formatters";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 // Clinic wall-clock time (Europe/Athens by default), 24h and dd/mm/yyyy
 const formatClinicTime = (dateStr: string | Date, timezone?: string) =>
@@ -39,12 +40,10 @@ const sectionStyles = css`
 `;
 
 const glassCard = css`
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: #ffffff;
   border-radius: 28px;
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.05);
+  border: 1px solid #E5E7EB;
   padding: 20px;
   @media (min-width: 640px) {
     border-radius: 32px;
@@ -55,10 +54,10 @@ const glassCard = css`
   overflow: hidden;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.78);
+    background: #ffffff;
     border-color: rgba(203, 255, 56, 0.7);
     transform: translateY(-4px);
-    box-shadow: 0 30px 60px -10px rgba(203, 255, 56, 0.15), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 30px 60px -10px rgba(203, 255, 56, 0.15);
   }
 `;
 
@@ -70,11 +69,9 @@ const filterTab = (active: boolean) => css`
   text-transform: uppercase;
   letter-spacing: 0.15em;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: ${active ? '#CBFF38' : 'rgba(255, 255, 255, 0.65)'};
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: ${active ? '#CBFF38' : '#ffffff'};
   color: ${active ? '#000000' : '#475569'};
-  border: 1px solid ${active ? '#B6EF2B' : 'rgba(255, 255, 255, 0.85)'};
+  border: 1px solid ${active ? '#B6EF2B' : '#E5E7EB'};
   box-shadow: ${active ? '0 10px 25px -5px rgba(203, 255, 56, 0.4)' : '0 4px 15px rgba(0, 0, 0, 0.03)'};
   white-space: nowrap;
   min-height: 42px;
@@ -86,7 +83,7 @@ const filterTab = (active: boolean) => css`
   }
 
   &:hover {
-    background: ${active ? '#CBFF38' : 'rgba(255, 255, 255, 0.9)'};
+    background: ${active ? '#CBFF38' : '#ffffff'};
     color: #000000;
     transform: translateY(-1px);
   }
@@ -203,9 +200,25 @@ export const Appointments: React.FC = () => {
     dispatch(fetchUserAppointments());
   }, [dispatch]);
 
+  // Less than 24 hours before the start: changes and cancellations only by phone.
+  const CHANGE_PHONE = '6948880498';
+  const blockedBy24hRule = async (apt: Appointment): Promise<boolean> => {
+    if (new Date(apt.startTime).getTime() - Date.now() >= 24 * 60 * 60 * 1000) return false;
+    const greek = typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el';
+    const call = await confirmDialog({
+      message: greek
+        ? `Για αλλαγές ή ακυρώσεις, παρακαλούμε καλέστε στο ${CHANGE_PHONE}.`
+        : `For changes or cancellations, please call ${CHANGE_PHONE}.`,
+      confirmText: greek ? 'ΚΛΗΣΗ' : 'Call',
+      cancelText: greek ? 'ΚΛΕΙΣΙΜΟ' : 'Close',
+    });
+    if (call) window.location.href = `tel:${CHANGE_PHONE}`;
+    return true;
+  };
+
   const handleCancelClick = async (apt: Appointment) => {
-    // Late cancellation: less than 24h before the start (the clinic sees it marked as such).
-    const isLate = new Date(apt.startTime).getTime() - Date.now() < 24 * 60 * 60 * 1000;
+    if (await blockedBy24hRule(apt)) return;
+    const isLate = false;
     const greek = typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el';
     const question = greek ? "Θέλετε σίγουρα να ακυρώσετε την κράτηση;" : "Are you sure you want to cancel this reservation?";
     const lateWarning = greek
@@ -241,7 +254,8 @@ export const Appointments: React.FC = () => {
     };
   };
 
-  const handleRescheduleClick = (apt: Appointment) => {
+  const handleRescheduleClick = async (apt: Appointment) => {
+    if (await blockedBy24hRule(apt)) return;
     setReschedulingAppointment(apt);
   };
 
@@ -276,27 +290,12 @@ export const Appointments: React.FC = () => {
 
   return (
     <div className={`${sectionStyles} w-full relative overflow-x-hidden`}>
-      {/* Background Hero Banner - 100% Crisp, unblurred aesthetic clinic visual */}
-      <div className="absolute top-0 inset-x-0 h-[640px] sm:h-[740px] lg:h-[820px] z-0 pointer-events-none overflow-hidden">
-        <img 
-          src={HeroBg} 
-          style={{ objectPosition: 'center 40%', filter: 'none', imageRendering: 'auto' }}
-          className="w-full h-full object-cover" 
-          alt="Clinic Reception & Hall" 
-        />
-        {/* Soft Ambient Left Gradient behind typography so text is 100% readable while the reception & neon lights remain totally crisp & visible */}
-        <div className="absolute inset-y-0 left-0 w-full sm:w-2/3 max-w-2xl bg-gradient-to-r from-white/95 via-white/45 to-transparent pointer-events-none" />
-        {/* Soft bottom blend to transition smoothly into page base */}
-        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent pointer-events-none" />
-      </div>
-
-      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-24">
-        {/* Page Title & Floating Glass Breadcrumbs */}
-        <div className="max-w-xl mb-8 sm:mb-10">
+      <PageHeroBanner image={HeroBg} imagePosition="center 40%" maxWidthClass="max-w-[1300px]">
+        <div className="max-w-xl">
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
+            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
             <Link to="/my-account" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">
               {isGreek ? "ΠΙΝΑΚΑΣ ΕΛΕΓΧΟΥ" : "DASHBOARD"}
@@ -324,7 +323,9 @@ export const Appointments: React.FC = () => {
             {isGreek ? "Δείτε τα προγραμματισμένα ραντεβού σας, παρακολουθήστε το ιστορικό σας και προγραμματίστε την επόμενη επίσκεψή σας." : "Manage your active reservations, track your aesthetic journey, and secure your next time slot."}
           </motion.p>
         </div>
+      </PageHeroBanner>
 
+      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-24">
         {/* Filters Grid */}
         <div className="flex items-center gap-3 mb-8 sm:mb-12 overflow-x-auto pb-2 no-scrollbar">
           <button onClick={() => setActiveFilter('all')} className={filterTab(activeFilter === 'all')}>
@@ -342,10 +343,10 @@ export const Appointments: React.FC = () => {
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white/65 hover:bg-white/75 backdrop-blur-xl rounded-[32px] sm:rounded-[40px] p-8 sm:p-20 text-center border border-white/85 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.06)] transition-all duration-300"
+            className="bg-white rounded-[32px] sm:rounded-[40px] p-8 sm:p-20 text-center border border-gray-200 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.06)] transition-all duration-300"
           >
-            <div className="size-16 sm:size-24 bg-white/70 backdrop-blur-md rounded-3xl flex items-center justify-center mx-auto mb-6 sm:mb-8 border border-white/90 shadow-sm">
-              <CalendarDays className="text-gray-400" size={34} />
+            <div className="size-16 sm:size-24 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 sm:mb-8 border border-gray-200 shadow-sm">
+              <CalendarDays className="text-gray-600" size={34} />
             </div>
             <h3 className="text-xl sm:text-2xl font-black uppercase text-gray-900 mb-2 tracking-tight">
               {isGreek ? "Δεν βρέθηκαν ραντεβού" : "No records found"}
@@ -394,7 +395,7 @@ export const Appointments: React.FC = () => {
 
                     {/* Treatment Detail */}
                     <div className="mb-6 sm:mb-8 min-h-[60px] sm:min-h-[80px]">
-                      <p className="text-[9px] sm:text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
+                      <p className="text-[9px] sm:text-[10px] font-black text-gray-600 uppercase tracking-widest mb-2">
                         {isGreek ? "ΘΕΡΑΠΕΙΑ ΕΝΔΙΑΦΕΡΟΝΤΟΣ" : "TREATMENT OF INTEREST"}
                       </p>
                       <h3 className="text-lg sm:text-2xl font-black uppercase text-gray-900 tracking-tight leading-tight line-clamp-2">
@@ -404,7 +405,7 @@ export const Appointments: React.FC = () => {
 
                     {/* Discreet Medical Assessment Note - only shown for upcoming active treatments */}
                     {apt.status.toLowerCase() !== 'completed' && !meta.isPast && (
-                      <div className="mb-5 p-3 rounded-2xl bg-white/50 backdrop-blur-sm border border-white/80 flex items-start gap-2.5">
+                      <div className="mb-5 p-3 rounded-2xl bg-white border border-gray-200 flex items-start gap-2.5">
                         <Shield size={13} className="text-[#84cc16] shrink-0 mt-0.5" />
                         <p className="text-[10px] text-gray-500 font-medium leading-relaxed">
                           {isGreek
@@ -427,9 +428,9 @@ export const Appointments: React.FC = () => {
                     )}
 
                     {/* Date & Time Grid */}
-                    <div className="grid grid-cols-2 gap-3 mb-6 sm:mb-8 bg-white/60 backdrop-blur-sm p-3.5 sm:p-5 rounded-2xl border border-white/80">
+                    <div className="grid grid-cols-2 gap-3 mb-6 sm:mb-8 bg-white p-3.5 sm:p-5 rounded-2xl border border-gray-200">
                       <div className="flex flex-col gap-1 sm:gap-2">
-                        <span className="text-[8px] sm:text-[9px] font-black text-gray-400 uppercase tracking-widest leading-none">
+                        <span className="text-[8px] sm:text-[9px] font-black text-gray-600 uppercase tracking-widest leading-none">
                           {isGreek ? "Ημερομηνία" : "Date"}
                         </span>
                         <div className="flex items-center gap-1.5 text-gray-900 font-black text-[10px] sm:text-[11px] uppercase truncate">
@@ -438,7 +439,7 @@ export const Appointments: React.FC = () => {
                         </div>
                       </div>
                       <div className="flex flex-col gap-1 sm:gap-2">
-                        <span className="text-[8px] sm:text-[9px] font-black text-gray-400 uppercase tracking-widest leading-none">
+                        <span className="text-[8px] sm:text-[9px] font-black text-gray-600 uppercase tracking-widest leading-none">
                           {isGreek ? "Ώρα" : "Session Time"}
                         </span>
                         <div className="flex items-center gap-1.5 text-gray-900 font-black text-[10px] sm:text-[11px] uppercase truncate">
@@ -471,7 +472,7 @@ export const Appointments: React.FC = () => {
                             </button>
                             <button
                               onClick={() => downloadIcs(toCalendarEvent(apt))}
-                              className="size-10 sm:size-11 rounded-xl bg-white/70 backdrop-blur-sm text-gray-600 border border-white/80 flex items-center justify-center hover:bg-[#CBFF38] hover:text-black transition-all min-h-[44px] min-w-[44px]"
+                              className="size-10 sm:size-11 rounded-xl bg-white text-gray-600 border border-gray-200 flex items-center justify-center hover:bg-[#CBFF38] hover:text-black transition-all min-h-[44px] min-w-[44px]"
                               title={isGreek ? "Προσθήκη στο ημερολόγιο (.ics)" : "Add to calendar (.ics)"}
                             >
                               <CalendarPlus size={17} />
@@ -480,7 +481,7 @@ export const Appointments: React.FC = () => {
                               href={googleCalendarUrl(toCalendarEvent(apt))}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="h-10 sm:h-11 px-3 rounded-xl bg-white/70 backdrop-blur-sm text-gray-600 border border-white/80 flex items-center justify-center text-[9px] font-black uppercase tracking-widest hover:bg-[#CBFF38] hover:text-black transition-all min-h-[44px]"
+                              className="h-10 sm:h-11 px-3 rounded-xl bg-white text-gray-600 border border-gray-200 flex items-center justify-center text-[9px] font-black uppercase tracking-widest hover:bg-[#CBFF38] hover:text-black transition-all min-h-[44px]"
                               title={isGreek ? "Προσθήκη στο Google Calendar" : "Add to Google Calendar"}
                             >
                               Google
@@ -506,7 +507,7 @@ export const Appointments: React.FC = () => {
                       
                       {apt.rescheduleReason && (
                         <div className="group relative">
-                          <MessageSquare className="text-gray-400 hover:text-black transition-colors cursor-help" size={20} />
+                          <MessageSquare className="text-gray-600 hover:text-black transition-colors cursor-help" size={20} />
                           <div className="absolute bottom-full right-0 mb-3 w-48 sm:w-56 p-3 sm:p-4 bg-black text-white text-[10px] font-medium rounded-2xl opacity-0 group-hover:opacity-100 transition-all translate-y-2 group-hover:translate-y-0 pointer-events-none z-30 shadow-2xl border border-white/10 leading-relaxed">
                             <span className="block text-[#CBFF38] font-black mb-1">{isGreek ? "ΛΟΓΟΣ ΑΛΛΑΓΗΣ" : "Reason for change"}:</span>
                             {apt.rescheduleReason}
@@ -548,14 +549,14 @@ export const Appointments: React.FC = () => {
       {/* Footer Branding */}
       <footer className="container mx-auto px-4 sm:px-8 py-8 sm:py-16 mt-8 sm:mt-16 border-t border-gray-200/50 flex flex-col md:flex-row justify-between items-center gap-4 sm:gap-8">
         <div className="flex items-center gap-6 sm:gap-10">
-          <Link to="/support" className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-400 hover:text-black transition-colors">
+          <Link to="/support" className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-600 hover:text-black transition-colors">
             {isGreek ? "Υποστήριξη ασθενών" : "Patient Support"}
           </Link>
-          <Link to="/legal" className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-400 hover:text-black transition-colors">
+          <Link to="/legal" className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-600 hover:text-black transition-colors">
             {isGreek ? "Πολιτική απορρήτου" : "Privacy Policy"}
           </Link>
         </div>
-        <p className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-400">© 2026 BeautyDoctors</p>
+        <p className="text-[9px] font-black uppercase tracking-[0.3em] text-gray-600">© 2026 BeautyDoctors</p>
       </footer>
     </div>
   );

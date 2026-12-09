@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Users,
@@ -58,6 +59,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
   const dispatch = useDispatch<AppDispatch>();
   const { analytics, isLoading, salespersons, lastUpdated } = useSelector((state: RootState) => state.crm);
   const { user } = useSelector((state: RootState) => state.auth);
+ const { isGreek } = useLanguage();
   const [salespersonId, setSalespersonId] = useState<string>(initialSalespersonId || 'all');
   const [activePreset, setActivePreset] = useState<'30d' | 'thisMonth' | 'lastMonth' | 'ytd' | 'custom'>('30d');
   const [dateRange, setDateRange] = useState({
@@ -172,7 +174,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">CRM &amp; Sales Analytics</h1>
+              <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">{isGreek ? 'CRM & Αναλυτικά πωλήσεων' : 'CRM & Sales Analytics'}</h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold ring-1 ring-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Feed
@@ -263,7 +265,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                 activePreset === 'thisMonth' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              This Month
+              {isGreek ? 'Αυτός ο μήνας' : 'This Month'}
             </button>
             <button
               onClick={() => handlePreset('lastMonth')}
@@ -271,7 +273,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                 activePreset === 'lastMonth' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              Last Month
+              {isGreek ? 'Προηγούμενος μήνας' : 'Last Month'}
             </button>
             <button
               onClick={() => handlePreset('ytd')}
@@ -279,7 +281,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                 activePreset === 'ytd' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              YTD
+              {isGreek ? 'Από αρχή έτους' : 'YTD'}
             </button>
           </div>
 

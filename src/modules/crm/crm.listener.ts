@@ -6,6 +6,7 @@ import { LeadStatus } from '../../common/enums/lead-status.enum';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../../common/enums/notification-type.enum';
 import { TaskAutomationService } from './task-automation.service';
+import { APPOINTMENT_NOTIFY_EVENT, AppointmentNotifyPayload } from '../events/appointment-notify.event';
 
 @Injectable()
 export class CrmListener {
@@ -38,6 +39,16 @@ export class CrmListener {
         }
     }
 
+    // Edits that move no time (e.g. a new person responsible) still decide who owns the task
+    @OnEvent('appointment.updated', { async: true })
+    async syncConfirmationOnUpdated(payload: any) {
+        try {
+            await this.taskAutomationService.syncConfirmationTask(payload?.appointment?.id ?? payload?.id);
+        } catch (err: any) {
+            this.logger.error(`syncConfirmationOnUpdated failed: ${err?.message || err}`);
+        }
+    }
+
     @OnEvent('appointment.status.changed', { async: true })
     async syncConfirmationOnStatusChanged(payload: any) {
         try {
@@ -48,6 +59,24 @@ export class CrmListener {
             await this.taskAutomationService.syncConfirmationTask(payload?.appointment?.id, { justConfirmed });
         } catch (err: any) {
             this.logger.error(`syncConfirmationOnStatusChanged failed: ${err?.message || err}`);
+        }
+    }
+
+    // The customer cancelled / rescheduled through the app: task + email for the person
+    // responsible and the Super Admin (changes made by staff create no task).
+    @OnEvent(APPOINTMENT_NOTIFY_EVENT, { async: true })
+    async createTasksOnClientChange(payload: AppointmentNotifyPayload) {
+        try {
+            if (payload?.kind === 'cancelled') {
+                await this.taskAutomationService.createClientChangeTasks(payload.appointmentId, 'cancelled', { actorId: payload.actorId });
+            } else if (payload?.kind === 'changed' && payload.isClientReschedule) {
+                await this.taskAutomationService.createClientChangeTasks(payload.appointmentId, 'rescheduled', {
+                    actorId: payload.actorId,
+                    previousStart: payload.previous?.startTime,
+                });
+            }
+        } catch (err: any) {
+            this.logger.error(`createTasksOnClientChange failed: ${err?.message || err}`);
         }
     }
 

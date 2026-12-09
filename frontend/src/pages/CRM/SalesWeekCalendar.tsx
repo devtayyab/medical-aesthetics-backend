@@ -891,7 +891,7 @@ export const SalesWeekCalendar: React.FC = () => {
                           >
                             <div className="flex flex-col items-center justify-center p-1 text-center">
                               <span className={`text-[8px] font-black ${isMasked ? 'text-slate-600' : 'text-orange-600'} uppercase tracking-tighter leading-none`}>
-                                {isMasked ? 'BUSY' : 'BLOCKED'}
+                                {localStorage.getItem('preferredLang') === 'el' ? (isMasked ? 'ΚΑΤΕΙΛΗΜΜΕΝΟ' : 'ΔΕΣΜΕΥΜΕΝΟ') : (isMasked ? 'BUSY' : 'BLOCKED')}
                               </span>
                             </div>
                             {!isMasked && (

@@ -5,7 +5,10 @@ import type { Notification } from '@/types';
 export interface NotificationsState {
  notifications: Notification[];
  unreadCount: number;
+ /** True only while the LIST is being fetched or "mark all read" is running. */
  isLoading: boolean;
+ /** True once the list request has finished at least once (success or failure). */
+ hasLoaded: boolean;
  error: string | null;
 }
 
@@ -13,13 +16,37 @@ const initialState: NotificationsState = {
  notifications: [],
  unreadCount: 0,
  isLoading: false,
+ hasLoaded: false,
  error: null,
 };
+
+// The API client has no timeout: a request that never answers would otherwise leave the
+// bell "loading" forever. After this long the fetch is treated as failed.
+const FETCH_TIMEOUT_MS = 15000;
+
+function withTimeout<T>(promise: Promise<T>, ms = FETCH_TIMEOUT_MS): Promise<T> {
+ return new Promise<T>((resolve, reject) => {
+ const timer = setTimeout(() => reject(new Error('Request timed out')), ms);
+ promise.then(
+ (value) => { clearTimeout(timer); resolve(value); },
+ (err) => { clearTimeout(timer); reject(err); },
+ );
+ });
+}
+
+/** The list endpoint answers with an array; tolerate a wrapped shape ({ data | items | notifications }). */
+function toNotificationList(payload: any): Notification[] {
+ if (Array.isArray(payload)) return payload;
+ if (Array.isArray(payload?.data)) return payload.data;
+ if (Array.isArray(payload?.items)) return payload.items;
+ if (Array.isArray(payload?.notifications)) return payload.notifications;
+ return [];
+}
 
 export const fetchNotifications = createAsyncThunk(
  'notifications/fetch',
  async (limit?: number) => {
- const response = await notificationsAPI.getNotifications(limit);
+ const response = await withTimeout(notificationsAPI.getNotifications(limit));
  return response.data;
  }
 );
@@ -43,7 +70,7 @@ export const markAsRead = createAsyncThunk(
 export const markAllAsRead = createAsyncThunk(
  'notifications/markAllAsRead',
  async (_, { dispatch }) => {
- await notificationsAPI.markAllAsRead();
+ await withTimeout(notificationsAPI.markAllAsRead());
  dispatch(fetchUnreadCount());
  }
 );
@@ -73,18 +100,31 @@ const notificationsSlice = createSlice({
  extraReducers: (builder) => {
  builder
  // Fetch notifications
+ .addCase(fetchNotifications.pending, (state) => {
+ state.isLoading = true;
+ state.error = null;
+ })
  .addCase(fetchNotifications.fulfilled, (state, action) => {
+ state.isLoading = false;
+ state.hasLoaded = true;
+ state.error = null;
  // De-duplicate by id (a notification must never be listed twice)
  const seen = new Set<string>();
- state.notifications = (Array.isArray(action.payload) ? action.payload : []).filter((n: Notification) => {
+ state.notifications = toNotificationList(action.payload).filter((n: Notification) => {
  if (!n?.id || seen.has(n.id)) return false;
  seen.add(n.id);
  return true;
  });
  })
+ .addCase(fetchNotifications.rejected, (state, action) => {
+ state.isLoading = false;
+ state.hasLoaded = true;
+ state.error = action.error?.message || 'Failed to load notifications';
+ })
  // Fetch unread count
  .addCase(fetchUnreadCount.fulfilled, (state, action) => {
- state.unreadCount = action.payload.count;
+ const count = Number(action.payload?.count);
+ if (Number.isFinite(count) && count >= 0) state.unreadCount = count;
  })
  // Mark as read
  .addCase(markAsRead.fulfilled, (state, action) => {
@@ -112,21 +152,9 @@ const notificationsSlice = createSlice({
  .addCase(markAllAsRead.rejected, (state) => {
  state.isLoading = false;
  // Optional: revert optimistic update if needed, but for"read all" it's usually fine to keep it
- })
- // Loading states — scope to notifications thunks only, otherwise EVERY thunk in the
- // whole app (login, CRM, search, ...) would flip this slice's isLoading flag.
- .addMatcher(
- (action) => action.type.startsWith('notifications/') && action.type.endsWith('/pending'),
- (state) => {
- state.isLoading = true;
- }
- )
- .addMatcher(
- (action) => action.type.startsWith('notifications/') && (action.type.endsWith('/fulfilled') || action.type.endsWith('/rejected')),
- (state) => {
- state.isLoading = false;
- }
- );
+ });
+ // No catch-all pending/fulfilled matchers here: the 30-second unread-count poll and single
+ // "mark as read" calls must not flip isLoading, or any screen reading it flickers / sticks.
  },
 });
 

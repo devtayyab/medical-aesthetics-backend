@@ -62,7 +62,7 @@ export const RepeatManagement: React.FC = () => {
  const users = Array.isArray(userRes.data) ? userRes.data : userRes.data.users || [];
  setCustomers(users.map((user: any) => ({
  value: user.id,
- label: `${user.firstName} ${user.lastName} (${user.email || 'No email'})`
+ label: [`${user.firstName || ''} ${user.lastName || ''}`.trim(), user.phone, user.email].filter(Boolean).join(' · ')
  })));
 
  // Fetch Clinics

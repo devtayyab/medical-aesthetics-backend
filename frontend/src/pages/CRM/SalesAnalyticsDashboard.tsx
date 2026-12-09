@@ -154,7 +154,7 @@ export const SalesAnalyticsDashboard = () => {
  <div className="p-6 space-y-6 animate-in fade-in bg-gray-50 min-h-screen">
  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
  <div>
- <h1 className="text-2xl font-black text-gray-900 tracking-tight">Sales Analytics & Performance</h1>
+ <h1 className="text-2xl font-black text-gray-900 tracking-tight">{isGreek ? 'Πίνακας πωλήσεων' : 'Sales Analytics & Performance'}</h1>
  <p className="text-sm text-gray-500 font-medium">Analyze bookings, tasks, and team conversions.</p>
  </div>
 

@@ -45,7 +45,7 @@ export const AppointmentCard: React.FC<AppointmentCardProps> = ({ appointment: a
         e.stopPropagation();
         onOpen(apt, e.currentTarget.getBoundingClientRect());
       }}
-      className="w-full flex items-center gap-1.5 px-2 rounded-md text-left overflow-hidden transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-400"
+      className="w-full min-w-0 flex items-center gap-1 px-1.5 rounded-md text-left overflow-hidden transition-shadow hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-400"
       style={{
         minHeight: 24,
         background: cfg.bg,

@@ -16,11 +16,32 @@ export const CALL_OUTCOMES: { value: CallOutcome; label: string; labelEl: string
   { value: 'wrong_number', label: 'Wrong Number', labelEl: 'Λάθος αριθμός' },
 ];
 
+/**
+ * Outcomes of a CONFIRMATION call (the automatic task of an existing appointment).
+ * There is no "Appointment Booked" here: the appointment already exists, and booking again
+ * would create a duplicate.
+ */
+export type ConfirmationOutcome = 'confirmed' | 'cancelled' | 'reschedule' | 'no_answer' | 'call_later';
+
+export const CONFIRMATION_OUTCOMES: { value: ConfirmationOutcome; label: string; labelEl: string }[] = [
+  { value: 'confirmed', label: 'Confirmed', labelEl: 'Επιβεβαιώθηκε' },
+  { value: 'cancelled', label: 'Cancelled', labelEl: 'Ακυρώθηκε' },
+  { value: 'reschedule', label: 'Wants to Reschedule', labelEl: 'Θέλει αλλαγή ώρας' },
+  { value: 'no_answer', label: 'No Answer', labelEl: 'Δεν απάντησε' },
+  { value: 'call_later', label: 'Call Back', labelEl: 'Επανάκληση' },
+];
+
+/** The automatic confirmation-call task of an appointment (not a sales call). */
+export const isConfirmationTask = (task: any): boolean =>
+  task?.actionType === 'confirmation_call_reminder' ||
+  task?.metadata?.automationRule === 'appointment_confirmation' ||
+  task?.metadata?.workflow === 'call_center_confirmation';
+
 /** Outcomes after which the SAME task stays open and moves to the next call date. */
 export const KEEP_TASK_OPEN_OUTCOMES: string[] = ['interested', 'call_later', 'no_answer'];
 
 export const outcomeLabel = (value?: string, greek = false): string => {
-  const found = CALL_OUTCOMES.find(o => o.value === value);
+  const found = [...CALL_OUTCOMES, ...CONFIRMATION_OUTCOMES].find(o => o.value === value);
   if (!found) return (value || '').replace(/_/g, ' ');
   return greek ? found.labelEl : found.label;
 };

@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between, In, DataSource, IsNull, Not, LessThan } from 'typeorm';
 import { Brackets } from 'typeorm';
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
-import { BUSINESS_TIMEZONE, formatDateTimeInTz, parseWallClockInTz } from '../../common/utils/timezone.util';
+import { BUSINESS_TIMEZONE, formatDateTimeInTz, parseTaskDateInput, parseWallClockInTz } from '../../common/utils/timezone.util';
 import { TASK_OWNER_ROLES } from './task-automation.service';
 import { importHubspotManualContacts, HubspotContactImportOptions } from './hubspot-contact-import';
 import { validate as isUuid } from 'uuid';
@@ -48,7 +48,7 @@ import { Task } from '../tasks/entities/task.entity';
 import { BookingsService } from '../bookings/bookings.service';
 import { HubspotService } from '../hubspot/hubspot.service';
 import { PlatformSettings } from '../admin/entities/platform-settings.entity';
-import { phoneMatchKey, phoneKeySql } from '../../common/utils/phone.util';
+import { phoneMatchKey, phoneKeySql, PHONE_MATCH_DIGITS } from '../../common/utils/phone.util';
 import { EmailSuppressionService } from '../notifications/services/email-suppression.service';
 
 /** Roles a lead, customer or CRM task may be assigned to. */
@@ -56,6 +56,29 @@ export const CRM_ASSIGNEE_ROLES = [UserRole.SALESPERSON, UserRole.MANAGER, UserR
 
 /** Business timezone for every human-readable date in CRM history entries. */
 const ATHENS_TZ = 'Europe/Athens';
+/** Call outcomes that end the calling: the contact's open call tasks are closed. */
+/**
+ * "Real" communication: a call in which the customer was actually reached. Every call is saved
+ * with status 'completed', so the outcome chosen by the salesperson decides: no answer, wrong
+ * number, voicemail and busy are NOT real. Real % = real calls / all calls of the salesperson.
+ */
+const NOT_REACHED_OUTCOMES = "'no_answer', 'wrong_number', 'voicemail', 'busy', 'missed'";
+const CALL_OUTCOME_SQL = "LOWER(COALESCE(NULLIF(log.metadata::jsonb ->> 'callOutcome', ''), NULLIF(log.metadata::jsonb ->> 'outcome', ''), ''))";
+const REAL_CALL_SQL = `(log.type = 'call' AND COALESCE(log.status::text, '') NOT IN ('missed', 'no_answer', 'voicemail') AND ${CALL_OUTCOME_SQL} NOT IN (${NOT_REACHED_OUTCOMES}))`;
+
+const FINAL_CALL_OUTCOMES = ['appointment_booked', 'wrong_number', 'not_interested'];
+/** Greek labels of call outcomes, as written into task history. */
+const CALL_OUTCOME_LABELS_EL: Record<string, string> = {
+  interested: 'Ενδιαφέρεται',
+  call_later: 'Επανάκληση',
+  no_answer: 'Δεν απάντησε',
+  not_interested: 'Δεν ενδιαφέρεται',
+  appointment_booked: 'Κλείστηκε ραντεβού',
+  wrong_number: 'Λάθος αριθμός',
+  confirmed: 'Επιβεβαιώθηκε',
+  cancelled: 'Ακυρώθηκε',
+  reschedule: 'Θέλει αλλαγή ώρας',
+};
 
 @Injectable()
 export class CrmService implements OnModuleInit {
@@ -462,6 +485,17 @@ export class CrmService implements OnModuleInit {
       }
     }
 
+    // A lead with a booked or completed visit never drops back to "Contacted" (screens that log a
+    // call after the booking used to overwrite "Appointment booked" this way).
+    if (
+      baseUpdates.status === LeadStatus.CONTACTED &&
+      [LeadStatus.APPOINTMENT_SCHEDULED, LeadStatus.CONVERTED].includes(lead.status as LeadStatus)
+    ) {
+      const linkedUser = await this.findLinkedClientUser(lead).catch(() => null);
+      const visits = linkedUser ? await this.countClientAppointments(linkedUser.id) : { completed: 0, active: 0 };
+      if (visits.active > 0 || visits.completed > 0) delete baseUpdates.status;
+    }
+
     // Lost/treatment details live in metadata; merge so form history is never dropped
     if (lostReason !== undefined || treatmentInterest !== undefined || baseUpdates.metadata) {
       baseUpdates.metadata = {
@@ -603,6 +637,8 @@ export class CrmService implements OnModuleInit {
     const qb = this.usersRepository
       .createQueryBuilder('u')
       .where('u.role = :role', { role: UserRole.CLIENT })
+      // Deleted (anonymised) accounts all share a dummy phone number: never match them
+      .andWhere(`u.email NOT LIKE '%@anonymized.local'`)
       .andWhere(`(${conditions.join(' OR ')})`, { email: cleanEmail, phoneKey });
     // Prefer the email match, then the oldest account
     if (cleanEmail) {
@@ -611,6 +647,51 @@ export class CrmService implements OnModuleInit {
       qb.orderBy('u.createdAt', 'ASC');
     }
     return qb.getOne();
+  }
+
+  /** True when no account at all (client or staff) uses this email. */
+  async isEmailFree(email: string): Promise<boolean> {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || isPlaceholderEmail(clean)) return false;
+    const count = await this.usersRepository
+      .createQueryBuilder('u')
+      .withDeleted()
+      .where('LOWER(u.email) = :email', { email: clean })
+      .getCount();
+    return count === 0;
+  }
+
+  /**
+   * A customer matched by mobile number who has no real email yet gets the first real email
+   * known for them (typed at booking, or on their CRM lead). An email already used by another
+   * account is never taken over; it is kept as profile.contactEmail so it is not lost.
+   * Returns the email that was stored, or null.
+   */
+  async backfillClientEmail(user: User | null | undefined, candidates: Array<string | null | undefined>): Promise<string | null> {
+    if (!user?.id || user.role !== UserRole.CLIENT) return null;
+    if (user.email && !isPlaceholderEmail(user.email)) return null;
+    const emails = [...new Set(
+      candidates
+        .map((e) => String(e || '').trim().toLowerCase())
+        .filter((e) => e && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && !isPlaceholderEmail(e)),
+    )];
+    for (const email of emails) {
+      try {
+        if (await this.isEmailFree(email)) {
+          await this.usersRepository.update(user.id, { email, isEmailVerified: false } as any);
+          user.email = email;
+          return email;
+        }
+      } catch (err: any) {
+        this.logger.warn(`Email backfill for user ${user.id} failed: ${err?.message || err}`);
+      }
+    }
+    if (emails.length > 0 && (user as any).profile?.contactEmail !== emails[0]) {
+      const profile = { ...((user as any).profile || {}), contactEmail: emails[0] };
+      await this.usersRepository.update(user.id, { profile } as any).catch(() => undefined);
+      (user as any).profile = profile;
+    }
+    return null;
   }
 
   /** The CRM card (lead) for an email or full phone number, newest submission first. */
@@ -1637,16 +1718,17 @@ export class CrmService implements OnModuleInit {
       if (Array.isArray(filters.status)) {
         qb.andWhere('lead.status IN (:...status)', { status: filters.status });
       } else if (filters.status === 'contacted' || filters.status === 'in_conversation' || filters.status === 'qualified') {
-        // One "Contacted" status (QA Y51 / NEW-12): legacy 'follow_up', 'qualified', 'in_conversation', 'appointment_scheduled' count as contacted
-        qb.andWhere("lead.status IN ('contacted', 'follow_up', 'qualified', 'in_conversation', 'appointment_scheduled')");
+        // One "Contacted" status (QA Y51 / NEW-12): legacy 'follow_up', 'qualified', 'in_conversation' count as contacted.
+        // "Appointment booked" is its own status and is NOT folded into contacted.
+        qb.andWhere("lead.status IN ('contacted', 'follow_up', 'qualified', 'in_conversation')");
       } else if (filters.status !== 'all') {
         qb.andWhere('lead.status = :status', { status: filters.status });
       }
     } else {
-      // If no status is specified (e.g. "All Leads" tab), hide converted/lost leads by default
-      // unless the user is performing a specific text search or exporting all data
+      // If no status is specified (e.g. "All Leads" tab), hide closed leads (converted, lost, wrong number)
+      // by default unless the user is performing a specific text search or exporting all data
       if (!filters.search && filters.isExport !== 'true' && filters.isExport !== true && filters.all !== 'true' && filters.all !== true) {
-        qb.andWhere("lead.status NOT IN ('converted', 'lost')");
+        qb.andWhere("lead.status NOT IN ('converted', 'lost', 'wrong_number')");
       }
     }
 
@@ -1832,7 +1914,9 @@ export class CrmService implements OnModuleInit {
     const rawStats = await qb
       .select('COUNT(lead.id)', 'total')
       .addSelect("COUNT(CASE WHEN lead.status = 'new' THEN 1 END)", 'newInquiries')
-      .addSelect("COUNT(CASE WHEN lead.status IN ('contacted', 'follow_up', 'qualified', 'in_conversation', 'appointment_scheduled') THEN 1 END)", 'contacted')
+      .addSelect("COUNT(CASE WHEN lead.status IN ('contacted', 'follow_up', 'qualified', 'in_conversation') THEN 1 END)", 'contacted')
+      .addSelect("COUNT(CASE WHEN lead.status = 'appointment_scheduled' THEN 1 END)", 'appointmentBooked')
+      .addSelect("COUNT(CASE WHEN lead.status = 'wrong_number' THEN 1 END)", 'wrongNumber')
       .addSelect("COUNT(CASE WHEN lead.status = 'converted' THEN 1 END)", 'converted')
       .addSelect("COUNT(CASE WHEN lead.status = 'lost' THEN 1 END)", 'lost')
       .getRawOne();
@@ -1841,6 +1925,8 @@ export class CrmService implements OnModuleInit {
       total: parseInt(rawStats?.total || '0', 10),
       newInquiries: parseInt(rawStats?.newInquiries || '0', 10),
       contacted: parseInt(rawStats?.contacted || '0', 10),
+      appointmentBooked: parseInt(rawStats?.appointmentBooked || '0', 10),
+      wrongNumber: parseInt(rawStats?.wrongNumber || '0', 10),
       converted: parseInt(rawStats?.converted || '0', 10),
       lost: parseInt(rawStats?.lost || '0', 10),
     };
@@ -2310,6 +2396,12 @@ export class CrmService implements OnModuleInit {
       }
     }
 
+    // No email typed in, but the matching CRM lead has one: keep it on the new account.
+    if (!data.email && existingLead?.email && !isPlaceholderEmail(existingLead.email)) {
+      const leadEmail = existingLead.email.trim().toLowerCase();
+      if (await this.isEmailFree(leadEmail)) data = { ...data, email: leadEmail };
+    }
+
     // Unusable random password: no automatic "Set your password" email is sent here.
     // Staff explicitly opts in via "Send Invitation to Customer" when booking.
     const newUser = this.usersRepository.create({
@@ -2384,13 +2476,18 @@ export class CrmService implements OnModuleInit {
       accountSetupPending: true,
       isBeautyDoctorsMember: isBdMember,
       passwordHash: password,
-      profile: isBdMember
-        ? { clinicPatientOf: clinicId ? [clinicId] : [] }
-        : {
-            clinicOwnClient: true,
-            ownerClinicIds: clinicId ? [clinicId] : [],
-            createdAsClinicClientAt: new Date().toISOString(),
-          },
+      // An email that already belongs to another account cannot be this account's login,
+      // but it is still the contact address staff typed in: keep it instead of losing it.
+      profile: {
+        ...(isBdMember
+          ? { clinicPatientOf: clinicId ? [clinicId] : [] }
+          : {
+              clinicOwnClient: true,
+              ownerClinicIds: clinicId ? [clinicId] : [],
+              createdAsClinicClientAt: new Date().toISOString(),
+            }),
+        ...(resolvedEmail && !emailFree ? { contactEmail: resolvedEmail } : {}),
+      },
     } as Partial<User>);
     const savedUser = await this.usersRepository.save(newUser);
 
@@ -2537,7 +2634,92 @@ export class CrmService implements OnModuleInit {
     // Emit event for notifications
     this.eventEmitter.emit('communication.logged', savedLog);
 
+    // A final call outcome closes the contact's open call tasks and sets the lead status,
+    // the same way from every screen (Tasks page, customer card, dialer).
+    const outcome = String((data.metadata as any)?.callOutcome || (data.metadata as any)?.outcome || '');
+    if (FINAL_CALL_OUTCOMES.includes(outcome)) {
+      await this.applyFinalCallOutcome({
+        outcome,
+        lead,
+        userId: resolved.type === 'customer' ? resolved.userId : null,
+        skipTaskId: (data.metadata as any)?.originalTaskId || null,
+        actorId: (data as any).salespersonId || null,
+      }).catch((err) => this.logger.warn(`[logCommunication] Could not apply call outcome "${outcome}": ${err?.message || err}`));
+    }
+
     return savedLog;
+  }
+
+  /**
+   * Call outcomes "Appointment Booked", "Wrong Number" and "Not Interested" end the calling:
+   * every open call task of the contact is completed, and "Wrong Number" becomes the lead status.
+   * Confirmation tasks of appointments are not touched (they follow their appointment).
+   */
+  private async applyFinalCallOutcome(input: {
+    outcome: string;
+    lead?: Lead | null;
+    userId?: string | null;
+    skipTaskId?: string | null;
+    actorId?: string | null;
+  }): Promise<void> {
+    const { outcome, skipTaskId, actorId } = input;
+    let lead = input.lead || null;
+    let userId = input.userId || null;
+
+    // Lead and client account of the same person: tasks may hang on either
+    if (lead && !userId) {
+      userId = (await this.findLinkedClientUser(lead).catch(() => null))?.id || null;
+    } else if (!lead && userId) {
+      lead = await this.leadsRepository
+        .createQueryBuilder('lead')
+        .where(`(lead.metadata::jsonb->>'convertedToUserId' = :uid OR lead.metadata::jsonb->>'convertedToCustomerId' = :uid)`, { uid: userId })
+        .andWhere('lead.status <> :merged', { merged: LeadStatus.Merged })
+        .orderBy('lead.createdAt', 'DESC')
+        .getOne()
+        .catch(() => null);
+    }
+
+    const record = userId
+      ? await this.customerRecordsRepository.findOne({ where: { customerId: userId }, select: ['id'] })
+      : null;
+    const customerIds = [record?.id, userId].filter(Boolean) as string[];
+
+    if (customerIds.length || lead) {
+      const qb = this.crmActionsRepository
+        .createQueryBuilder('action')
+        .where("action.status IN ('pending', 'in_progress')")
+        .andWhere("action.actionType IN ('call', 'follow_up_call', 'mobile_message')")
+        .andWhere("COALESCE(action.metadata->>'automationRule', '') <> 'appointment_confirmation'")
+        .andWhere(new Brackets((w) => {
+          w.where('1 = 0');
+          if (customerIds.length) w.orWhere('action.customerId IN (:...customerIds)', { customerIds });
+          if (lead) w.orWhere('action.relatedLeadId = :leadId', { leadId: lead.id });
+        }));
+      if (skipTaskId && isUuid(skipTaskId)) qb.andWhere('action.id <> :skipTaskId', { skipTaskId });
+      const openTasks = await qb.getMany();
+      for (const task of openTasks) {
+        await this.crmActionsRepository.update(task.id, {
+          status: 'completed',
+          completedAt: new Date(),
+          metadata: { ...(task.metadata || {}), callOutcome: outcome, closedBy: 'system', closedReason: `call_outcome_${outcome}` },
+        } as any);
+        this.emitCrmAudit('TASK_COMPLETE', 'tasks', task.id, actorId, { status: task.status }, { status: 'completed', outcome }, {
+          leadId: task.relatedLeadId ?? null,
+          customerId: task.customerId ?? null,
+          title: task.title,
+        });
+      }
+    }
+
+    if (outcome === 'wrong_number' && lead && lead.status !== LeadStatus.WRONG_NUMBER && lead.status !== LeadStatus.CONVERTED) {
+      const oldStatus = lead.status;
+      await this.leadsRepository.update(lead.id, { status: LeadStatus.WRONG_NUMBER } as any);
+      this.leadStatsCache = null;
+      this.eventEmitter.emit('lead.status.changed', { lead, oldStatus, newStatus: LeadStatus.WRONG_NUMBER });
+      this.emitCrmAudit('LEAD_STATUS_CHANGE', 'leads', lead.id, actorId, { status: oldStatus ?? null }, { status: LeadStatus.WRONG_NUMBER }, {
+        leadName: `${lead.firstName || ''} ${lead.lastName || ''}`.trim(),
+      });
+    }
   }
 
   async getCommunicationHistory(
@@ -2713,15 +2895,7 @@ export class CrmService implements OnModuleInit {
   }
 
   private normalizeTaskDate(val: any): Date | undefined {
-    if (!val) return undefined;
-    if (val instanceof Date) return isNaN(val.getTime()) ? undefined : val;
-    const s = String(val).trim();
-    if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
-      const parsed = parseWallClockInTz(s, null, BUSINESS_TIMEZONE);
-      if (parsed) return parsed;
-    }
-    const d = new Date(s);
-    return isNaN(d.getTime()) ? undefined : d;
+    return parseTaskDateInput(val);
   }
 
   async createAction(data: Partial<CrmAction>, actorId?: string): Promise<CrmAction> {
@@ -2960,6 +3134,24 @@ export class CrmService implements OnModuleInit {
     return savedAction;
   }
 
+  /** Name of the customer or lead a task belongs to ('' when unknown). */
+  private async taskContactName(action: CrmAction): Promise<string> {
+    const full = (p?: { firstName?: string; lastName?: string } | null) =>
+      `${p?.firstName || ''} ${p?.lastName || ''}`.trim();
+    if (action.customerId) {
+      const record = await this.customerRecordsRepository.findOne({ where: { id: action.customerId }, relations: ['customer'] });
+      const name = full(record?.customer);
+      if (name) return name;
+      const user = await this.usersRepository.findOne({ where: { id: action.customerId } });
+      if (full(user)) return full(user);
+    }
+    if (action.relatedLeadId) {
+      const lead = await this.leadsRepository.findOne({ where: { id: action.relatedLeadId } });
+      if (full(lead)) return full(lead);
+    }
+    return '';
+  }
+
   async updateAction(id: string, updateData: Partial<CrmAction> & { callNote?: any }, actorId?: string): Promise<CrmAction> {
     if (updateData.dueDate) updateData.dueDate = this.normalizeTaskDate(updateData.dueDate);
     if (updateData.reminderDate) updateData.reminderDate = this.normalizeTaskDate(updateData.reminderDate);
@@ -3035,6 +3227,11 @@ export class CrmService implements OnModuleInit {
     if (updateData.metadata) {
       updateData.metadata = { ...(action.metadata || {}), ...updateData.metadata };
     }
+    // A task someone reassigned by hand stays with that person: the automatic confirmation
+    // sync must not pull it back to the appointment's representative
+    if (isReassigned) {
+      updateData.metadata = { ...(updateData.metadata || action.metadata || {}), manualOwner: true };
+    }
 
     // A moved task needs a fresh reminder
     const dueChanged = updateData.dueDate && new Date(updateData.dueDate).getTime() !== new Date(action.dueDate || 0).getTime();
@@ -3061,12 +3258,22 @@ export class CrmService implements OnModuleInit {
 
       const line = [
         `[${formatDateTimeInTz(at, BUSINESS_TIMEZONE)}]`,
-        entry.outcome ? `${String(entry.outcome).replace(/_/g, ' ')}:` : '',
+        entry.outcome ? `${CALL_OUTCOME_LABELS_EL[String(entry.outcome)] || String(entry.outcome).replace(/_/g, ' ')}:` : '',
         entry.note,
-        entry.nextGoal ? `(Next: ${entry.nextGoal})` : '',
+        entry.nextGoal ? `(Επόμενο: ${entry.nextGoal})` : '',
       ].filter(Boolean).join(' ');
       const baseDescription = updateData.description !== undefined ? updateData.description : action.description;
       updateData.description = baseDescription ? `${baseDescription}\n${line}` : line;
+
+      // The title typed for the next call becomes the task title, with the customer's name.
+      // Only while the task stays open, and never for the automatic confirmation task.
+      const staysOpen = !['completed', 'cancelled'].includes(String(updateData.status ?? action.status));
+      const isConfirmation = action.actionType === 'confirmation_call_reminder' || action.metadata?.automationRule === 'appointment_confirmation';
+      if (entry.nextGoal && staysOpen && !isConfirmation && updateData.title === undefined) {
+        const contactName = await this.taskContactName(action);
+        const alreadyNamed = contactName && entry.nextGoal.toLowerCase().includes(contactName.toLowerCase());
+        updateData.title = contactName && !alreadyNamed ? `${entry.nextGoal} - ${contactName}` : entry.nextGoal;
+      }
     }
 
     const wasCompleted = action.status === 'completed';
@@ -3077,7 +3284,7 @@ export class CrmService implements OnModuleInit {
 
       // AUTO-CONFIRMATION FLOW: If this task was for an appointment confirmation, confirm the appointment
       // (not when the call ended negatively, e.g. not interested / wrong number)
-      const negativeOutcome = ['not_interested', 'wrong_number', 'no_answer', 'call_later'].includes(requestOutcome);
+      const negativeOutcome = ['not_interested', 'wrong_number', 'no_answer', 'call_later', 'cancelled', 'reschedule'].includes(requestOutcome);
       if (action.metadata?.appointmentId && action.metadata?.workflow === 'call_center_confirmation' && !negativeOutcome) {
         try {
           const appointmentId = action.metadata.appointmentId;
@@ -3109,12 +3316,12 @@ export class CrmService implements OnModuleInit {
 
     if (isReassigned) {
       try {
-        const due = saved.dueDate ? ` - due ${athensDateTime(saved.dueDate)}` : '';
+        const due = saved.dueDate ? ` · Λήξη ${athensDateTime(saved.dueDate)}` : '';
         await this.notificationsService.create(
           saved.salespersonId,
           NotificationType.PUSH,
-          'Task assigned to you',
-          `Task assigned to you: ${saved.title}${due}`,
+          'Σας ανατέθηκε εργασία',
+          `Σας ανατέθηκε η εργασία: ${saved.title}${due}`,
           { actionId: saved.id, trigger: 'TASK_OPEN' },
         );
       } catch (e) {
@@ -3295,7 +3502,14 @@ export class CrmService implements OnModuleInit {
         }), { q: `%${String(filters.search).trim()}%` });
       }
 
-      if (filters?.dateRange && filters.dateRange !== 'all') {
+      if (filters?.dateRange === 'today_overdue') {
+        // Default view of the Tasks page: everything open that is already late, plus today's tasks
+        const today = this.taskDateRange('today') as { start: Date; end: Date };
+        qb.andWhere(
+          "((action.status IN ('pending', 'in_progress') AND action.dueDate < CURRENT_TIMESTAMP) OR (action.dueDate >= :rangeStart AND action.dueDate < :rangeEnd))",
+          { rangeStart: today.start, rangeEnd: today.end },
+        );
+      } else if (filters?.dateRange && filters.dateRange !== 'all') {
         const range = this.taskDateRange(filters.dateRange);
         if (range === 'overdue') {
           qb.andWhere("action.status IN ('pending', 'in_progress') AND action.dueDate < CURRENT_TIMESTAMP");
@@ -4101,7 +4315,7 @@ export class CrmService implements OnModuleInit {
   async getManagerAgentKpis(dateRange?: { startDate: Date; endDate: Date }): Promise<any> {
     // 0. Fetch all salespersons to ensure we include those with 0 activity
     const salespersons = await this.usersRepository.find({
-      where: { role: UserRole.SALESPERSON },
+      where: { role: UserRole.SALESPERSON, isActive: true },
       select: ['id', 'firstName', 'lastName']
     });
 
@@ -4133,8 +4347,8 @@ export class CrmService implements OnModuleInit {
       .select('log.salespersonId', 'agentId')
       .addSelect('COUNT(log.id)', 'totalCommunications')
       .addSelect("COUNT(CASE WHEN log.type = 'call' THEN 1 END)", 'totalCalls')
-      .addSelect("COUNT(CASE WHEN log.type = 'call' AND log.status = 'completed' THEN 1 END)", 'answeredCalls')
-      .addSelect("COUNT(CASE WHEN log.type = 'call' AND log.status = 'missed' THEN 1 END)", 'missedCalls')
+      .addSelect(`COUNT(CASE WHEN ${REAL_CALL_SQL} THEN 1 END)`, 'answeredCalls')
+      .addSelect(`COUNT(CASE WHEN log.type = 'call' AND NOT ${REAL_CALL_SQL} THEN 1 END)`, 'missedCalls')
       .addSelect("SUM(CASE WHEN log.type = 'call' THEN COALESCE(log.durationSeconds, 0) ELSE 0 END)", 'totalDuration')
       .where('log.salespersonId IS NOT NULL')
       .groupBy('log.salespersonId');
@@ -4269,6 +4483,8 @@ export class CrmService implements OnModuleInit {
       .addSelect('COUNT(lead.id)', 'totalLeads')
       .addSelect("COUNT(CASE WHEN lead.status = 'converted' THEN 1 END)", 'convertedLeads')
       .where('lead.assignedSalesId IS NOT NULL')
+      // Contacts brought in by a bulk import (HubSpot, CSV) are not leads the salesperson received
+      .andWhere("COALESCE(lead.metadata::jsonb ->> 'importSource', '') = ''")
       .groupBy('lead.assignedSalesId');
 
     if (dateRange) {
@@ -4304,6 +4520,48 @@ export class CrmService implements OnModuleInit {
     }
 
     return Array.from(agentMap.values()).sort((a, b) => b.totalRevenue - a.totalRevenue);
+  }
+
+  /**
+   * Platform-wide appointment totals for the Overview cards. Counts every BeautyDoctors
+   * appointment in the period, whether or not the customer has an assigned salesperson
+   * (the per-agent rows only cover customers that have one). A clinic's own patients are
+   * reported separately and deleted appointments never count.
+   */
+  async getManagerPlatformTotals(dateRange?: { startDate: Date; endDate: Date }): Promise<{
+    totalAppointments: number;
+    completedAppointments: number;
+    noShows: number;
+    cancellations: number;
+    clinicOwnAppointments: number;
+    activeSalespeople: number;
+  }> {
+    // Ours = not booked by the clinic for its own patient, OR the mobile number matched an
+    // existing BeautyDoctors customer (isBeautyDoctorsClient), whoever typed the booking in.
+    const OURS = `(apt.isBeautyDoctorsClient = true OR COALESCE(apt.appointmentSource, '') <> 'clinic_own')`;
+    let q = this.appointmentsRepository
+      .createQueryBuilder('apt')
+      .select(`COUNT(CASE WHEN ${OURS} THEN 1 END)`, 'total')
+      .addSelect(`COUNT(CASE WHEN ${OURS} AND apt.status IN ('${AppointmentStatus.COMPLETED}', '${AppointmentStatus.EXECUTED}') THEN 1 END)`, 'completed')
+      .addSelect(`COUNT(CASE WHEN ${OURS} AND apt.status = '${AppointmentStatus.NO_SHOW}' THEN 1 END)`, 'noShows')
+      .addSelect(`COUNT(CASE WHEN ${OURS} AND apt.status = '${AppointmentStatus.CANCELLED}' THEN 1 END)`, 'cancellations')
+      .addSelect(`COUNT(CASE WHEN NOT (${OURS}) THEN 1 END)`, 'clinicOwn')
+      .where(`apt.status <> '${AppointmentStatus.DELETED}'`);
+    if (dateRange) {
+      q = q.andWhere('apt.startTime BETWEEN :startDate AND :endDate', dateRange);
+    }
+    const row = await q.getRawOne();
+    const activeSalespeople = await this.usersRepository.count({
+      where: { role: UserRole.SALESPERSON, isActive: true },
+    });
+    return {
+      totalAppointments: parseInt(row?.total, 10) || 0,
+      completedAppointments: parseInt(row?.completed, 10) || 0,
+      noShows: parseInt(row?.noShows, 10) || 0,
+      cancellations: parseInt(row?.cancellations, 10) || 0,
+      clinicOwnAppointments: parseInt(row?.clinicOwn, 10) || 0,
+      activeSalespeople,
+    };
   }
 
   async getServiceStats(dateRange?: { startDate: Date; endDate: Date }): Promise<any[]> {
@@ -4911,7 +5169,8 @@ export class CrmService implements OnModuleInit {
       .select('log.salespersonId', 'agentId')
       .addSelect("CONCAT(agent.firstName, ' ', agent.lastName)", 'agentName')
       .addSelect('COUNT(log.id)', 'totalContacts')
-      .addSelect("COUNT(CASE WHEN log.type = 'call' AND (log.status NOT IN ('missed', 'no_answer', 'voicemail') OR (log.metadata->>'callOutcome') = 'answered') THEN 1 END)", 'realCommunications')
+      .addSelect("COUNT(CASE WHEN log.type = 'call' THEN 1 END)", 'totalCalls')
+      .addSelect(`COUNT(CASE WHEN ${REAL_CALL_SQL} THEN 1 END)`, 'realCommunications')
       .where('log.salespersonId IS NOT NULL');
 
     if (dateRange) {
@@ -4925,7 +5184,11 @@ export class CrmService implements OnModuleInit {
       agentId: row.agentId,
       agentName: row.agentName,
       totalContacts: parseInt(row.totalContacts) || 0,
-      realCommunications: parseInt(row.realCommunications) || 0
+      totalCalls: parseInt(row.totalCalls) || 0,
+      realCommunications: parseInt(row.realCommunications) || 0,
+      realPercentage: (parseInt(row.totalCalls) || 0) > 0
+        ? Math.round(((parseInt(row.realCommunications) || 0) / parseInt(row.totalCalls)) * 1000) / 10
+        : 0,
     }));
   }
 
@@ -5369,73 +5632,117 @@ export class CrmService implements OnModuleInit {
     return Array.from(merged.values()).sort((a, b) => b.totalRevenue - a.totalRevenue || b.totalAppointments - a.totalAppointments);
   }
 
+  /**
+   * Advertising performance per channel and campaign, built from the leads themselves
+   * (source + ad / form name) and the appointments of the customers those leads became.
+   * A lead is tied to its customer by the id stored when it converted, else by mobile number.
+   * Bulk-imported contacts are not advertising leads and are left out. Ad spend is only known
+   * when it has been entered in ad_spend_logs; otherwise it is 0.
+   */
   async getAdvertisementStats(dateRange?: { startDate: Date; endDate: Date }) {
-    // Use raw query since AdSpendLog entity might not be registered
-    let sql = `
-      SELECT 
-        campaign.id as "adId",
-        COALESCE(campaign.channel, campaign.platform) as "channel",
-        campaign.name as "campaignName",
-        COALESCE(SUM("ad_spend_logs"."amount"), 0) as "spent",
-        COALESCE(CONCAT(agent."firstName", ' ', agent."lastName"), 'Unassigned') as "agentBudgetOwner"
-      FROM "ad_spend_logs"
-      LEFT JOIN "ad_campaigns" "campaign" ON "campaign"."id" = "ad_spend_logs"."campaignId"
-      LEFT JOIN "users" "agent" ON "agent"."id" = "campaign"."ownerAgentId"
-      WHERE "campaign"."id" IS NOT NULL
+    const params: any[] = [];
+    let leadDateFilter = '';
+    if (dateRange) {
+      params.push(dateRange.startDate, dateRange.endDate);
+      leadDateFilter = 'AND l."createdAt" BETWEEN $1 AND $2';
+    }
+    const userKey = phoneKeySql('u.phone');
+    const leadKey = phoneKeySql('l.phone');
+    const sql = `
+      WITH user_keys AS (
+        SELECT ${userKey} AS k, MIN(u.id::text) AS "userId"
+        FROM users u
+        WHERE u.role = 'client' AND length(${userKey}) = ${PHONE_MATCH_DIGITS}
+        GROUP BY 1
+      ),
+      lead_base AS (
+        SELECT
+          l.id,
+          COALESCE(NULLIF(TRIM(l.source), ''), 'unknown') AS channel,
+          COALESCE(
+            NULLIF(TRIM(l."facebookAdName"), ''),
+            NULLIF(TRIM(l."lastMetaFormName"), ''),
+            NULLIF(TRIM(l.metadata::jsonb ->> 'campaignName'), ''),
+            '-'
+          ) AS campaign,
+          l."createdAt" AS "createdAt",
+          COALESCE(NULLIF(l.metadata::jsonb ->> 'convertedToUserId', ''), uk."userId") AS "userId"
+        FROM leads l
+        LEFT JOIN user_keys uk ON uk.k = ${leadKey}
+        WHERE l."deletedAt" IS NULL
+          AND COALESCE(l.metadata::jsonb ->> 'importSource', '') = ''
+          ${leadDateFilter}
+      ),
+      lead_counts AS (
+        SELECT channel, campaign, COUNT(*) AS leads
+        FROM lead_base GROUP BY channel, campaign
+      ),
+      lead_apts AS (
+        SELECT DISTINCT lb.channel, lb.campaign, apt.id, apt.status, COALESCE(apt."amountPaid", 0) AS paid
+        FROM lead_base lb
+        JOIN appointments apt ON apt."clientId"::text = lb."userId"
+        WHERE apt.status <> 'DELETED' AND apt."startTime" >= lb."createdAt"
+      ),
+      apt_counts AS (
+        SELECT
+          channel, campaign,
+          COUNT(*) AS appointments,
+          COUNT(CASE WHEN status IN ('COMPLETED', 'EXECUTED') THEN 1 END) AS "patientsCame",
+          COUNT(CASE WHEN status = 'CANCELLED' THEN 1 END) AS cancelled,
+          COUNT(CASE WHEN status = 'NO_SHOW' THEN 1 END) AS "noShows",
+          COALESCE(SUM(CASE WHEN status <> 'CANCELLED' THEN paid ELSE 0 END), 0) AS revenue
+        FROM lead_apts
+        GROUP BY channel, campaign
+      )
+      SELECT
+        lc.channel, lc.campaign, lc.leads,
+        COALESCE(ac.appointments, 0) AS appointments,
+        COALESCE(ac."patientsCame", 0) AS "patientsCame",
+        COALESCE(ac.cancelled, 0) AS cancelled,
+        COALESCE(ac."noShows", 0) AS "noShows",
+        COALESCE(ac.revenue, 0) AS revenue
+      FROM lead_counts lc
+      LEFT JOIN apt_counts ac ON ac.channel = lc.channel AND ac.campaign = lc.campaign
+      ORDER BY lc.leads DESC
     `;
 
-    const params: any[] = [];
-
-    if (dateRange) {
-      sql += ` AND "ad_spend_logs"."date" BETWEEN $1 AND $2`;
-      params.push(dateRange.startDate, dateRange.endDate);
-    }
-
-    sql += ` GROUP BY "campaign"."id", "campaign"."channel", "campaign"."platform", "campaign"."name", "agent"."firstName", "agent"."lastName"`;
-
     try {
-      const adResults = await this.usersRepository.query(sql, params);
+      const rows: any[] = await this.usersRepository.query(sql, params);
 
+      // Ad spend, when someone has entered it (per campaign name); no rows means 0.
+      const spendByCampaign = new Map<string, number>();
+      try {
+        const spendRows: any[] = await this.usersRepository.query(
+          `SELECT c.name AS name, COALESCE(SUM(s.amount), 0) AS spent
+           FROM ad_spend_logs s JOIN ad_campaigns c ON c.id = s."campaignId"
+           ${dateRange ? 'WHERE s."date" BETWEEN $1 AND $2' : ''}
+           GROUP BY c.name`,
+          params,
+        );
+        for (const r of spendRows) spendByCampaign.set(String(r.name || '').trim().toLowerCase(), parseFloat(r.spent) || 0);
+      } catch {
+        // No spend data recorded
+      }
 
-      console.log(adResults);
-
-      // Now get appointment attribution for each campaign
-      const results = await Promise.all(
-        adResults.map(async (row) => {
-          // Get appointments attributed to this campaign
-          const aptQuery = this.appointmentsRepository
-            .createQueryBuilder('apt')
-            .leftJoin('apt.client', 'client')
-            .leftJoin('customer_records', 'cr', 'cr.customerId = client.id')
-            .leftJoin('ad_attributions', 'aa', 'aa.customerRecordId = cr.id')
-            .select('COUNT(apt.id)', 'patientsCame')
-            .addSelect("COUNT(CASE WHEN apt.status = 'CANCELLED' THEN 1 END)", 'cancelled')
-            .addSelect('COALESCE(SUM(apt.totalAmount), 0)', 'totalRevenue')
-            .where('aa.adCampaignId = :campaignId', { campaignId: row.adId });
-
-          if (dateRange) {
-            aptQuery.andWhere('apt.startTime BETWEEN :startDate AND :endDate', dateRange);
-          }
-
-          const aptResults = await aptQuery.getRawOne();
-
-          return {
-            adId: row.adId,
-            channel: row.channel || 'Unknown',
-            campaignName: row.campaignName || 'Unknown Campaign',
-            spent: parseFloat(row.spent) || 0,
-            patientsCame: parseInt(aptResults?.patientsCame) || 0,
-            cancelled: parseInt(aptResults?.cancelled) || 0,
-            totalRevenue: parseFloat(aptResults?.totalRevenue) || 0,
-            agentBudgetOwner: row.agentBudgetOwner || 'Unassigned'
-          };
-        })
-      );
-
-      return results;
-
+      return rows.map((r) => {
+        const leads = parseInt(r.leads, 10) || 0;
+        const appointments = parseInt(r.appointments, 10) || 0;
+        return {
+          adId: `${r.channel}|${r.campaign}`,
+          channel: r.channel,
+          campaignName: r.campaign,
+          leads,
+          appointments,
+          patientsCame: parseInt(r.patientsCame, 10) || 0,
+          cancelled: parseInt(r.cancelled, 10) || 0,
+          noShows: parseInt(r.noShows, 10) || 0,
+          totalRevenue: parseFloat(r.revenue) || 0,
+          spent: spendByCampaign.get(String(r.campaign || '').trim().toLowerCase()) || 0,
+          bookingRate: leads > 0 ? Math.round((appointments / leads) * 1000) / 10 : 0,
+        };
+      });
     } catch (error) {
-      console.error('Error fetching ad stats:', error);
+      this.logger.error(`Error fetching ad stats: ${error?.message || error}`);
       return [];
     }
   }

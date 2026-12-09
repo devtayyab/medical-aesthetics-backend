@@ -1,4 +1,5 @@
 import { confirmDialog } from '@/components/molecules/ConfirmDialog';
+import { leadStatusLabel } from '@/constants/leadStatus';
 import React, { useEffect, useState } from"react";
 import { useDispatch, useSelector } from"react-redux";
 import {
@@ -8,7 +9,7 @@ import {
  MoreHorizontal, Trash2, PhoneCall,
  Activity, CheckCircle, Repeat, Bell,
  ClipboardCheck, ShieldCheck, MessageSquare, MessageCircle,
- ChevronDown, ArrowLeft, UserPlus, DollarSign, CalendarDays, Briefcase, Lock
+ ChevronDown, ArrowLeft, UserPlus, DollarSign, CalendarDays, Briefcase, Lock, Edit2
 } from"lucide-react";
 import { Button } from"@/components/atoms/Button/Button";
 import { Card, CardContent, CardHeader, CardTitle } from"@/components/molecules/Card/Card";
@@ -53,6 +54,7 @@ import { updateAppointmentStatus, completeAppointment } from"@/store/slices/book
 import { ActionForm } from '@/components/organisms/ActionForm/ActionForm';
 import { StaffDiary } from '@/components/organisms/StaffDiary/StaffDiary';
 import api from '@/services/api';
+import { useLanguage } from '@/hooks/useLanguage';
 
 interface OneCustomerDetailProps {
  SelectedCustomer?: Customer | Lead;
@@ -236,6 +238,8 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  const crmState = useSelector((state: RootState) => state.crm);
  const { customerRecord, leads } = crmState;
  const { user } = useSelector((state: RootState) => state.auth as AuthState);
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
 
  // Dynamic derivation of the customer object
  // Priority: Updated Prop from Redux > Prop > Nested User in Record > The Record itself
@@ -297,6 +301,16 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
 
  const isConverted = customer?.status === 'converted' || (customer as any)?.role === 'customer' || (customer as any)?.role === 'client';
  const summary = customerRecord as CustomerSummary | null;
+ // Status shown on the profile follows the appointments: a completed visit means "Converted",
+ // a booked (pending / confirmed) appointment means "Appointment booked".
+ const profileStatus = (() => {
+  const base = String(derivedStatus || 'new').toLowerCase();
+  if (['lost', 'wrong_number', 'merged'].includes(base)) return base;
+  const statuses = (summary?.appointments || []).map((a: any) => String(a.status || '').toUpperCase());
+  if (base === 'converted' || statuses.some(st => st === 'COMPLETED' || st === 'EXECUTED')) return 'converted';
+  if (statuses.some(st => ['PENDING', 'PENDING_PAYMENT', 'CONFIRMED', 'ARRIVED', 'IN_PROGRESS'].includes(st))) return 'appointment_scheduled';
+  return base;
+ })();
  const pendingTask = summary?.actions?.find(a => a.status === 'pending');
  const openCallTask = [...(summary?.actions || [])]
  .filter(a => (a.status === 'pending' || a.status === 'in_progress') && a.actionType !== 'confirmation_call_reminder')
@@ -371,6 +385,18 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  });
  }
  }, [customer, isEditingCore]);
+
+ // Opens the "About this contact" fields for editing (profile "Edit" button and the card's own Edit link).
+ const startEditCore = () => {
+ setEditedProperties({
+ firstName: customer.firstName,
+ lastName: customer.lastName,
+ phone: customer.phone,
+ email: customer.email || '',
+ metadata: { ...customer.metadata }
+ });
+ setIsEditingCore(true);
+ };
 
  const handleSaveCoreProperties = async () => {
  try {
@@ -778,7 +804,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  customerId: customer.id,
  salespersonId: ownerId || undefined,
  actionType: (autoTask?.type || 'call') as any,
- title: autoTask?.title || 'Επόμενη κλήση',
+ title: [autoTask?.title?.trim() || 'Επόμενη κλήση', fullName].filter(Boolean).join(' - '),
  description: finalNotes,
  status: 'pending',
  dueDate: nextCall.toISOString(),
@@ -790,7 +816,10 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  },
  } as any)).unwrap();
  }
- } else if (interactionOutcome === 'appointment_booked' && openCallTask) {
+ } else if (openCallTask) {
+ // Appointment booked / not interested / wrong number: the call task closes.
+ // (The server closes the contact's other open call tasks and sets the lead status:
+ // "Appointment booked" on booking, "Wrong number" on a wrong number.)
  await dispatch(updateAction({
  id: openCallTask.id,
  updates: {
@@ -799,23 +828,6 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  callNote,
  } as any
  })).unwrap();
- } else if (openCallTask) {
- // Not interested / wrong number: open tasks are NOT closed automatically
- await dispatch(updateAction({
- id: openCallTask.id,
- updates: { callNote } as any
- })).unwrap();
- toast('Η επαφή έχει ανοιχτές εργασίες. Κλείστε τις χειροκίνητα αν δεν χρειάζονται.', { icon: '⚠️' });
- }
-
- // If appointment booked tagging, ensure logic
- if (interactionOutcome === 'appointment_booked' && !isConverted) {
- try {
- // Booking => "contacted" until a completed visit converts the lead
- await dispatch(updateLead({ id: customer.id, updates: { status: 'contacted' as any } })).unwrap();
- } catch (updateErr) {
- console.warn("Lead update skipped (maybe already converted):", updateErr);
- }
  }
 
  resetWorkflow();
@@ -904,9 +916,9 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <div className="space-y-0.5">
  <span className="flex items-center gap-2 text-slate-700 font-bold text-base tracking-tight">
  <Activity className="w-4 h-4 text-blue-500" />
- Log Interaction
+ {t('Καταγραφή επικοινωνίας', 'Log Interaction')}
  </span>
- <p className="text-[10px] font-medium text-slate-400 block">Record customer communication</p>
+ <p className="text-[10px] font-medium text-slate-400 block">{t('Καταγράψτε την επικοινωνία με τον πελάτη', 'Record customer communication')}</p>
  </div>
  {workflowStep > 1 && (
  <Button
@@ -915,7 +927,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  onClick={resetWorkflow}
  className="bg-slate-100 hover:bg-slate-200 text-slate-500 rounded-md px-3 h-8 font-bold transition-all text-[10px]"
  >
- <X className="w-3 h-3 mr-1.5" /> Reset
+ <X className="w-3 h-3 mr-1.5" /> {t('Επαναφορά', 'Reset')}
  </Button>
  )}
  </CardTitle>
@@ -934,7 +946,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  </div>
  <span className={`text-[10px] font-bold transition-all duration-500 ${step === workflowStep ? 'text-slate-900' : 'text-slate-300'
  }`}>
- {['Start', 'Result', 'Focus', 'Done'][step - 1]}
+ {(isGreek ? ['Έναρξη', 'Αποτέλεσμα', 'Ενδιαφέρον', 'Τέλος'] : ['Start', 'Result', 'Focus', 'Done'])[step - 1]}
  </span>
  </div>
  ))}
@@ -954,8 +966,8 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <PhoneCall className="w-4 h-4" />
  </div>
  <div className="text-center">
- <span className="font-bold text-slate-700 text-xs block">Start Interaction (Call)</span>
- <span className="text-[10px] text-slate-400 font-medium">Open dialer with confirmation</span>
+ <span className="font-bold text-slate-700 text-xs block">{t('Έναρξη επικοινωνίας (Κλήση)', 'Start Interaction (Call)')}</span>
+ <span className="text-[10px] text-slate-400 font-medium">{t('Άνοιγμα τηλεφωνικής κλήσης με επιβεβαίωση', 'Open dialer with confirmation')}</span>
  </div>
  </button>
  <button
@@ -971,8 +983,8 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <ClipboardCheck className="w-4 h-4" />
  </div>
  <div className="text-center">
- <span className="font-bold text-slate-700 text-xs block">Skip to Result</span>
- <span className="text-[10px] text-slate-400 font-medium">Log outcome without calling</span>
+ <span className="font-bold text-slate-700 text-xs block">{t('Απευθείας στο αποτέλεσμα', 'Skip to Result')}</span>
+ <span className="text-[10px] text-slate-400 font-medium">{t('Καταγραφή αποτελέσματος χωρίς κλήση', 'Log outcome without calling')}</span>
  </div>
  </button>
  </div>
@@ -1024,7 +1036,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  onClick={proceedFromStep2}
  disabled={!interactionOutcome}
  >
- Next Step <ArrowRight className="w-4 h-4 ml-2" />
+ {t('Επόμενο βήμα', 'Next Step')} <ArrowRight className="w-4 h-4 ml-2" />
  </Button>
  </div>
  )}
@@ -1075,7 +1087,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  </div>
  </div>
  <Button className="w-full h-11 bg-slate-900 text-white hover:bg-black rounded-lg font-bold text-sm transition-all shadow-md" onClick={() => setWorkflowStep(4)}>
- Next Step <ArrowRight className="w-4 h-4 ml-2" />
+ {t('Επόμενο βήμα', 'Next Step')} <ArrowRight className="w-4 h-4 ml-2" />
  </Button>
  </div>
  )}
@@ -1110,9 +1122,8 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <Button
  onClick={async () => {
  if (!wrongNumberRemakes) { toast.error("Reason required."); return; }
- // Lost with the reason saved; open tasks stay open (warning only)
- const lostRes: any = await dispatch(updateLead({ id: customer.id, updates: { status: 'lost', lostReason: wrongNumberRemakes } as any })).unwrap().catch(() => null);
- warnOpenTasks(lostRes);
+ // Lost with the reason saved; the open call tasks are closed when the outcome is saved
+ await dispatch(updateLead({ id: customer.id, updates: { status: 'lost', lostReason: wrongNumberRemakes } as any })).unwrap().catch(() => null);
  handleCompleteWorkflow();
  }}
  className="w-full bg-slate-900 hover:bg-black text-white h-11 rounded-lg font-bold text-sm shadow-sm transition-all"
@@ -1226,7 +1237,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  </div>
  </div>
  <Badge className={`text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border ${isConverted ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-50 text-blue-600 border-blue-200'}`}>
- {derivedStatus}
+ {leadStatusLabel(profileStatus, isGreek)}
  </Badge>
  </div>
  </div>
@@ -1289,36 +1300,37 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  </div>
  )}
  
- <div className="mt-4 w-full flex justify-center gap-2">
- <button onClick={() => setShowEmailModal(true)} className="flex flex-col items-center gap-1 group">
- <div className="w-9 h-9 rounded-full border border-slate-200 shadow-sm flex items-center justify-center text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-all group-hover:scale-105">
- <Mail className="w-4 h-4" />
- </div>
- <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800">Email</span>
- </button>
- <button onClick={() => { setActiveTab('overview'); setShowPhoneCallModal(true); }} className="flex flex-col items-center gap-1 group">
+ {/* Profile actions, in the order the client asked for: Call, New Appointment, Task, Note, Edit */}
+ <div className="mt-4 w-full flex flex-wrap justify-center gap-x-1 gap-y-2">
+ <button type="button" onClick={() => { setActiveTab('overview'); setShowPhoneCallModal(true); }} className="flex flex-col items-center gap-1 group w-[58px]">
  <div className="w-9 h-9 rounded-full border border-slate-200 shadow-sm flex items-center justify-center text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-all group-hover:scale-105">
  <PhoneCall className="w-4 h-4" />
  </div>
- <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800">Call</span>
+ <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800 leading-tight text-center">{t('Κλήση', 'Call')}</span>
  </button>
- <button onClick={() => setShowBookingModal(true)} className="flex flex-col items-center gap-1 group">
+ <button type="button" onClick={() => setShowBookingModal(true)} className="flex flex-col items-center gap-1 group w-[58px]">
  <div className="w-9 h-9 rounded-full border border-slate-200 shadow-sm flex items-center justify-center text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-all group-hover:scale-105">
  <Calendar className="w-4 h-4" />
  </div>
- <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800">Meet</span>
+ <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800 leading-tight text-center">{t('Νέο Ραντεβού', 'New Appointment')}</span>
  </button>
- <button onClick={() => setShowTaskModal(true)} className="flex flex-col items-center gap-1 group">
+ <button type="button" onClick={() => setShowTaskModal(true)} className="flex flex-col items-center gap-1 group w-[58px]">
  <div className="w-9 h-9 rounded-full border border-slate-200 shadow-sm flex items-center justify-center text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-all group-hover:scale-105">
  <CheckCircle className="w-4 h-4" />
  </div>
- <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800">Task</span>
+ <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800 leading-tight text-center">{t('Εργασία', 'Task')}</span>
  </button>
- <button onClick={() => { setActiveTab('notes'); setShowNoteModal(true); }} className="flex flex-col items-center gap-1 group">
+ <button type="button" onClick={() => { setActiveTab('notes'); setShowNoteModal(true); }} className="flex flex-col items-center gap-1 group w-[58px]">
  <div className="w-9 h-9 rounded-full border border-slate-200 shadow-sm flex items-center justify-center text-slate-600 group-hover:bg-purple-50 group-hover:text-purple-600 group-hover:border-purple-200 transition-all group-hover:scale-105">
  <FileText className="w-4 h-4" />
  </div>
- <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800">Note</span>
+ <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800 leading-tight text-center">{t('Σημείωση', 'Note')}</span>
+ </button>
+ <button type="button" onClick={startEditCore} className="flex flex-col items-center gap-1 group w-[58px]">
+ <div className="w-9 h-9 rounded-full border border-slate-200 shadow-sm flex items-center justify-center text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-200 transition-all group-hover:scale-105">
+ <Edit2 className="w-4 h-4" />
+ </div>
+ <span className="text-[10px] font-bold text-slate-500 group-hover:text-slate-800 leading-tight text-center">{t('Επεξεργασία', 'Edit')}</span>
  </button>
  </div>
  </div>
@@ -1339,17 +1351,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  </button>
  ) : (
  <button 
- onClick={(e) => { 
- e.stopPropagation(); 
- setEditedProperties({
- firstName: customer.firstName,
- lastName: customer.lastName,
- phone: customer.phone,
- email: customer.email || '',
- metadata: { ...customer.metadata }
- });
- setIsEditingCore(true); 
- }} 
+ onClick={(e) => { e.stopPropagation(); startEditCore(); }} 
  className="text-[10px] text-slate-400 hover:text-slate-800 font-bold transition-colors"
  >
  Edit
@@ -1400,8 +1402,8 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  )}
  </div>
  <div>
- <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Lead Status</span>
- <Badge className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border shadow-sm ${isConverted ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-50 text-blue-600 border-blue-200'}`}>{derivedStatus}</Badge>
+ <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">{isGreek ? 'Κατάσταση' : 'Lead Status'}</span>
+ <Badge className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border shadow-sm ${isConverted ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-50 text-blue-600 border-blue-200'}`}>{leadStatusLabel(profileStatus, isGreek)}</Badge>
  {derivedStatus === 'lost' && ((customer as any)?.metadata?.lostReason || (customerRecord?.record as any)?.metadata?.lostReason) && (
  <span className="block text-[10px] font-semibold text-red-500 mt-1">Reason: {(customer as any)?.metadata?.lostReason || (customerRecord?.record as any)?.metadata?.lostReason}</span>
  )}
@@ -1459,7 +1461,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
   <div className="flex justify-between items-center mb-8">
   <h3 className="font-black text-slate-800 text-base flex items-center gap-2">
    <Activity className="w-5 h-5 text-blue-600" />
-   {activeTab === 'overview' ? 'Activity Feed' : activeTab === 'activities' ? 'Activities' : activeTab === 'notes' ? 'Notes' : 'HubSpot Appointments'}
+   {activeTab === 'overview' ? t('Ροή δραστηριότητας', 'Activity Feed') : activeTab === 'activities' ? t('Δραστηριότητες', 'Activities') : activeTab === 'notes' ? t('Σημειώσεις', 'Notes') : t('Ραντεβού HubSpot', 'HubSpot Appointments')}
   </h3>
   </div>
   
@@ -2101,13 +2103,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  }}
  initialAppointment={selectedAppointmentForEdit}
  onSuccess={async () => {
- if (!isConverted) {
- try {
- await dispatch(updateLead({ id: customer.id, updates: { status: 'contacted' as any } })).unwrap();
- } catch (e) {
- console.error("Lead conversion failed on success", e);
- }
- }
+ // The server sets the lead to "Appointment booked"; nothing to overwrite here
  dispatch(fetchCustomerRecord({ customerId: effectiveId, salespersonId: user?.id }));
  }}
  />

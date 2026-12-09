@@ -35,7 +35,9 @@ export interface AgentCommunicationStats {
  agentId: string;
  agentName: string;
  totalContacts: number;
- realCommunications: number; // excludes no_answer
+ totalCalls?: number;
+ realCommunications: number; // calls in which the customer was reached
+ realPercentage?: number; // real calls / all calls
 }
 
 export interface AgentAppointmentStats {
@@ -73,6 +75,10 @@ export interface AdvertisementStat {
  cancelled: number;
  totalRevenue: number;
  agentBudgetOwner?: string;
+ leads?: number;
+ appointments?: number;
+ noShows?: number;
+ bookingRate?: number;
 }
 
 export interface AccessMatrixRow {

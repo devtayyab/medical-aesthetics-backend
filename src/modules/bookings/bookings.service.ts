@@ -445,6 +445,14 @@ export class BookingsService {
       representativeId = matchedLead.assignedSalesId;
     }
 
+    // A customer recognised by mobile number who has no real email yet takes the email typed
+    // at this booking (or the one on their CRM lead). Only when staff make the booking.
+    if (userExists && String(actor?.role || '').toLowerCase() !== UserRole.CLIENT) {
+      await this.crmService
+        .backfillClientEmail(userExists, [createAppointmentDto.clientDetails?.email, matchedLead?.email])
+        .catch(() => undefined);
+    }
+
     // Persist Beauty Doctors Member status on the customer profile and link matched lead
     if (userExists && isBeautyDoctorsClient) {
       const updates: Partial<User> = {};
@@ -1300,6 +1308,21 @@ export class BookingsService {
     return msBefore < 24 * 60 * 60 * 1000;
   }
 
+  /** Phone number customers must call for changes inside the 24-hour window. */
+  static readonly CLIENT_CHANGE_PHONE = '6948880498';
+
+  /**
+   * Customers can cancel or reschedule on their own only up to 24 hours before the start.
+   * Inside that window (or after the start) they have to call the office.
+   */
+  assertClientChangeAllowed(appointment: Pick<Appointment, 'startTime'>): void {
+    if (this.isLateCancellation(appointment)) {
+      throw new BadRequestException(
+        `Για αλλαγές ή ακυρώσεις, παρακαλούμε καλέστε στο ${BookingsService.CLIENT_CHANGE_PHONE}. / For changes or cancellations, please call ${BookingsService.CLIENT_CHANGE_PHONE}.`,
+      );
+    }
+  }
+
   /** Refunds every completed payment of an appointment (admin decision only). */
   async refundAppointmentPayments(appointmentId: string, userId?: string, notes?: string): Promise<number> {
     const summary = await this.financialService.getAppointmentPaymentSummary(appointmentId);
@@ -1342,7 +1365,10 @@ export class BookingsService {
   // and field whitelisting are enforced by the controller; this replaces direct private-repo access.
   async updateAppointmentDetails(id: string, updateData: any, actor?: { id?: string; role?: string } | null): Promise<Appointment> {
     const appointment = await this.findById(id);
-    if (this.isAppointmentCompleted(appointment)) {
+    // A completed (and paid) appointment is locked for everyone except the Super Admin, who may
+    // still correct its date, time, treatment, amount and person responsible.
+    const isCompletedCorrection = this.isAppointmentCompleted(appointment);
+    if (isCompletedCorrection && !this.isSuperAdminRole(actor?.role)) {
       throw new BadRequestException('Completed appointments are locked and cannot be modified.');
     }
 
@@ -1425,7 +1451,8 @@ export class BookingsService {
     // Settling an existing past appointment in place (replacing treatments, adjusting duration/price/notes)
     // must be available for ALL user accounts without triggering past-booking or historical slot conflicts.
     const isSettlingPastInPlace = wasAlreadyPast && !startMoved && !clinicChanged;
-    if (!isSettlingPastInPlace && (timeChanged || clinicChanged || providerChanged)) {
+    // A Super Admin correcting a completed visit records what really happened: no slot rules apply.
+    if (!isCompletedCorrection && !isSettlingPastInPlace && (timeChanged || clinicChanged || providerChanged)) {
       await this.assertSlotBookable({
         clinicId: next.clinicId,
         providerId: next.providerId,
@@ -1500,7 +1527,7 @@ export class BookingsService {
     if (clinicChanged) {
       this.eventEmitter.emit('appointment.clinic_changed', { appointment: updated, changes });
     }
-    if (timeChanged) {
+    if (timeChanged && !isCompletedCorrection) {
       this.eventEmitter.emit('appointment.rescheduled', {
         appointment: updated,
         oldStartTime: old.startTime,
@@ -1513,6 +1540,9 @@ export class BookingsService {
     if (clinicChanged || timeChanged || providerChanged) {
       this.eventEmitter.emit('appointment.calendar.dirty', { appointmentId: id, previousClinicId: clinicChanged ? old.clinicId : undefined });
     }
+
+    // A correction of a completed visit is bookkeeping: nobody is notified about it.
+    if (isCompletedCorrection) return updated;
 
     // One notification event; recipients are decided in AppointmentNotificationsListener.
     this.eventEmitter.emit(APPOINTMENT_NOTIFY_EVENT, {
@@ -1731,7 +1761,9 @@ export class BookingsService {
     actor?: { id?: string; role?: string } | null,
   ): Promise<Appointment> {
     let appointment = await this.findById(id);
-    if (this.isAppointmentCompleted(appointment)) {
+    // Only the Super Admin may move a completed appointment (correction of the recorded date/time).
+    const isCompletedCorrection = this.isAppointmentCompleted(appointment);
+    if (isCompletedCorrection && (isClientReschedule || !this.isSuperAdminRole(actor?.role))) {
       throw new BadRequestException('Completed appointments are locked and cannot be rescheduled.');
     }
 
@@ -1747,8 +1779,8 @@ export class BookingsService {
       newEndTime = new Date(newStartTime.getTime() + fallbackMs);
     }
 
-    // Same checks as on create.
-    await this.assertSlotBookable({
+    // Same checks as on create (not for a Super Admin correcting a completed visit).
+    if (!isCompletedCorrection) await this.assertSlotBookable({
       clinicId: appointment.clinicId,
       providerId: appointment.providerId,
       representativeId: appointment.representativeId,
@@ -1777,6 +1809,11 @@ export class BookingsService {
     await this.appointmentsRepository.update(id, updatePayload);
 
     appointment = await this.findById(id);
+
+    if (isCompletedCorrection) {
+      this.eventEmitter.emit('appointment.calendar.dirty', { appointmentId: id });
+      return appointment;
+    }
 
     this.eventEmitter.emit(APPOINTMENT_NOTIFY_EVENT, {
       kind: 'changed',
@@ -2095,6 +2132,15 @@ export class BookingsService {
           if (normalizedRole === 'salesperson' && isClinicPrivate) {
             isMasked = true;
           }
+          // The clinic's own customer (never a BeautyDoctors customer) is "Occupied" for admins
+          // and managers too: they see that the time is taken, not who it is.
+          if (
+            ['admin', 'manager'].includes(normalizedRole) &&
+            !isBdMember &&
+            (apt.appointmentSource === 'clinic_own' || Boolean((apt.client as any)?.profile?.clinicOwnClient))
+          ) {
+            isMasked = true;
+          }
           // SALES CALENDAR RULE: When a specific salesperson is selected, other salespeople's
           // appointments and clinic appointments appear as grey 'Busy'.
           if (salespersonFilterId && !belongsToSelectedSalesperson) {
@@ -2299,8 +2345,9 @@ export class BookingsService {
       throw new NotFoundException('Appointment not found or access denied');
     }
 
-    // Same rule as the main appointment routes: a clinic's own patient is not shown to salespeople.
-    if (String(userRole || '').toLowerCase() === UserRole.SALESPERSON) {
+    // Same rule as the main appointment routes: a clinic's own patient is not shown to
+    // salespeople, managers or admins (they only see the time as occupied).
+    if (['salesperson', 'manager', 'admin'].includes(String(userRole || '').toLowerCase())) {
       const isPrivate =
         !appointment.isBeautyDoctorsClient &&
         !(appointment.client as any)?.isBeautyDoctorsMember &&
@@ -2753,7 +2800,8 @@ export class BookingsService {
   async softDeleteAppointment(appointmentId: string, userId: string, userRole: string): Promise<Appointment> {
     const appointment = await this.findAppointmentForClinic(appointmentId, userId, userRole);
 
-    if (this.isAppointmentCompleted(appointment)) {
+    // Only the Super Admin may delete a completed appointment (its revenue is voided below).
+    if (this.isAppointmentCompleted(appointment) && !this.isSuperAdminRole(userRole)) {
       throw new BadRequestException('Completed appointments are locked and cannot be deleted.');
     }
 

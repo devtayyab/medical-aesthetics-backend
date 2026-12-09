@@ -65,6 +65,8 @@ const WEEKDAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'f
 /** Time prefilled when a week-view cell (which has no time axis) is clicked. */
 const WEEK_CELL_DEFAULT_TIME = '10:00';
 const ROW_LABEL_WIDTH = 132;
+/** Week view: a narrower label column leaves more room for the seven days. */
+const WEEK_ROW_LABEL_WIDTH = 104;
 
 interface DayBlock {
   slot: any;
@@ -164,8 +166,6 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   }, [blockedSlots, clinics, selectedClinicId, isGreek]);
 
   const dayBlocks = (day: Date): DayBlock[] => blocksByDay.get(format(day, 'yyyy-MM-dd')) || [];
-  /** Week view: the row that carries the blocked time. */
-  const blockRowKey = rows.some(r => r.key === CLINIC_ROW_KEY) ? CLINIC_ROW_KEY : rows[0]?.key;
 
   /** Whole day unavailable. Only meaningful for one clinic: "All Clinics" never closes a day. */
   const isClosedDay = (day: Date): boolean => {
@@ -341,7 +341,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
 
   const rowLabelCell = (row: CalendarRow) => (
     <span
-      className={`text-[11px] font-black leading-tight notranslate ${
+      className={`text-[11px] font-black leading-tight break-words min-w-0 notranslate ${
         row.kind === 'salesperson' ? 'text-slate-800' : 'text-slate-500'
       }`}
     >
@@ -351,11 +351,14 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
 
   // ════════════════════════════ WEEK: rows = salespeople, columns = days ═══════
   if (viewMode !== 'day') {
-    const gridTemplateColumns = `${ROW_LABEL_WIDTH}px repeat(${days.length}, minmax(150px, 1fr))`;
+    // All seven days share the screen width equally (like Fresha): `minmax(0, 1fr)` lets a column
+    // shrink below its content, so a long name is truncated instead of widening every day and
+    // pushing the week off screen. Only below ~760px (phones) does the week scroll sideways.
+    const gridTemplateColumns = `${WEEK_ROW_LABEL_WIDTH}px repeat(${days.length}, minmax(0, 1fr))`;
     return (
       <div className="flex flex-col flex-1 min-h-0 h-full w-full relative overflow-hidden">
         <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-auto custom-scrollbar">
-          <div className="grid min-w-max" style={{ gridTemplateColumns }}>
+          <div className="grid w-full min-w-[760px]" style={{ gridTemplateColumns }}>
             {/* Header: days */}
             <div className="sticky top-0 left-0 z-30 bg-white border-b border-r border-slate-200" />
             {days.map(day => {
@@ -363,7 +366,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
               return (
                 <div
                   key={day.toISOString()}
-                  className={`sticky top-0 z-20 border-b border-r border-slate-200 px-2 py-1.5 ${isToday(day) ? 'bg-indigo-50' : 'bg-white'}`}
+                  className={`sticky top-0 z-20 min-w-0 border-b border-r border-slate-200 px-1 py-1.5 ${isToday(day) ? 'bg-indigo-50' : 'bg-white'}`}
                 >
                   <div className="flex items-center justify-center gap-1.5">
                     <span className={`text-[10px] font-bold uppercase tracking-widest notranslate ${isToday(day) ? 'text-indigo-500' : 'text-slate-400'}`}>
@@ -387,15 +390,19 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
               const divider = rowIdx < rows.length - 1 ? 'border-b-4 border-b-slate-200' : 'border-b border-b-slate-200';
               return (
                 <React.Fragment key={row.key}>
-                  <div className={`sticky left-0 z-10 bg-slate-50 border-r border-slate-200 px-3 py-2 flex items-start ${divider}`}>
+                  <div className={`sticky left-0 z-10 min-w-0 bg-slate-50 border-r border-slate-200 px-2 py-2 flex items-start ${divider}`}>
                     {rowLabelCell(row)}
                   </div>
                   {days.map(day => {
                     const apts = cellApts(day, row.key);
                     const closed = isClosedDay(day);
-                    // Blocked time belongs to a clinic: it is shown in the Clinic row (or, when that row
-                    // is filtered away, in the first row on screen), in grey, at its place in the day.
-                    const cellBlocks = row.key === blockRowKey ? dayBlocks(day) : [];
+                    // A salesperson's own block sits in that salesperson's row, between their
+                    // appointments. A clinic-wide block ("Unavailable") is shown in every row.
+                    const cellBlocks = dayBlocks(day).filter(b => {
+                      const ownerId = b.slot.providerId;
+                      if (!ownerId || !salespersonIds.has(ownerId)) return true;
+                      return ownerId === row.salesPersonId;
+                    });
                     const items = [
                       ...apts.map(apt => {
                         const at = getClinicLocalTime(apt.startTime, getAptTimezone(apt));
@@ -406,7 +413,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     return (
                       <div
                         key={`${row.key}-${day.toISOString()}`}
-                        className={`group relative border-r border-slate-100 p-1 min-h-[76px] flex flex-col gap-1 cursor-pointer ${divider} ${
+                        className={`group relative min-w-0 border-r border-slate-100 p-1 min-h-[76px] flex flex-col gap-1 cursor-pointer ${divider} ${
                           isToday(day) ? 'bg-indigo-50/20' : 'bg-white'
                         }`}
                         style={closed ? STRIPED_BACKGROUND : undefined}
@@ -419,14 +426,14 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                             <div
                               key={`block-${item.block.slot.id}`}
                               onClick={e => e.stopPropagation()}
-                              className="group/block w-full flex items-center gap-1.5 px-2 rounded-md border border-slate-300 bg-slate-200 text-slate-600 cursor-default"
+                              className="group/block w-full min-w-0 flex items-center gap-1.5 px-1.5 rounded-md border border-slate-300 bg-slate-200 text-slate-600 cursor-default"
                               style={{ minHeight: 24 }}
-                              title={item.block.slot.reason || t('Αποκλεισμένο', 'Blocked')}
+                              title={[item.block.label, item.block.slot.reason || t('Δεσμευμένο', 'Blocked')].filter(Boolean).join(' · ')}
                             >
                               <Lock className="w-3 h-3 text-slate-500 flex-shrink-0" />
                               <span className="text-[11px] font-bold tabular-nums flex-shrink-0">{item.block.label.split(' · ')[0]}</span>
                               <span className="text-[11px] font-semibold truncate flex-1">
-                                {t('Αποκλεισμένο', 'Blocked')}{item.block.label.includes(' · ') ? ` · ${item.block.label.split(' · ').slice(1).join(' · ')}` : ''}
+                                {item.block.slot.providerId && salespersonIds.has(item.block.slot.providerId) ? t('Δεσμευμένο', 'Blocked') : t('Μη διαθέσιμο', 'Unavailable')}{item.block.label.includes(' · ') ? ` · ${item.block.label.split(' · ').slice(1).join(' · ')}` : ''}
                               </span>
                               <button
                                 type="button"
@@ -538,8 +545,8 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         }}
                       >
                         <div className="absolute top-0.5 right-0.5 flex items-center gap-1 pointer-events-auto" onClick={e => e.stopPropagation()}>
-                          <span className="text-[8px] font-bold uppercase text-slate-400 flex items-center gap-0.5" title={b.slot.reason || t('Αποκλεισμένο', 'Blocked')}>
-                            <Lock className="w-2.5 h-2.5" /> {t('Αποκλεισμένο', 'Blocked')}
+                          <span className="text-[8px] font-bold uppercase text-slate-400 flex items-center gap-0.5" title={b.slot.reason || t('Δεσμευμένο', 'Blocked')}>
+                            <Lock className="w-2.5 h-2.5" /> {t('Δεσμευμένο', 'Blocked')}
                           </span>
                           <button
                             type="button"

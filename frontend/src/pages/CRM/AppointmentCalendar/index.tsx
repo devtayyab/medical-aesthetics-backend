@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { CheckCircle2, XCircle, Clock, Calendar, TrendingUp } from 'lucide-react';
 import { useSelector } from 'react-redux';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import type { RootState } from '@/store';
 import { bookingAPI } from '@/services/api';
@@ -17,7 +17,8 @@ import { AppointmentModal } from './AppointmentModal';
 import { BlockSlotModal } from './BlockSlotModal';
 import { BlockDayModal } from './BlockDayModal';
 import { FiltersPanel } from './FiltersPanel';
-import { useCalendarData } from './useCalendarData';
+import { useCalendarData, getClinicLocalDate } from './useCalendarData';
+import { format, startOfWeek, endOfWeek } from 'date-fns';
 
 import type {
   CalendarView,
@@ -137,16 +138,28 @@ export const AppointmentCalendar: React.FC = () => {
   }, [filters.clinicId, clinics]);
 
   // ── Stats ───────────────────────────────────────────────────────────────────
+  // Counts only real appointments of the day / week on screen. The API also returns the day
+  // before and after (timezone padding) and "busy" placeholders: neither is an appointment of
+  // this view. Cancelled ones have their own counter and are not part of the total.
   const stats = useMemo(() => {
-    const total = appointments.length;
-    const confirmed = appointments.filter((a: CalendarAppointment) => a.status === 'CONFIRMED').length;
-    const completed = appointments.filter(
-      (a: CalendarAppointment) => a.status === 'COMPLETED' || a.status === 'EXECUTED',
-    ).length;
-    const cancelled = appointments.filter((a: CalendarAppointment) => a.status === 'CANCELLED').length;
-    const noShow = appointments.filter((a: CalendarAppointment) => a.status === 'NO_SHOW').length;
+    const rangeStart = viewMode === 'day' ? viewDate : startOfWeek(viewDate, { weekStartsOn: 1 });
+    const rangeEnd = viewMode === 'day' ? viewDate : endOfWeek(viewDate, { weekStartsOn: 1 });
+    const from = format(rangeStart, 'yyyy-MM-dd');
+    const to = format(rangeEnd, 'yyyy-MM-dd');
+    const inView = appointments.filter((a: CalendarAppointment) => {
+      if ((a as any).isBlocked || (a as any).isMaskedPrivate || String(a.status || '').toUpperCase() === 'BLOCKED') return false;
+      const tz = (a as any).clinic?.timezone || clinics.find((c: any) => c.id === (a as any).clinicId)?.timezone || 'Europe/Athens';
+      const day = getClinicLocalDate(a.startTime, tz);
+      return day >= from && day <= to;
+    });
+    const status = (a: CalendarAppointment) => String(a.status || '').toUpperCase();
+    const cancelled = inView.filter(a => status(a) === 'CANCELLED').length;
+    const total = inView.length - cancelled;
+    const confirmed = inView.filter(a => status(a) === 'CONFIRMED').length;
+    const completed = inView.filter(a => status(a) === 'COMPLETED' || status(a) === 'EXECUTED').length;
+    const noShow = inView.filter(a => status(a) === 'NO_SHOW').length;
     return { total, confirmed, completed, cancelled, noShow };
-  }, [appointments]);
+  }, [appointments, clinics, viewDate, viewMode]);
 
   // ── Active filter count ──────────────────────────────────────────────────────
   const activeFilterCount = useMemo(
@@ -214,6 +227,12 @@ export const AppointmentCalendar: React.FC = () => {
 
   // ── Pending Only (PENDING): everything awaiting confirmation, all clinics & dates ──
   const [pendingOnly, setPendingOnly] = useState(false);
+  // Clicking the calendar link in the side menu while the pending list is open is a navigation
+  // to the same page: it must bring the calendar back.
+  const location = useLocation();
+  useEffect(() => {
+    setPendingOnly(false);
+  }, [location.key]);
   const [pendingAppointments, setPendingAppointments] = useState<CalendarAppointment[]>([]);
   const [isPendingLoading, setIsPendingLoading] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -425,9 +444,9 @@ export const AppointmentCalendar: React.FC = () => {
           clinics={clinics}
           activeFilterCount={activeFilterCount}
           isLoading={isLoading}
-          onViewDateChange={setViewDate}
-          onViewModeChange={setViewMode}
-          onTodayClick={() => setViewDate(new Date())}
+          onViewDateChange={d => { setPendingOnly(false); setViewDate(d); }}
+          onViewModeChange={m => { setPendingOnly(false); setViewMode(m); }}
+          onTodayClick={() => { setPendingOnly(false); setViewDate(new Date()); }}
           onFilterClinicChange={clinicId => setFilters(prev => ({ ...prev, clinicId }))}
           onNewAppointment={handleNewAppointment}
           onBlockSlot={handleBlockSlot}
@@ -494,7 +513,7 @@ export const AppointmentCalendar: React.FC = () => {
             ))}
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
               <span className="w-4 h-4 rounded border border-slate-200" style={STRIPED_BACKGROUND} />
-              {t('Αποκλεισμένο / Κλειστό', 'Blocked / Closed')}
+              {t('Δεσμευμένο / Κλειστό', 'Blocked / Closed')}
             </span>
 
             <label className="ml-auto flex items-center gap-2 cursor-pointer select-none">
@@ -517,6 +536,7 @@ export const AppointmentCalendar: React.FC = () => {
               appointments={visiblePending}
               isLoading={isPendingLoading}
               confirmingId={confirmingId}
+              onBackToCalendar={() => setPendingOnly(false)}
               onOpen={handleAppointmentEdit}
               onConfirm={handleConfirmPending}
             />

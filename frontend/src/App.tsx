@@ -5,6 +5,7 @@ import {
  Route,
  useLocation,
  useNavigate,
+ useNavigationType,
  Link,
  Navigate,
 } from"react-router-dom";
@@ -22,7 +23,7 @@ import { NotFound } from"@/pages/NotFound/NotFound";
 import type { RootState } from "@/store";
 import"@/styles/globals.css";
 
-import SiteLogo from"@/assets/SiteLogo.png";
+import SiteLogo from "@/assets/BeautyDoctors_logo_white.svg";
 import AdminLayout from"@/components/layouts/AdminLayout";
 import ClientLayout from"@/components/layouts/ClientLayout";
 import { Toaster, toast } from"react-hot-toast";
@@ -156,7 +157,7 @@ const AuthHeader: React.FC = () => {
     <header className="bg-[#2D3748] border-b border-white/10 sticky top-0 z-[100] shadow-sm">
       <div className="max-w-[1200px] mx-auto px-4 py-3 flex items-center justify-between">
         <Link to="/" className="flex items-center">
-          <img src={SiteLogo} alt="Site Logo" className="w-[160px]" />
+          <img src={SiteLogo} alt="BeautyDoctors" width={3724} height={1440} className="h-12 w-auto" />
         </Link>
         <div className="flex items-center rounded-xl overflow-hidden border border-white/10 bg-white/5">
           <button
@@ -213,6 +214,23 @@ const ClinicIndexRedirect: React.FC = () => {
  }
  return <Navigate to="/clinic/dashboard" replace />;
 };
+
+/**
+ * Every page opens at the top. Going Back / Forward keeps the position the browser restores,
+ * and links to an anchor (#section) are left to the browser.
+ * The public search page changes only its query string, so that counts as a new page too.
+ */
+function ScrollToTop() {
+ const { pathname, search, hash } = useLocation();
+ const navigationType = useNavigationType();
+ const searchKey = pathname.startsWith('/search') ? search : '';
+ React.useLayoutEffect(() => {
+ if (navigationType === 'POP' || hash) return;
+ // 'instant' overrides the global `scroll-behavior: smooth`, which would animate from the old position
+ window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+ }, [pathname, searchKey]); // eslint-disable-line react-hooks/exhaustive-deps
+ return null;
+}
 
 function AppContent() {
  const location = useLocation();
@@ -1381,6 +1399,7 @@ function App() {
  <ConfirmDialogHost />
  <GlobalDialer />
  <Router>
+ <ScrollToTop />
  <SystemGate>
  <AppContent />
  </SystemGate>

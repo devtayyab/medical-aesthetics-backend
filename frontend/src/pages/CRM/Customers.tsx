@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useLanguage } from '@/hooks/useLanguage';
 import { confirmDialog } from '@/components/molecules/ConfirmDialog';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -46,6 +47,7 @@ export const Customers: React.FC = () => {
  const dispatch = useDispatch<AppDispatch>();
  const { leads, leadsPage, leadFilters, isLoading, salespersons, stats } = useSelector((state: RootState) => state.crm);
  const { user } = useSelector((state: RootState) => state.auth);
+ const { isGreek } = useLanguage();
 
  const [searchTerm, setSearchTerm] = useState('');
  const [showFilters, setShowFilters] = useState(false);
@@ -227,7 +229,7 @@ export const Customers: React.FC = () => {
   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
     <div>
       <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-        Customer Database
+        {isGreek ? 'Βάση πελατών' : 'Customer Database'}
             <Badge className="bg-[#CBFF38] text-slate-900 border-[#b3d81b] px-3 py-1 rounded-xl text-xs font-black shadow-xs">
               {stats?.converted ?? leads.filter(l => l.status === 'converted').length} Converted Customers
             </Badge>

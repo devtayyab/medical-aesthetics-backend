@@ -13,7 +13,8 @@ import { AppointmentModal } from '../AppointmentCalendar/AppointmentModal';
 import { BlockSlotModal } from '../AppointmentCalendar/BlockSlotModal';
 import { BlockDayModal } from '../AppointmentCalendar/BlockDayModal';
 import { FiltersPanel } from '../AppointmentCalendar/FiltersPanel';
-import { useStaffDiaryData } from './useStaffDiaryData';
+import { useStaffDiaryData, getClinicLocalDate } from './useStaffDiaryData';
+import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from 'date-fns';
 
 import type {
   CalendarView,
@@ -124,16 +125,28 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onClinicChange
   }, [appointments, filters.paymentStatus, filters.status]);
 
   // ── Stats ───────────────────────────────────────────────────────────────────
+  // Only real appointments of the period on screen: no blocked time, no neighbouring days
+  // (the API pads the range by a day for timezones); cancelled ones have their own counter.
   const stats = useMemo(() => {
-    const total = appointments.length;
-    const confirmed = appointments.filter((a: CalendarAppointment) => a.status === 'CONFIRMED').length;
-    const completed = appointments.filter(
-      (a: CalendarAppointment) => a.status === 'COMPLETED' || a.status === 'EXECUTED',
-    ).length;
-    const cancelled = appointments.filter((a: CalendarAppointment) => a.status === 'CANCELLED').length;
-    const noShow = appointments.filter((a: CalendarAppointment) => a.status === 'NO_SHOW').length;
+    const mode = String(viewMode);
+    const rangeStart = mode === 'day' ? viewDate : mode === 'month' ? startOfMonth(viewDate) : startOfWeek(viewDate, { weekStartsOn: 1 });
+    const rangeEnd = mode === 'day' ? viewDate : mode === 'month' ? endOfMonth(viewDate) : endOfWeek(viewDate, { weekStartsOn: 1 });
+    const from = format(rangeStart, 'yyyy-MM-dd');
+    const to = format(rangeEnd, 'yyyy-MM-dd');
+    const inView = appointments.filter((a: CalendarAppointment) => {
+      if ((a as any).isBlocked || (a as any).isMaskedPrivate || String(a.status || '').toUpperCase() === 'BLOCKED') return false;
+      const tz = (a as any).clinic?.timezone || clinics.find((c: any) => c.id === (a as any).clinicId)?.timezone || 'Europe/Athens';
+      const day = getClinicLocalDate(a.startTime, tz);
+      return day >= from && day <= to;
+    });
+    const status = (a: CalendarAppointment) => String(a.status || '').toUpperCase();
+    const cancelled = inView.filter(a => status(a) === 'CANCELLED').length;
+    const total = inView.length - cancelled;
+    const confirmed = inView.filter(a => status(a) === 'CONFIRMED').length;
+    const completed = inView.filter(a => status(a) === 'COMPLETED' || status(a) === 'EXECUTED').length;
+    const noShow = inView.filter(a => status(a) === 'NO_SHOW').length;
     return { total, confirmed, completed, cancelled, noShow };
-  }, [appointments]);
+  }, [appointments, clinics, viewDate, viewMode]);
 
   // ── Active filter count ──────────────────────────────────────────────────────
   const activeFilterCount = useMemo(

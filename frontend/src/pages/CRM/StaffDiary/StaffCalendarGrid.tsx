@@ -375,7 +375,7 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
                       <div className="flex items-center gap-1 min-w-0 bg-red-50/95 px-1.5 py-0.5 rounded shadow-sm z-30">
                         <Lock className="w-2.5 h-2.5 text-red-500 flex-shrink-0" />
                         <span className="text-[9px] font-bold text-red-700 uppercase truncate">
-                          {slot.reason || t('Αποκλεισμένο', 'Blocked')}
+                          {slot.reason || t('Δεσμευμένο', 'Blocked')}
                         </span>
                       </div>
                       <button

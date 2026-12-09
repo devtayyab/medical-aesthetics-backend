@@ -28,6 +28,7 @@ import type { RootState, AppDispatch } from "@/store";
 // Luxury clinic background
 import NotificationsBg from "@/assets/notifications_bg.png";
 import { formatDateTime } from "@/utils/formatters";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 export interface ClientNotificationItem {
   id: string;
@@ -208,29 +209,14 @@ export const ClientNotifications: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen relative bg-[#F8FAFC] overflow-x-hidden flex flex-col justify-between">
-      {/* Background Hero Banner - 100% Crisp, unblurred aesthetic clinic visual */}
-      <div className="absolute top-0 inset-x-0 h-[880px] sm:h-[1000px] lg:h-[1150px] z-0 pointer-events-none overflow-hidden">
-        <img
-          src={NotificationsBg}
-          className="w-full h-full object-cover"
-          style={{ objectPosition: 'center 38%', filter: "none", imageRendering: "auto" }}
-          alt="Luxury Clinic Lounge"
-        />
-        {/* Soft Ambient Left Gradient behind text so typography is 100% readable while the clinic room remains fully visible */}
-        <div className="absolute inset-y-0 left-0 w-full sm:w-2/3 max-w-2xl bg-gradient-to-r from-white/45 via-white/15 to-transparent pointer-events-none" />
-        {/* Soft bottom blend to transition smoothly into page base */}
-        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/60 to-transparent pointer-events-none" />
-      </div>
-
-      <div className="relative z-10 max-w-[1400px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-24">
-        {/* Page Title & Subtitle */}
-        <div className="mb-8 sm:mb-10">
+    <div className="min-h-screen relative bg-[#F8FAFC] overflow-x-hidden">
+      <PageHeroBanner image={NotificationsBg} imagePosition="center 38%" maxWidthClass="max-w-[1400px]">
+        <div className="max-w-3xl">
           {/* Floating Glass Breadcrumb Pill */}
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/40 backdrop-blur-md border border-white/60 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4"
           >
             <span className="text-gray-900 border-b border-gray-900/30 pb-0.5">
               BEAUTY DOCTORS
@@ -262,7 +248,9 @@ export const ClientNotifications: React.FC = () => {
               : "Receive appointment updates, account security notifications and service alerts."}
           </motion.p>
         </div>
+      </PageHeroBanner>
 
+      <div className="relative z-10 max-w-[1400px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-24">
         {/* 2-Column Grid with Transparent Frosted Glass Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           {/* Left Column: Filter Sidebar (4 cols) */}
@@ -270,17 +258,17 @@ export const ClientNotifications: React.FC = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.08 }}
-            className="lg:col-span-4 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-[32px] p-6 border border-white/50 shadow-[0_20px_50px_rgba(0,0,0,0.03)] transition-all duration-300"
+            className="lg:col-span-4 bg-white rounded-[32px] p-6 border border-gray-200 shadow-[0_20px_50px_rgba(0,0,0,0.03)] transition-all duration-300"
           >
             {/* Search Input */}
             <div className="relative mb-5">
-              <Search size={15} className="text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+              <Search size={15} className="text-gray-600 absolute left-4 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder={isGreek ? "Αναζήτηση ειδοποιήσεων..." : "Search notifications..."}
-                className="w-full bg-white/35 border border-white/50 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-semibold text-gray-800 placeholder-gray-400 focus:outline-none focus:border-[#CBFF38] focus:bg-white/60 transition-all shadow-xs backdrop-blur-sm"
+                className="w-full bg-white border border-gray-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-semibold text-gray-800 placeholder-gray-500 focus:outline-none focus:border-[#CBFF38] focus:bg-white transition-all shadow-xs"
               />
             </div>
 
@@ -296,7 +284,7 @@ export const ClientNotifications: React.FC = () => {
                     className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
                       isActive
                         ? "bg-[#CBFF38] text-black shadow-sm scale-105"
-                        : "text-gray-600 hover:text-gray-900 bg-white/25 hover:bg-white/45 border border-white/45"
+                        : "text-gray-600 hover:text-gray-900 bg-white border border-gray-200"
                     }`}
                   >
                     {tab.label}
@@ -308,10 +296,10 @@ export const ClientNotifications: React.FC = () => {
             {/* Notification Type Section */}
             <div className="pt-4 border-t border-gray-200/50">
               <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[0.18em] mb-4">
-                <span className="text-gray-400">
+                <span className="text-gray-600">
                   {isGreek ? "ΤΥΠΟΣ ΕΙΔΟΠΟΙΗΣΗΣ" : "NOTIFICATION TYPE"}
                 </span>
-                <span className="text-[#84cc16] font-black bg-lime-500/10 px-2 py-0.5 rounded-full border border-lime-500/20">
+                <span className="text-lime-700 font-black bg-lime-500/10 px-2 py-0.5 rounded-full border border-lime-500/20">
                   {unreadCount} {isGreek ? "ΕΝΕΡΓΕΣ" : "ACTIVE"}
                 </span>
               </div>
@@ -320,22 +308,22 @@ export const ClientNotifications: React.FC = () => {
                 <div
                   onClick={() => setActiveFilter("ALL")}
                   className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${
-                    activeFilter === "ALL" ? "bg-white/70 text-black font-black border border-white/80 shadow-xs" : "text-gray-600 hover:bg-white/40"
+                    activeFilter === "ALL" ? "bg-gray-100 text-black font-black border border-gray-200" : "text-gray-700 hover:bg-gray-50 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <Bell size={16} className="text-gray-400" />
+                    <Bell size={16} className="text-gray-600" />
                     <span className="text-xs font-bold">
                       {isGreek ? "Όλες οι ειδοποιήσεις" : "All Notifications"}
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-gray-400">{counts.all}</span>
+                  <span className="text-xs font-bold text-gray-600">{counts.all}</span>
                 </div>
 
                 <div
                   onClick={() => setActiveFilter("APPOINTMENTS")}
                   className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${
-                    activeFilter === "APPOINTMENTS" ? "bg-white/70 text-black font-black border border-white/80 shadow-xs" : "text-gray-600 hover:bg-white/40"
+                    activeFilter === "APPOINTMENTS" ? "bg-gray-100 text-black font-black border border-gray-200" : "text-gray-700 hover:bg-gray-50 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -344,13 +332,13 @@ export const ClientNotifications: React.FC = () => {
                       {isGreek ? "Ραντεβού" : "Appointments"}
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-gray-400">{counts.appointments}</span>
+                  <span className="text-xs font-bold text-gray-600">{counts.appointments}</span>
                 </div>
 
                 <div
                   onClick={() => setActiveFilter("ACCOUNT")}
                   className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${
-                    activeFilter === "ACCOUNT" ? "bg-white/70 text-black font-black border border-white/80 shadow-xs" : "text-gray-600 hover:bg-white/40"
+                    activeFilter === "ACCOUNT" ? "bg-gray-100 text-black font-black border border-gray-200" : "text-gray-700 hover:bg-gray-50 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -359,13 +347,13 @@ export const ClientNotifications: React.FC = () => {
                       {isGreek ? "Λογαριασμός" : "Account"}
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-gray-400">{counts.account}</span>
+                  <span className="text-xs font-bold text-gray-600">{counts.account}</span>
                 </div>
 
                 <div
                   onClick={() => setActiveFilter("PAYMENTS")}
                   className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${
-                    activeFilter === "PAYMENTS" ? "bg-white/70 text-black font-black border border-white/80 shadow-xs" : "text-gray-600 hover:bg-white/40"
+                    activeFilter === "PAYMENTS" ? "bg-gray-100 text-black font-black border border-gray-200" : "text-gray-700 hover:bg-gray-50 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -374,13 +362,13 @@ export const ClientNotifications: React.FC = () => {
                       {isGreek ? "Πληρωμές" : "Payments"}
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-gray-400">{counts.payments}</span>
+                  <span className="text-xs font-bold text-gray-600">{counts.payments}</span>
                 </div>
 
                 <div
                   onClick={() => setActiveFilter("REVIEWS")}
                   className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${
-                    activeFilter === "REVIEWS" ? "bg-white/70 text-black font-black border border-white/80 shadow-xs" : "text-gray-600 hover:bg-white/40"
+                    activeFilter === "REVIEWS" ? "bg-gray-100 text-black font-black border border-gray-200" : "text-gray-700 hover:bg-gray-50 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -389,22 +377,22 @@ export const ClientNotifications: React.FC = () => {
                       {isGreek ? "Αξιολογήσεις" : "Reviews"}
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-gray-400">{counts.reviews}</span>
+                  <span className="text-xs font-bold text-gray-600">{counts.reviews}</span>
                 </div>
 
                 <div
                   onClick={() => setActiveFilter("SYSTEM")}
                   className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${
-                    activeFilter === "SYSTEM" ? "bg-white/70 text-black font-black border border-white/80 shadow-xs" : "text-gray-600 hover:bg-white/40"
+                    activeFilter === "SYSTEM" ? "bg-gray-100 text-black font-black border border-gray-200" : "text-gray-700 hover:bg-gray-50 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <Settings size={16} className="text-gray-400" />
+                    <Settings size={16} className="text-gray-600" />
                     <span className="text-xs font-bold">
                       {isGreek ? "Σύστημα" : "System"}
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-gray-400">{counts.system}</span>
+                  <span className="text-xs font-bold text-gray-600">{counts.system}</span>
                 </div>
               </div>
             </div>
@@ -415,7 +403,7 @@ export const ClientNotifications: React.FC = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.12 }}
-            className="lg:col-span-8 bg-white/20 hover:bg-white/30 backdrop-blur-md rounded-[32px] p-6 sm:p-8 border border-white/50 shadow-[0_20px_50px_rgba(0,0,0,0.03)] transition-all duration-300"
+            className="lg:col-span-8 bg-white rounded-[32px] p-6 sm:p-8 border border-gray-200 shadow-[0_20px_50px_rgba(0,0,0,0.03)] transition-all duration-300"
           >
             {/* Header Row */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-gray-200/40">
@@ -434,7 +422,7 @@ export const ClientNotifications: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => dispatch(markAllAsRead())}
-                    className="text-[10px] font-black uppercase tracking-wider text-gray-700 hover:text-black flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/30 hover:bg-white/60 border border-white/50 transition-all cursor-pointer"
+                    className="text-[10px] font-black uppercase tracking-wider text-gray-700 hover:text-black flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-200 transition-all cursor-pointer"
                   >
                     <CheckCheck size={14} className="text-[#84cc16]" />
                     <span>{isGreek ? "Ανάγνωση όλων" : "Mark all read"}</span>
@@ -444,7 +432,7 @@ export const ClientNotifications: React.FC = () => {
                 <select
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as any)}
-                  className="bg-white/35 border border-white/50 text-xs font-bold text-gray-800 rounded-xl px-3.5 py-2 focus:outline-none focus:border-[#CBFF38] shadow-xs backdrop-blur-sm cursor-pointer"
+                  className="bg-white border border-gray-200 text-xs font-bold text-gray-800 rounded-xl px-3.5 py-2 focus:outline-none focus:border-[#CBFF38] shadow-xs cursor-pointer"
                 >
                   <option value="newest">{isGreek ? "Νεότερες πρώτα" : "Newest first"}</option>
                   <option value="oldest">{isGreek ? "Παλαιότερες πρώτα" : "Oldest first"}</option>
@@ -456,7 +444,7 @@ export const ClientNotifications: React.FC = () => {
             {/* Notification Items List */}
             {filteredNotifications.length === 0 ? (
               <div className="py-16 text-center">
-                <div className="size-14 rounded-2xl bg-white/35 border border-white/50 backdrop-blur-md flex items-center justify-center text-gray-400 mx-auto mb-3 shadow-xs">
+                <div className="size-14 rounded-2xl bg-white border border-gray-200 flex items-center justify-center text-gray-600 mx-auto mb-3 shadow-xs">
                   <Bell size={28} className="text-[#84cc16]" />
                 </div>
                 <h4 className="text-sm font-black text-gray-900 uppercase tracking-tight">
@@ -475,7 +463,7 @@ export const ClientNotifications: React.FC = () => {
                     key={notif.id}
                     layout
                     onClick={() => handleNotificationClick(notif)}
-                    className="bg-white/25 hover:bg-white/55 backdrop-blur-sm rounded-2xl p-4 sm:p-5 border border-white/45 hover:border-[#CBFF38] shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer group"
+                    className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-200 hover:border-[#CBFF38] shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between gap-4 cursor-pointer group"
                   >
                     <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                       {getNotificationIcon(notif.type)}
@@ -492,13 +480,13 @@ export const ClientNotifications: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 text-right">
-                      <span className="text-xs font-bold text-gray-400 whitespace-nowrap">
+                      <span className="text-xs font-bold text-gray-600 whitespace-nowrap">
                         {notif.createdAt}
                       </span>
                       {!notif.isRead && (
                         <span className="size-2 rounded-full bg-[#84cc16] shadow-2xs shrink-0" />
                       )}
-                      <ChevronRight size={16} className="text-gray-300 group-hover:text-black group-hover:translate-x-0.5 transition-all shrink-0" />
+                      <ChevronRight size={16} className="text-gray-500 group-hover:text-black group-hover:translate-x-0.5 transition-all shrink-0" />
                     </div>
                   </motion.div>
                 ))}
@@ -510,12 +498,12 @@ export const ClientNotifications: React.FC = () => {
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 mt-6 border-t border-gray-100/90 text-xs text-gray-500 font-medium">
                 {/* Showing X - Y of Z + Per Page Selector */}
                 <div className="flex items-center gap-3">
-                  <div className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                  <div className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
                     {isGreek
                       ? `Εμφάνιση ${Math.min((currentPage - 1) * itemsPerPage + 1, filteredNotifications.length)} - ${Math.min(currentPage * itemsPerPage, filteredNotifications.length)} από ${filteredNotifications.length}`
                       : `Showing ${Math.min((currentPage - 1) * itemsPerPage + 1, filteredNotifications.length)} - ${Math.min(currentPage * itemsPerPage, filteredNotifications.length)} of ${filteredNotifications.length}`}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-400">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-600">
                     <span>•</span>
                     <span className="uppercase tracking-wider">{isGreek ? "Ανά σελίδα:" : "Per page:"}</span>
                     <select

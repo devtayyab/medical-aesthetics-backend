@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 
 // Luxury white gift box with green satin ribbon hero image
 import HeroBg from "@/assets/giftcard_bg.png";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 const sectionStyles = css`
   min-height: 100vh;
@@ -26,12 +27,10 @@ const sectionStyles = css`
 `;
 
 const glassCard = css`
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: #ffffff;
   border-radius: 28px;
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
+  border: 1px solid #E5E7EB;
   width: 100%;
   max-width: 1100px;
   margin: 0 auto 50px;
@@ -46,7 +45,7 @@ const glassCard = css`
 
   &:hover {
     border-color: rgba(203, 255, 56, 0.6);
-    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12);
   }
 `;
 
@@ -133,27 +132,12 @@ export const GiftCard: React.FC = () => {
 
   return (
     <div className={`${sectionStyles} relative overflow-x-hidden`}>
-      {/* Background Hero Banner - 100% Crisp, unblurred gift box visual */}
-      <div className="absolute top-0 inset-x-0 h-[640px] sm:h-[740px] lg:h-[820px] z-0 pointer-events-none overflow-hidden">
-        <img
-          src={HeroBg}
-          style={{ objectPosition: 'center 40%', filter: 'none', imageRendering: 'auto' }}
-          className="w-full h-full object-cover"
-          alt="Beauty Doctors Luxury Gift Card"
-        />
-        {/* Soft Ambient Left Gradient behind typography so text is 100% readable while the gift box remains totally crisp & visible */}
-        <div className="absolute inset-y-0 left-0 w-full sm:w-2/3 max-w-2xl bg-gradient-to-r from-white/95 via-white/45 to-transparent pointer-events-none" />
-        {/* Soft bottom blend to transition smoothly into page base */}
-        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent pointer-events-none" />
-      </div>
-
-      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-24">
-        {/* Page Title & Floating Glass Breadcrumbs */}
-        <div className="max-w-xl mb-8 sm:mb-10">
+      <PageHeroBanner image={HeroBg} imagePosition="center 40%" maxWidthClass="max-w-[1300px]">
+        <div className="max-w-xl">
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
+            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
             <Link to="/my-account" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">
               {isGreek ? "ΛΟΓΑΡΙΑΣΜΟΣ" : "ACCOUNT"}
@@ -184,29 +168,31 @@ export const GiftCard: React.FC = () => {
               ? "Χαρίστε την εμπειρία ομορφιάς και αυτοπεποίθησης με μια ψηφιακή δωροκάρτα BeautyDoctors."
               : "Give the gift of excellence and elevate someone's confidence with a luxury digital gift card."}
           </motion.p>
-
-          {/* Terms Glass Box */}
-          <motion.div 
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="mt-6 max-w-lg p-4 sm:p-5 rounded-2xl bg-white/65 hover:bg-white/80 backdrop-blur-xl border border-white/85 shadow-lg shadow-black/5 transition-all"
-          >
-            <p className="text-xs sm:text-[13px] text-gray-800 font-semibold leading-relaxed">
-              {isGreek
-                ? "Οι δωροκάρτες BeautyDoctors θα χρησιμοποιούνται αποκλειστικά για επιλέξιμες μη ιατρικές υπηρεσίες αισθητικής στο δίκτυο της BeautyDoctors."
-                : "BeautyDoctors Gift Cards are redeemable exclusively for eligible non-medical aesthetic services within the participating Beauty Doctors network."}
-            </p>
-            <div className="mt-2.5">
-              <Link
-                to="/gift-card-terms"
-                className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-black hover:text-lime-700 underline decoration-lime-500 underline-offset-4 transition-colors"
-              >
-                {isGreek ? "Όροι Δωροκάρτας" : "Gift Card Terms"} <ChevronRight size={12} className="text-[#84cc16]" />
-              </Link>
-            </div>
-          </motion.div>
         </div>
+      </PageHeroBanner>
+
+      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-24">
+        {/* Terms box (below the banner) */}
+        <motion.div 
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="mb-8 max-w-3xl p-4 sm:p-5 rounded-2xl bg-white border border-gray-200 shadow-lg shadow-black/5 transition-all"
+        >
+          <p className="text-xs sm:text-[13px] text-gray-800 font-semibold leading-relaxed">
+            {isGreek
+              ? "Οι δωροκάρτες BeautyDoctors θα χρησιμοποιούνται αποκλειστικά για επιλέξιμες μη ιατρικές υπηρεσίες αισθητικής στο δίκτυο της BeautyDoctors."
+              : "BeautyDoctors Gift Cards are redeemable exclusively for eligible non-medical aesthetic services within the participating Beauty Doctors network."}
+          </p>
+          <div className="mt-2.5">
+            <Link
+              to="/gift-card-terms"
+              className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-black hover:text-lime-700 underline decoration-lime-500 underline-offset-4 transition-colors"
+            >
+              {isGreek ? "Όροι Δωροκάρτας" : "Gift Card Terms"} <ChevronRight size={12} className="text-[#84cc16]" />
+            </Link>
+          </div>
+        </motion.div>
 
         {/* Main Content Area */}
         <AnimatePresence mode="wait">
@@ -219,7 +205,7 @@ export const GiftCard: React.FC = () => {
               className={glassCard}
             >
               {/* Header Bar */}
-              <div className="px-5 sm:px-10 py-5 border-b border-gray-200/60 bg-white/40 backdrop-blur-sm flex items-center justify-between">
+              <div className="px-5 sm:px-10 py-5 border-b border-gray-200/60 bg-white flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="size-8 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center shadow-xs">
                     <Gift size={16} />
@@ -239,7 +225,7 @@ export const GiftCard: React.FC = () => {
                 {/* Left Side: Launching Soon Announcement */}
                 <div className="flex-1 p-6 sm:p-10 lg:p-14">
                   {/* Regulatory Disclaimer Notice */}
-                  <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3 backdrop-blur-sm">
+                  <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-3">
                     <Sparkles className="text-amber-600 shrink-0 mt-0.5" size={18} />
                     <div className="space-y-1">
                       <p className="text-xs sm:text-sm font-bold text-amber-950">
@@ -287,7 +273,7 @@ export const GiftCard: React.FC = () => {
 
                   {/* Feature Highlights Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-4 pb-8 border-t border-gray-200/50">
-                    <div className="p-4 rounded-2xl bg-white/60 backdrop-blur-sm border border-white/80 space-y-1.5">
+                    <div className="p-4 rounded-2xl bg-white border border-gray-200 space-y-1.5">
                       <div className="size-8 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center shadow-2xs">
                         <Gift size={16} />
                       </div>
@@ -297,7 +283,7 @@ export const GiftCard: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-white/60 backdrop-blur-sm border border-white/80 space-y-1.5">
+                    <div className="p-4 rounded-2xl bg-white border border-gray-200 space-y-1.5">
                       <div className="size-8 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center shadow-2xs">
                         <Sparkles size={16} />
                       </div>
@@ -307,7 +293,7 @@ export const GiftCard: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-white/60 backdrop-blur-sm border border-white/80 space-y-1.5">
+                    <div className="p-4 rounded-2xl bg-white border border-gray-200 space-y-1.5">
                       <div className="size-8 rounded-xl bg-black text-[#CBFF38] flex items-center justify-center shadow-2xs">
                         <ShieldCheck size={16} />
                       </div>
@@ -319,7 +305,7 @@ export const GiftCard: React.FC = () => {
                   </div>
 
                   {/* Notification Sign-up Form */}
-                  <div className="p-5 sm:p-6 rounded-3xl bg-white/50 backdrop-blur-sm border border-white/80">
+                  <div className="p-5 sm:p-6 rounded-3xl bg-white border border-gray-200">
                     <h4 className="text-xs sm:text-sm font-black uppercase tracking-tight text-gray-900 mb-1 flex items-center gap-2">
                       <Bell size={15} className="text-[#84cc16]" />
                       {isGreek ? "Μάθετέ το πρώτοι" : "Be the First to Know"}
@@ -344,7 +330,7 @@ export const GiftCard: React.FC = () => {
                           value={notifyEmail}
                           onChange={(e) => setNotifyEmail(e.target.value)}
                           placeholder={isGreek ? "Συμπληρώστε το email σας" : "Enter your email address"}
-                          className="flex-1 px-4 h-12 bg-white/80 backdrop-blur-sm rounded-xl border border-white/90 text-xs font-semibold text-gray-900 outline-none focus:border-black transition-colors"
+                          className="flex-1 px-4 h-12 bg-white rounded-xl border border-gray-200 text-xs font-semibold text-gray-900 outline-none focus:border-black transition-colors"
                         />
                         <button
                           type="submit"

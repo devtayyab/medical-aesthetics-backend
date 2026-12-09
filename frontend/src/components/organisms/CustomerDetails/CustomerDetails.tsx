@@ -1,4 +1,5 @@
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/hooks/useLanguage';
 import { confirmDialog } from "@/components/molecules/ConfirmDialog";
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -77,6 +78,7 @@ export const CustomerDetails: React.FC<CustomerDetailsProps> = ({
  const dispatch = useDispatch<AppDispatch>();
  const { user } = useSelector((state: RootState) => state.auth);
  const { salespersons } = useSelector((state: RootState) => state.crm);
+ const { isGreek } = useLanguage();
 
  const [activeTab, setActiveTab] = useState('overview');
 
@@ -669,7 +671,7 @@ export const CustomerDetails: React.FC<CustomerDetailsProps> = ({
  <div className="lg:col-span-8 space-y-6">
  <Card className="border-none shadow-sm bg-white rounded-xl overflow-hidden border border-slate-200 min-h-[600px] flex flex-col">
  <div className="bg-white border-b border-slate-100 py-4 px-6 flex items-center justify-between">
- <h3 className="text-sm font-bold text-slate-700">Activity Feed</h3>
+ <h3 className="text-sm font-bold text-slate-700">{isGreek ? 'Ροή δραστηριότητας' : 'Activity Feed'}</h3>
  <div className="flex gap-2">
  <Button variant="ghost" size="xs" className="text-[10px] h-7">Filter</Button>
  </div>

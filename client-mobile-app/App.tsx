@@ -86,7 +86,7 @@ export default function App() {
           ref={webViewRef}
           source={{ uri: APP_URL }}
           style={styles.webView}
-          userAgent="BeautyDoctorMobileApp/1.0.0 (ClientMobileApp; Android/iOS)"
+          applicationNameForUserAgent="BeautyDoctorMobileApp/1.0.0"
           injectedJavaScriptBeforeContentLoaded={injectedJavaScript}
           javaScriptEnabled={true}
           domStorageEnabled={true}

@@ -30,6 +30,7 @@ import { FacebookWebhookDto } from './dto/facebook-webhook.dto';
 import { CommunicationLog } from './entities/communication-log.entity';
 import { CrmAction } from './entities';
 import { CreateActionDto } from './dto/create-action.dto';
+import { parseTaskDateInput } from '../../common/utils/timezone.util';
 
 /**
  * /crm/* is BeautyDoctors-internal data (leads, customers, tasks, statistics).
@@ -584,7 +585,7 @@ export class CrmController {
   bulkCreateTasks(@Body() data: { leadIds: string[]; salespersonId: string; dueDate: string; title: string }) {
     return this.crmService.bulkCreateActions(data.leadIds, {
       salespersonId: data.salespersonId,
-      dueDate: new Date(data.dueDate),
+      dueDate: parseTaskDateInput(data.dueDate),
       title: data.title,
       actionType: 'follow_up_call',
       status: 'pending'
@@ -598,7 +599,7 @@ export class CrmController {
   assignFormsToDay(
     @Body() data: { formNames: string[]; scheduledAt: string }
   ) {
-    return this.crmService.assignFormsToDay(data.formNames, new Date(data.scheduledAt));
+    return this.crmService.assignFormsToDay(data.formNames, parseTaskDateInput(data.scheduledAt) || new Date());
   }
 
   @Get('facebook/seed-test-leads')
@@ -661,6 +662,17 @@ export class CrmController {
       console.error('CRITICAL ERROR in getManagerAgentKpis controller:', error);
       throw error;
     }
+  }
+
+  @Get('analytics/manager/totals')
+  @ApiOperation({ summary: 'Manager view: platform-wide appointment totals and active salespeople' })
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER)
+  @UseGuards(RolesGuard)
+  getManagerPlatformTotals(@Query() query: { startDate?: string; endDate?: string }) {
+    const dateRange = query.startDate && query.endDate
+      ? { startDate: new Date(query.startDate), endDate: new Date(query.endDate) }
+      : undefined;
+    return this.crmService.getManagerPlatformTotals(dateRange);
   }
 
   @Get('analytics/manager/services')

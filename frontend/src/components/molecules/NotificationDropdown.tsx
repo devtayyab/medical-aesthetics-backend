@@ -9,6 +9,7 @@ import type { RootState, AppDispatch } from"@/store";
 import { fetchNotifications, markAsRead, markAllAsRead, fetchUnreadCount } from"@/store/slices/notificationsSlice";
 import { openDialer } from"@/store/slices/dialerSlice";
 import { notificationTarget } from "@/utils/notificationLink";
+import { useLanguage } from "@/hooks/useLanguage";
 
 const dropdownStyle = css`
  position: absolute;
@@ -91,6 +92,11 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
  const navigate = useNavigate();
  const dispatch = useDispatch<AppDispatch>();
  const { notifications } = useSelector((state: RootState) => state.notifications);
+ const { isGreek } = useLanguage();
+ const t = (el: string, en: string) => (isGreek ? el : en);
+ // Local to this dropdown, so it can never be left "loading" by another screen's request.
+ const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+ const [reloadKey, setReloadKey] = useState(0);
  const { user } = useSelector((state: RootState) => state.auth);
  const dropdownRef = useRef<HTMLDivElement>(null);
  const [pushStatus, setPushStatus] = useState<PushStatus>(() => getPushStatus());
@@ -100,8 +106,8 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
  setIsEnablingPush(true);
  const result = await enablePushNotifications(dispatch);
  setIsEnablingPush(false);
- if (result === 'granted') toast.success('Οι ειδοποιήσεις push ενεργοποιήθηκαν σε αυτή τη συσκευή.');
- else if (result === 'error') toast.error('Η ενεργοποίηση των ειδοποιήσεων απέτυχε. Δοκιμάστε ξανά.');
+ if (result === 'granted') toast.success(t('Οι ειδοποιήσεις push ενεργοποιήθηκαν σε αυτή τη συσκευή.', 'Push notifications are now enabled on this device.'));
+ else if (result === 'error') toast.error(t('Η ενεργοποίηση των ειδοποιήσεων απέτυχε. Δοκιμάστε ξανά.', 'Could not enable notifications. Please try again.'));
  setPushStatus(result === 'error' ? getPushStatus() : result);
  };
 
@@ -120,18 +126,24 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
  useEffect(() => {
  if (!isOpen) return;
  let cancelled = false;
+ setLoadState('loading');
  (async () => {
  try {
- await dispatch(fetchNotifications(20));
- if (!cancelled) await dispatch(markAllAsRead());
+ // unwrap() so a failed request is seen here (a plain dispatch never throws).
+ await dispatch(fetchNotifications(20)).unwrap();
+ if (cancelled) return;
+ setLoadState('ready');
+ dispatch(markAllAsRead());
  } catch {
+ if (cancelled) return;
+ setLoadState('error');
  dispatch(fetchUnreadCount());
  }
  })();
  return () => {
  cancelled = true;
  };
- }, [isOpen, dispatch]);
+ }, [isOpen, dispatch, reloadKey]);
 
  const formatAthens = (value: string) =>
  new Date(value).toLocaleString('el-GR', {
@@ -182,8 +194,8 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
  >
  <div className={headerStyle}>
  <div className="flex-1 min-w-0 pr-4">
- <h3 className="text-lg font-black uppercase tracking-tighter text-gray-900 leading-none truncate">Ειδοποιήσεις</h3>
- <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1 truncate">Ενημερώσεις</p>
+ <h3 className="text-lg font-black uppercase tracking-tighter text-gray-900 leading-none truncate">{t('Ειδοποιήσεις', 'Notifications')}</h3>
+ <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1 truncate">{t('Ενημερώσεις', 'Updates')}</p>
  </div>
 
  </div>
@@ -197,29 +209,48 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
  disabled={isEnablingPush}
  className="w-full h-10 bg-gray-900 text-[#CBFF38] rounded-xl font-black uppercase tracking-widest text-[10px] disabled:opacity-50"
  >
- Ενεργοποίηση ειδοποιήσεων push
+ {t('Ενεργοποίηση ειδοποιήσεων push', 'Enable push notifications')}
  </button>
  )}
  {pushStatus === 'denied' && (
  <p className="text-[11px] font-bold text-amber-800">
- Οι ειδοποιήσεις push είναι απενεργοποιημένες για αυτή τη συσκευή. Ενεργοποιήστε τις από τις ρυθμίσεις του browser / του κινητού.
+ {t('Οι ειδοποιήσεις push είναι απενεργοποιημένες για αυτή τη συσκευή. Ενεργοποιήστε τις από τις ρυθμίσεις του browser / του κινητού.', 'Push notifications are turned off for this device. Turn them on in your browser / phone settings.')}
  </p>
  )}
  {pushStatus === 'needs-install' && (
  <p className="text-[11px] font-bold text-amber-800">
- Για ειδοποιήσεις push στο iPhone: Κοινή χρήση → «Προσθήκη στην οθόνη Αφετηρίας», ανοίξτε την εφαρμογή από εκεί και πατήστε ξανά το καμπανάκι.
+ {t('Για ειδοποιήσεις push στο iPhone: Κοινή χρήση → «Προσθήκη στην οθόνη Αφετηρίας», ανοίξτε την εφαρμογή από εκεί και πατήστε ξανά το καμπανάκι.', 'For push notifications on iPhone: Share → "Add to Home Screen", open the app from there and tap the bell again.')}
  </p>
  )}
  </div>
  )}
 
  <div className={scrollAreaStyle}>
- {notifications.length === 0 ? (
+ {loadState === 'error' && (
+ <div className="px-6 py-2.5 bg-gray-50 border-b border-gray-100 flex items-center justify-between gap-3" role="status">
+ <p className="text-[11px] font-bold text-gray-500">
+ {t('Δεν ήταν δυνατή η φόρτωση των ειδοποιήσεων.', 'Could not load notifications.')}
+ </p>
+ <button
+ type="button"
+ onClick={() => setReloadKey((k) => k + 1)}
+ className="text-[11px] font-black text-gray-900 underline shrink-0"
+ >
+ {t('Δοκιμάστε ξανά', 'Try again')}
+ </button>
+ </div>
+ )}
+ {loadState === 'loading' && notifications.length === 0 ? (
+ <div className="py-20 flex flex-col items-center justify-center px-8" role="status" aria-live="polite">
+ <div className="size-8 rounded-full border-2 border-gray-200 border-t-gray-500 animate-spin mb-4" />
+ <p className="text-[11px] font-bold text-gray-400">{t('Φόρτωση...', 'Loading...')}</p>
+ </div>
+ ) : notifications.length === 0 ? (
  <div className="py-20 text-center flex flex-col items-center justify-center px-8">
  <div className="size-16 rounded-full bg-gray-50 flex items-center justify-center mb-4">
  <Bell className="text-gray-200" size={32} />
  </div>
- <p className="text-sm font-black uppercase tracking-tighter text-gray-400">Δεν υπάρχουν ειδοποιήσεις</p>
+ <p className="text-sm font-black uppercase tracking-tighter text-gray-400">{t('Δεν υπάρχουν ειδοποιήσεις', 'No notifications')}</p>
  </div>
  ) : (
  notifications.map((notif) => (
@@ -274,7 +305,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ isOp
  className="w-full h-14 bg-gray-900 text-[#CBFF38] hover:bg-black transition-all rounded-2xl flex items-center justify-center gap-3 font-black uppercase tracking-widest text-xs decoration-none"
  style={{ textDecoration: 'none' }}
  >
- Όλες οι ειδοποιήσεις
+ {t('Όλες οι ειδοποιήσεις', 'All notifications')}
  <ExternalLink size={14} />
  </Link>
  </div>

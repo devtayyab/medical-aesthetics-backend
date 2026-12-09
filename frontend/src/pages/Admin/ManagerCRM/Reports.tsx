@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from"react";
+import { useLanguage } from '@/hooks/useLanguage';
 import { useNavigate } from"react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
 import { DataTable } from"@/components/ui/DataTable";
@@ -46,6 +47,7 @@ export const Reports: React.FC = () => {
  const [cash, setCash] = useState<AgentCashflow[]>([]);
  const [loading, setLoading] = useState(true);
  const [selectedPeriod, setSelectedPeriod] = useState("30");
+ const { isGreek } = useLanguage();
  const [isRefreshing, setIsRefreshing] = useState(false);
  const navigate = useNavigate();
 
@@ -94,7 +96,7 @@ export const Reports: React.FC = () => {
  <div>
  <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 flex items-center gap-3">
  <BarChart3 className="h-6 w-6 md:h-8 md:w-8 text-[#CBFF38] shrink-0" />
- Manager CRM Reports
+ {isGreek ? 'Αναφορές CRM' : 'Manager CRM Reports'}
  </h1>
  <p className="text-muted-foreground mt-1">Detailed performance metrics for your sales team.</p>
  </div>
@@ -232,11 +234,19 @@ export const Reports: React.FC = () => {
  cell: ({ row }: any) => <div className="font-medium text-gray-900">{row.original.totalContacts}</div>
  },
  {
+ accessorKey:"totalCalls",
+ header: isGreek ? "Κλήσεις" : "Calls",
+ cell: ({ row }: any) => <div className="font-medium text-gray-900">{row.original.totalCalls ?? 0}</div>
+ },
+ {
  accessorKey:"realCommunications",
- header:"Real",
+ // Real = calls in which the customer was reached (not: no answer, wrong number, voicemail, busy).
+ // Real % = real calls / all calls.
+ header: isGreek ? "Πραγματικές (%)" : "Real (%)",
  cell: ({ row }: any) => {
- const pct = row.original.totalContacts > 0
- ? Math.round((row.original.realCommunications / row.original.totalContacts) * 100)
+ const calls = Number(row.original.totalCalls ?? 0);
+ const pct = calls > 0
+ ? Math.round((row.original.realCommunications / calls) * 100)
  : 0;
  return (
  <div className="flex items-center gap-2">

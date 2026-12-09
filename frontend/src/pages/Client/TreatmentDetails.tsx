@@ -155,8 +155,8 @@ export const TreatmentDetails: React.FC = () => {
  const desc =
  stripHtmlForMeta(treatment.shortDescription || treatment.fullDescription, 160) ||
  (isEl
- ? `Ανακαλύψτε τη θεραπεία ${treatment.name}${cat ? ` (${cat})` : ""} από πιστοποιημένους ιατρούς και κλινικές στο BeautyDoctors.`
- : `Explore ${treatment.name}${cat ? ` (${cat})` : ""} offered by verified doctors and clinics on BeautyDoctors.`);
+ ? `Ανακαλύψτε τη θεραπεία ${treatment.name}${cat ? ` (${cat})` : ""} από συνεργαζόμενους ιατρούς και κλινικές στο BeautyDoctors.`
+ : `Explore ${treatment.name}${cat ? ` (${cat})` : ""} offered by partner doctors and clinics on BeautyDoctors.`);
  setPageMeta({
  title: `${treatment.name} | BeautyDoctors`,
  description: desc,
@@ -292,10 +292,9 @@ export const TreatmentDetails: React.FC = () => {
  <section id="clinics-list" className="py-8 sm:py-16 bg-white">
  <div className="container mx-auto px-4 sm:px-8">
  <div className="mb-6 sm:mb-12">
- <span className="text-[9px] font-black text-lime-600 uppercase tracking-[0.3em] mb-1.5 block">{getPreferredLanguage() === 'el' ? 'Κορυφαία Επιλογή' : 'Premium Selection'}</span>
  <h2 className="text-2xl sm:text-3xl md:text-4xl font-black uppercase tracking-tighter text-gray-900 leading-snug flex flex-wrap items-center gap-2">
- <span>{getPreferredLanguage() === 'el' ? 'Πιστοποιημένοι' : 'Verified'}</span>
- <span className="text-[#CBFF38] bg-black px-2.5 py-0.5 rounded-lg">{getPreferredLanguage() === 'el' ? 'Ιατροί' : 'Practitioners'}</span>
+ <span>{getPreferredLanguage() === 'el' ? 'Συνεργαζόμενοι' : 'Partner'}</span>
+ <span className="text-[#CBFF38] bg-black px-2.5 py-0.5 rounded-lg">{getPreferredLanguage() === 'el' ? 'Ιατροί' : 'Doctors'}</span>
  </h2>
  </div>
           {!isAuthenticated ? (
@@ -308,8 +307,8 @@ export const TreatmentDetails: React.FC = () => {
               </h3>
               <p className="text-sm text-gray-400 max-w-md mx-auto mb-6">
                 {getPreferredLanguage() === 'el'
-                  ? 'Για πρόσβαση σε πιστοποιημένες κλινικές, εξειδικευμένους ιατρούς και τιμές, παρακαλούμε συνδεθείτε.'
-                  : 'To access verified aesthetic clinics, expert practitioners, and real-time treatment prices, please log in.'}
+                  ? 'Για πρόσβαση σε συνεργαζόμενες κλινικές, εξειδικευμένους ιατρούς και τιμές, παρακαλούμε συνδεθείτε.'
+                  : 'To access partner aesthetic clinics, expert practitioners, and real-time treatment prices, please log in.'}
               </p>
               <button
                 onClick={() => navigate(`/login?redirect=${encodeURIComponent(`/treatment/${id}`)}`)}
@@ -372,7 +371,7 @@ export const TreatmentDetails: React.FC = () => {
                 ))
               ) : (
                 <div className="col-span-full py-12 text-center text-gray-400 font-bold uppercase text-xs tracking-widest">
-                  {getPreferredLanguage() === 'el' ? 'Δεν υπάρχουν διαθέσιμοι πιστοποιημένοι ιατροί αυτή τη στιγμή.' : 'No verified practitioners currently available for this protocol.'}
+                  {getPreferredLanguage() === 'el' ? 'Δεν υπάρχουν διαθέσιμοι συνεργαζόμενοι ιατροί αυτή τη στιγμή.' : 'No partner doctors currently available for this protocol.'}
                 </div>
               )}
             </div>

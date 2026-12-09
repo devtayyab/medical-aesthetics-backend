@@ -51,7 +51,8 @@ import GynecologyIcon from "@/assets/Icons/TreatmentIcons/GynecologyIcon.svg";
 import LongevityIcon from "@/assets/Icons/TreatmentIcons/LongevityIcon.svg";
 import { useCategoryTree, useTopTreatments } from "@/hooks/useCategoryTree";
 import { getImageUrl } from "@/utils/imageUrl";
-import HomeMobAppImg from "@/assets/HomeMobAppImg.svg";
+import SiteLogoWhite from "@/assets/BeautyDoctors_logo_white.svg";
+import { Search as LucideSearch, Calendar as LucideCalendar } from "lucide-react";
 
 export const getCategoryDistinctIcon = (name: string, apiIcon?: string | null): string => {
   if (apiIcon && (apiIcon.startsWith('http') || apiIcon.startsWith('/') || apiIcon.startsWith('data:'))) {
@@ -122,6 +123,7 @@ import RejuvenationElite from"@/assets/Treatments/rejuvenation_elite.png";
 import PrpElite from"@/assets/Treatments/prp_therapy_elite.png";
 import BeardElite from"@/assets/Treatments/beard_transplant_elite.png";
 import { FEATURE_GIFT_CARDS } from"@/config/features";
+import { GOOGLE_PLAY_URL } from "@/constants/appStores";
 
 const getFallbackImage = (name: string): string => {
  const n = name.toLowerCase();
@@ -368,35 +370,43 @@ const mainCategories = [
  )}
  </AnimatePresence>
 
- {/* Hero Section */}
- <section 
- className="relative w-full bg-cover bg-no-repeat bg-[82%_center] sm:bg-[85%_center] md:bg-[88%_center] lg:bg-center flex items-center min-h-[660px] lg:min-h-[740px]"
- style={{ 
- backgroundImage: `url(${HeaderBanner})`
- }}
+ {/* Hero Section.
+     Mobile (< md): a compact banner showing the model full length, title straight on the photo,
+     and the search card as a solid white block right below the image.
+     Desktop (md+): the wide hero with the search box on top of the photo, as before. */}
+ <section
+ className="relative w-full bg-white md:bg-[image:var(--home-hero)] md:bg-cover md:bg-no-repeat md:bg-[88%_center] lg:bg-center md:flex md:items-center md:min-h-[660px] lg:min-h-[740px]"
+ style={{ ['--home-hero' as any]: `url(${HeaderBanner})` }}
  >
- <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/50 to-transparent sm:from-white/70 sm:via-white/30 md:from-white/20 md:via-transparent md:to-transparent pointer-events-none" />
+ <img
+ src={HeaderBanner}
+ alt=""
+ aria-hidden="true"
+ className="md:hidden block w-full h-[100vw] max-h-[400px] object-cover object-[82%_center] select-none pointer-events-none"
+ />
+ <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-white/20 via-transparent to-transparent pointer-events-none" />
 
  {/* Content Overlay */}
- <div className="relative z-10 w-full py-12 md:py-20">
- <div className="max-w-[1280px] mx-auto w-full px-5 sm:px-8 lg:px-12">
- <div className="flex flex-col max-w-xl">
-  <div className="mb-6">
-   <h1 className="text-gray-950 text-2xl sm:text-4xl md:text-[44px] lg:text-[48px] font-black mb-3 leading-[1.12] uppercase tracking-tight notranslate" translate="no">
-   {isGreek ? 'ΒΡΕΙΤΕ ΤΗ ΣΩΣΤΗ' : 'FIND THE RIGHT'} <br />
-   <span className="text-[#A3E635] inline-block">{isGreek ? 'ΘΕΡΑΠΕΙΑ ΓΙΑ ΕΣΑΣ' : 'TREATMENT FOR YOU'}</span>
+ <div className="md:relative z-10 w-full md:py-20">
+ <div className="max-w-[1280px] mx-auto w-full md:px-8 lg:px-12">
+ <div className="flex flex-col md:max-w-xl">
+  <div className="absolute top-5 left-4 w-[52%] max-w-[210px] sm:max-w-[300px] md:static md:w-auto md:max-w-none md:mb-6">
+   <h1 className="max-w-[172px] sm:max-w-none text-gray-950 text-[22px] sm:text-3xl md:text-[44px] lg:text-[48px] font-black mb-2 md:mb-3 !leading-[1.12] uppercase tracking-tight notranslate" translate="no">
+   <span className="md:block">{isGreek ? 'ΒΡΕΙΤΕ ΤΗ ΣΩΣΤΗ' : 'FIND THE RIGHT'}</span>{' '}
+   <span className="text-[#A3E635] md:block">{isGreek ? 'ΘΕΡΑΠΕΙΑ ΓΙΑ ΕΣΑΣ' : 'TREATMENT FOR YOU'}</span>
    </h1>
 
-  <p className="text-gray-700 text-xs sm:text-sm md:text-[15px] max-w-lg leading-relaxed font-medium">
+  <p className="text-gray-800 md:text-gray-700 text-[11.5px] sm:text-sm md:text-[15px] max-w-[178px] sm:max-w-[260px] md:max-w-lg leading-snug md:leading-relaxed font-medium">
   {isGreek
     ? 'Συνδεθείτε με συμμετέχοντες ιατρούς και κλινικές για ιατρική αξιολόγηση και εξατομικευμένο θεραπευτικό πλάνο.'
     : 'Connect with participating doctors and clinics for medical assessment and personalized treatment planning.'}
   </p>
   </div>
 
- <div className="w-full max-w-[500px]">
+ <div className="w-full md:max-w-[500px] px-4 pt-4 pb-2 md:p-0">
  <SearchBar
  onSearch={handleSearch}
+ className="mx-auto md:mx-0"
  />
  </div>
  </div>
@@ -857,7 +867,7 @@ const mainCategories = [
     </div>
   </div>
 
-  <div className="pt-12 grid grid-cols-1 lg:grid-cols-2 items-center gap-12">
+  <div className="pt-12 pb-12 lg:pb-16 grid grid-cols-1 lg:grid-cols-2 items-center gap-12">
     <div className="text-center lg:text-left">
       <h2 className="text-3xl font-bold text-[#33373F] mb-4">
         {isGreek ? 'Κατεβάστε την εφαρμογή μας' : 'Download our app'}
@@ -884,29 +894,70 @@ const mainCategories = [
             <span className="font-bold text-lg">App Store</span>
           </span>
         </div>
-        <div
-          className="relative bg-black text-white flex items-center rounded-xl px-5 py-3 gap-3 opacity-60 cursor-not-allowed shadow-lg select-none"
-          aria-disabled="true"
-          aria-label={isGreek ? 'Google Play: έρχεται σύντομα' : 'Google Play: coming soon'}
-          title={isGreek ? 'Έρχεται σύντομα' : 'Coming soon'}
+        <a
+          href={GOOGLE_PLAY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="relative bg-black text-white flex items-center rounded-xl px-5 py-3 gap-3 shadow-lg select-none transition hover:bg-gray-900"
+          aria-label={isGreek ? 'Κατεβάστε την εφαρμογή από το Google Play' : 'Get the app on Google Play'}
         >
           <FaGooglePlay size={28} />
           <span className="text-left leading-none">
             <span className="text-[10px] uppercase tracking-wider block mb-1">
-              {isGreek ? 'ΣΥΝΤΟΜΑ ΔΙΑΘΕΣΙΜΟ' : 'Coming soon'}
+              {isGreek ? 'ΔΙΑΘΕΣΙΜΟ ΣΤΟ' : 'Get it on'}
             </span>
             <span className="font-bold text-lg">Google Play</span>
           </span>
-        </div>
+        </a>
       </div>
     </div>
 
-    <div className="flex justify-center lg:justify-end">
-      <img
-        src={HomeMobAppImg}
-        alt="BeautyDoctors Mobile App"
-        className="w-full max-w-[380px] drop-shadow-2xl hover:scale-105 transition-transform duration-500"
-      />
+    {/* Phone mockup drawn in CSS (fixed height, so it is never clipped by the section) around the live hero artwork */}
+    <div className="flex justify-center lg:justify-end lg:pr-10" aria-hidden="true">
+      <div className="relative w-[250px] h-[520px] shrink-0 rounded-[42px] bg-gray-900 p-[9px] shadow-[0_30px_60px_-15px_rgba(15,23,42,0.45)]">
+        <div className="absolute top-[9px] left-1/2 -translate-x-1/2 z-10 h-[18px] w-[92px] rounded-b-2xl bg-gray-900" />
+        <div className="h-full w-full overflow-hidden rounded-[34px] bg-white flex flex-col">
+          <div className="bg-[#1E2330] pt-7 pb-2.5 px-4 flex items-center justify-between">
+            <img src={SiteLogoWhite} alt="" className="h-7 w-auto" />
+            <span className="flex flex-col gap-[3px]">
+              <span className="block h-[2px] w-4 rounded bg-white" />
+              <span className="block h-[2px] w-4 rounded bg-white" />
+              <span className="block h-[2px] w-4 rounded bg-white" />
+            </span>
+          </div>
+          <div className="relative h-[250px] shrink-0">
+            <img src={HeaderBanner} alt="" className="h-full w-full object-cover object-[88%_center]" />
+            <div className="absolute top-3 left-3 w-[112px]">
+              <p className="text-[12px] font-black uppercase leading-[1.12] tracking-tight text-gray-950 notranslate" translate="no">
+                {isGreek ? 'ΒΡΕΙΤΕ ΤΗ ΣΩΣΤΗ' : 'FIND THE RIGHT'}{' '}
+                <span className="text-[#A3E635]">{isGreek ? 'ΘΕΡΑΠΕΙΑ ΓΙΑ ΕΣΑΣ' : 'TREATMENT FOR YOU'}</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex-1 bg-white px-3 pt-3">
+            <div className="rounded-2xl border border-gray-200 bg-white shadow-md">
+              <div className="flex items-center gap-2.5 border-b border-gray-100 px-3 py-2.5">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-gray-100 text-gray-600"><LucideSearch size={13} /></span>
+                <span className="text-left leading-tight">
+                  <span className="block text-[10px] font-bold text-gray-900">{isGreek ? 'Αναζήτηση θεραπειών' : 'Search Treatments'}</span>
+                  <span className="block text-[8px] font-medium text-gray-500">{isGreek ? 'Επιλέξτε θεραπεία' : 'Choose your treatment'}</span>
+                </span>
+              </div>
+              <div className="flex items-center gap-2.5 px-3 py-2.5">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-gray-100 text-gray-600"><LucideCalendar size={13} /></span>
+                <span className="text-left leading-tight">
+                  <span className="block text-[10px] font-bold text-gray-900">{isGreek ? 'Επιλογή ημερομηνίας' : 'Select Date'}</span>
+                  <span className="block text-[8px] font-medium text-gray-500">{isGreek ? 'Ημερομηνία επίσκεψης' : 'Choose your visit date'}</span>
+                </span>
+              </div>
+            </div>
+            <div className="mt-3 rounded-2xl border border-gray-200 px-3 py-2.5 text-center">
+              <span className="block text-[10px] font-bold text-gray-900">{isGreek ? 'Θεραπείες' : 'Treatments'}</span>
+              <span className="block text-[8px] font-medium text-gray-500">{isGreek ? 'Αναζητήστε θεραπείες ανά κατηγορία' : 'Browse treatments by category'}</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   </div>

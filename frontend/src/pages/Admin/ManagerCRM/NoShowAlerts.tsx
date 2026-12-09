@@ -1,4 +1,5 @@
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/hooks/useLanguage';
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
@@ -21,6 +22,7 @@ import { cn } from"@/lib/utils";
 
 export const NoShowAlerts: React.FC = () => {
  const navigate = useNavigate();
+ const { isGreek } = useLanguage();
  const [rows, setRows] = useState<NoShowAlert[]>([]);
  const [loading, setLoading] = useState(true);
  const [isRefreshing, setIsRefreshing] = useState(false);
@@ -236,7 +238,7 @@ export const NoShowAlerts: React.FC = () => {
 
  <Card className="border-l-4 border-l-emerald-500">
  <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 text-muted-foreground font-medium text-xs uppercase tracking-wider">
- Next Step
+ {isGreek ? 'Επόμενο βήμα' : 'Next Step'}
  <Phone className="h-4 w-4 text-emerald-500" />
  </CardHeader>
  <CardContent>

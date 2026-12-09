@@ -72,6 +72,10 @@ export const adminService = {
   redeemGiftCard: (data: { code: string; amount: number }) => api.post('/admin/gift-cards/redeem', data),
   getBlogCategories: () => api.get('/admin/blogs/categories'),
   createBlogCategory: (data: { name: string; slug: string }) => api.post('/admin/blogs/categories', data),
+  updateBlogCategory: (id: string, data: { name: string; slug?: string }) => api.put(`/admin/blogs/categories/${id}`, data),
+  /** `moveTo` = id of the category that takes over this category's articles (required when it is not empty). */
+  deleteBlogCategory: (id: string, moveTo?: string) =>
+    api.delete(`/admin/blogs/categories/${id}`, { params: { moveTo: moveTo || undefined } }),
   getBlogPosts: (search?: string) => api.get('/admin/blogs/posts', { params: { search } }),
   getBlogPost: (id: string) => api.get(`/admin/blogs/posts/${id}`),
   createBlogPost: (data: any) => api.post('/admin/blogs/posts', data),

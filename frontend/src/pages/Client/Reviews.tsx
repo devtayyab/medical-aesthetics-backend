@@ -13,17 +13,16 @@ import { motion, AnimatePresence } from "framer-motion";
 // Use the crisp, unblurred reviews hero image
 import HeroBg from "@/assets/Reviews_Hero.png";
 import { formatDate } from "@/utils/formatters";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 const glassCard = css`
-  background: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  background: #ffffff;
   border-radius: 28px;
   @media (min-width: 640px) {
     border-radius: 36px;
   }
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
+  border: 1px solid #E5E7EB;
   width: 100%;
   max-width: 1100px;
   margin: 0 auto 40px;
@@ -33,21 +32,19 @@ const glassCard = css`
 `;
 
 const reviewCard = css`
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: #ffffff;
+  border: 1px solid #E5E7EB;
   border-radius: 28px;
   padding: 24px;
-  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.05);
   transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
   
   &:hover {
-    background: rgba(255, 255, 255, 0.78);
+    background: #ffffff;
     border-color: rgba(203, 255, 56, 0.7);
-    box-shadow: 0 30px 60px -10px rgba(203, 255, 56, 0.15), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 30px 60px -10px rgba(203, 255, 56, 0.15);
     transform: translateY(-4px);
   }
 `;
@@ -127,29 +124,14 @@ export const Reviews: React.FC = () => {
 
   return (
     <div className="min-h-screen relative bg-[#F8FAFC] overflow-x-hidden">
-      {/* Background Hero Banner - 100% Crisp, unblurred doctor & patient visual */}
-      <div className="absolute top-0 inset-x-0 h-[640px] sm:h-[740px] lg:h-[820px] z-0 pointer-events-none overflow-hidden">
-        <img
-          src={HeroBg}
-          style={{ objectPosition: '85% 15%', filter: 'none', imageRendering: 'auto' }}
-          className="w-full h-full object-cover"
-          alt="Review Hero"
-        />
-        {/* Soft Ambient Left Gradient strictly behind typography so text is 100% readable while the doctor & patient remain totally crisp & visible */}
-        <div className="absolute inset-y-0 left-0 w-full sm:w-2/3 max-w-2xl bg-gradient-to-r from-white/95 via-white/45 to-transparent pointer-events-none" />
-        {/* Soft bottom blend to transition smoothly into page base */}
-        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent pointer-events-none" />
-      </div>
-
-      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-24">
-        {/* Page Title & Floating Glass Breadcrumbs */}
-        <div className="max-w-xl mb-10 sm:mb-14">
+      <PageHeroBanner image={HeroBg} imagePosition="85% 15%" maxWidthClass="max-w-[1300px]">
+        <div className="max-w-xl">
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
+            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
-            <Link to="/my-account" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">ACCOUNT</Link>
+            <Link to="/my-account" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">{isGreek ? "ΛΟΓΑΡΙΑΣΜΟΣ" : "ACCOUNT"}</Link>
             <ChevronRight size={12} className="text-[#84cc16]" />
             <span className="text-[#84cc16] font-extrabold">{isGreek ? "ΑΞΙΟΛΟΓΗΣΕΙΣ" : "RATINGS & FEEDBACK"}</span>
           </motion.div>
@@ -171,7 +153,9 @@ export const Reviews: React.FC = () => {
             {isGreek ? "Μοιραστείτε την εμπειρία σας από το ραντεβού σας και βοηθήστε μας να βελτιώσουμε τις υπηρεσίες μας." : "Share your feedback about your appointment and experience with Beauty Doctors."}
           </motion.p>
         </div>
+      </PageHeroBanner>
 
+      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-24">
         {/* Success Banner */}
         <AnimatePresence>
           {successMessage && (
@@ -202,7 +186,7 @@ export const Reviews: React.FC = () => {
               className={glassCard}
             >
               <div className="flex flex-col lg:flex-row">
-                <div className="w-full lg:w-[400px] bg-white/70 backdrop-blur-md p-6 sm:p-12 lg:p-16 border-r border-white/80">
+                <div className="w-full lg:w-[400px] bg-white p-6 sm:p-12 lg:p-16 border-r border-gray-200">
                   <button
                     onClick={() => setSelectedAppointment(null)}
                     className="mb-12 flex items-center gap-2 text-gray-500 hover:text-black transition-colors text-[10px] font-black uppercase tracking-widest"
@@ -220,14 +204,14 @@ export const Reviews: React.FC = () => {
                   </p>
 
                   <div className="mt-12 py-8 border-t border-gray-200/70">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Treatment Detail</p>
+                    <p className="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-4">Treatment Detail</p>
                     <h4 className="text-xl font-black text-gray-900 uppercase mb-2">{treatmentTitle(selectedAppointment)}</h4>
                     <p className="text-xs font-bold text-gray-600 mb-1 flex items-center gap-2"><MapPin size={12} className="text-[#84cc16]" /> {selectedAppointment.clinic?.name}</p>
                     <p className="text-xs font-bold text-gray-600 flex items-center gap-2"><Clock size={12} className="text-[#84cc16]" /> {formatDate(selectedAppointment.startTime)}</p>
                   </div>
                 </div>
 
-                <div className="flex-1 p-6 sm:p-12 lg:p-20 bg-white/60 backdrop-blur-md">
+                <div className="flex-1 p-6 sm:p-12 lg:p-20 bg-white">
                   <ReviewForm onSubmit={handleSubmitReview} />
                 </div>
               </div>
@@ -243,11 +227,11 @@ export const Reviews: React.FC = () => {
               {isLoading ? (
                 <div className="flex flex-col items-center py-32 gap-6">
                   <div className="size-12 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-                  <p className="text-gray-400 font-black text-[11px] uppercase tracking-[0.2em]">Accessing review portal...</p>
+                  <p className="text-gray-600 font-black text-[11px] uppercase tracking-[0.2em]">Accessing review portal...</p>
                 </div>
               ) : completedAppointments.length === 0 ? (
                 <div className={`${glassCard} text-center py-20 sm:py-32 px-6 sm:px-12`}>
-                  <div className="size-20 bg-white/70 rounded-[28px] flex items-center justify-center mx-auto mb-8 text-gray-400 border border-white/80 shadow-sm">
+                  <div className="size-20 bg-white rounded-[28px] flex items-center justify-center mx-auto mb-8 text-gray-600 border border-gray-200 shadow-sm">
                     <MessageSquare size={38} />
                   </div>
                   <h3 className="text-2xl sm:text-3xl font-black uppercase text-gray-900 mb-4 tracking-tight">
@@ -296,7 +280,7 @@ export const Reviews: React.FC = () => {
                           {apt.clinic?.name || "Wellness Clinic"}
                         </div>
 
-                        <div className="flex items-center gap-1.5 mb-8 p-2.5 rounded-xl bg-white/60 border border-white/80 backdrop-blur-sm w-fit">
+                        <div className="flex items-center gap-1.5 mb-8 p-2.5 rounded-xl bg-white border border-gray-200 w-fit">
                           {[1, 2, 3, 4, 5].map(s => (
                             <Star key={s} size={16} className="text-amber-400 fill-amber-400" />
                           ))}
@@ -314,29 +298,29 @@ export const Reviews: React.FC = () => {
                   </div>
 
                   {totalPages > 1 && (
-                    <div className="mb-20 px-6 py-5 bg-white/65 hover:bg-white/75 backdrop-blur-xl rounded-3xl border border-white/85 shadow-[0_20px_50px_rgba(0,0,0,0.05)] flex flex-col sm:flex-row items-center justify-between gap-4 transition-all duration-300">
+                    <div className="mb-20 px-6 py-5 bg-white rounded-3xl border border-gray-200 shadow-[0_20px_50px_rgba(0,0,0,0.05)] flex flex-col sm:flex-row items-center justify-between gap-4 transition-all duration-300">
                       <p className="text-[11px] font-black uppercase tracking-widest text-gray-500">
                         {isGreek ? `Εμφάνιση ${(currentPage - 1) * itemsPerPage + 1} - ${Math.min(currentPage * itemsPerPage, completedAppointments.length)} από ${completedAppointments.length}` : `Showing ${(currentPage - 1) * itemsPerPage + 1} - ${Math.min(currentPage * itemsPerPage, completedAppointments.length)} of ${completedAppointments.length} appointments`}
                       </p>
                       <div className="flex items-center gap-2">
-                        <button type="button" onClick={() => { setCurrentPage(p => Math.max(1, p - 1)); window.scrollTo({ top: 250, behavior: 'smooth' }); }} disabled={currentPage === 1} className="size-9 rounded-xl border border-white/80 bg-white/70 backdrop-blur-sm flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:hover:bg-white/70 disabled:hover:text-gray-700 disabled:hover:border-white/80 disabled:cursor-not-allowed transition-all shadow-sm" title="Previous page">
+                        <button type="button" onClick={() => { setCurrentPage(p => Math.max(1, p - 1)); window.scrollTo({ top: 250, behavior: 'smooth' }); }} disabled={currentPage === 1} className="size-9 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled: disabled:hover:text-gray-700 disabled:hover:border-gray-200 disabled:cursor-not-allowed transition-all shadow-sm" title="Previous page">
                           <ChevronLeft size={16} />
                         </button>
                         <div className="flex items-center gap-1.5">
                           {Array.from({ length: totalPages }, (_, idx) => idx + 1).map(pageNum => {
                             if (totalPages > 6 && pageNum !== 1 && pageNum !== totalPages && Math.abs(pageNum - currentPage) > 1) {
-                              if (pageNum === 2 || pageNum === totalPages - 1) return <span key={pageNum} className="px-1 text-gray-400 text-xs font-black">...</span>;
+                              if (pageNum === 2 || pageNum === totalPages - 1) return <span key={pageNum} className="px-1 text-gray-600 text-xs font-black">...</span>;
                               return null;
                             }
                             const isActive = pageNum === currentPage;
                             return (
-                              <button key={pageNum} type="button" onClick={() => { setCurrentPage(pageNum); window.scrollTo({ top: 250, behavior: 'smooth' }); }} className={`size-9 rounded-xl text-xs font-black transition-all ${isActive ? 'bg-black text-[#CBFF38] shadow-md shadow-black/10' : 'bg-white/70 backdrop-blur-sm border border-white/80 text-gray-700 hover:border-black hover:text-black'}`}>
+                              <button key={pageNum} type="button" onClick={() => { setCurrentPage(pageNum); window.scrollTo({ top: 250, behavior: 'smooth' }); }} className={`size-9 rounded-xl text-xs font-black transition-all ${isActive ? 'bg-black text-[#CBFF38] shadow-md shadow-black/10' : 'bg-white border border-gray-200 text-gray-700 hover:border-black hover:text-black'}`}>
                                 {pageNum}
                               </button>
                             );
                           })}
                         </div>
-                        <button type="button" onClick={() => { setCurrentPage(p => Math.min(totalPages, p + 1)); window.scrollTo({ top: 250, behavior: 'smooth' }); }} disabled={currentPage === totalPages} className="size-9 rounded-xl border border-white/80 bg-white/70 backdrop-blur-sm flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:hover:bg-white/70 disabled:hover:text-gray-700 disabled:hover:border-white/80 disabled:cursor-not-allowed transition-all shadow-sm" title="Next page">
+                        <button type="button" onClick={() => { setCurrentPage(p => Math.min(totalPages, p + 1)); window.scrollTo({ top: 250, behavior: 'smooth' }); }} disabled={currentPage === totalPages} className="size-9 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled: disabled:hover:text-gray-700 disabled:hover:border-gray-200 disabled:cursor-not-allowed transition-all shadow-sm" title="Next page">
                           <ChevronRight size={16} />
                         </button>
                       </div>

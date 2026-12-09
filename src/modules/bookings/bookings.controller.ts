@@ -63,7 +63,8 @@ export class BookingsController {
     if (this.bookingsService.isClinicAccountRole(user?.role)) {
       // Throws NotFound unless the appointment belongs to one of the account's clinics.
       await this.bookingsService.findAppointmentForClinic(id, user.id, role);
-    } else if (role === UserRole.SALESPERSON) {
+    } else if (['salesperson', 'manager', 'admin'].includes(role)) {
+      // A clinic's own customer is only "Occupied" time for BeautyDoctors staff
       const isPrivate =
         !appointment.isBeautyDoctorsClient &&
         !(appointment.client as any)?.isBeautyDoctorsMember &&
@@ -339,6 +340,8 @@ export class BookingsController {
 
     try {
       if (!isClient) this.assertNotLockedForSales(appointment, req.user);
+      // Customers may reschedule on their own only up to 24 hours before the appointment.
+      else this.bookingsService.assertClientChangeAllowed(appointment);
       return await this.bookingsService.reschedule(
         id,
         start,
@@ -394,7 +397,9 @@ export class BookingsController {
   @Patch('appointments/:id/cancel')
   @ApiOperation({ summary: 'Cancel appointment' })
   async cancel(@Param('id') id: string, @Body() body: { refund?: boolean; reason?: string; cancellationReason?: string; notes?: string }, @Request() req) {
-    await this.assertCanAccess(id, req.user);
+    const appointment = await this.assertCanAccess(id, req.user);
+    // Customers may cancel on their own only up to 24 hours before the appointment.
+    if (!this.isStaff(req.user)) this.bookingsService.assertClientChangeAllowed(appointment);
     // All staff may cancel an appointment; if it is paid, BookingsService leaves payment untouched
     // and notifies admins (only an admin may set refund=true).
     const reasonText = body?.reason ?? body?.cancellationReason ?? body?.notes;

@@ -13,17 +13,16 @@ import toast from "react-hot-toast";
 // High-clarity hero portrait
 import HeroBg from "@/assets/personal detailis.jpg.jpeg";
 import { formatDate } from "@/utils/formatters";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 const glassCard = css`
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: #ffffff;
   border-radius: 28px;
   @media (min-width: 640px) {
     border-radius: 36px;
   }
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
   padding: 24px 20px;
   @media (min-width: 640px) {
     padding: 44px 48px;
@@ -38,7 +37,7 @@ const glassCard = css`
 
   &:hover {
     border-color: rgba(203, 255, 56, 0.6);
-    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12);
   }
 `;
 
@@ -72,9 +71,7 @@ const inputGroup = css`
         height: 60px;
         padding: 0 24px 0 56px;
       }
-      background: rgba(255, 255, 255, 0.6);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: #ffffff;
       border: 1px solid rgba(226, 232, 240, 0.85);
       border-radius: 16px;
       @media (min-width: 640px) {
@@ -89,7 +86,7 @@ const inputGroup = css`
       }
 
       &:focus {
-        background: rgba(255, 255, 255, 0.95);
+        background: #ffffff;
         border-color: #CBFF38;
         box-shadow: 0 0 0 3px rgba(203, 255, 56, 0.25), 0 10px 25px -10px rgba(0, 0, 0, 0.05);
         outline: none;
@@ -237,27 +234,12 @@ export const PersonalDetails: React.FC = () => {
 
   return (
     <div className="min-h-screen relative bg-[#F8FAFC] overflow-x-hidden">
-      {/* Background Hero Portrait - 100% Crisp, natural clarity & warmth */}
-      <div className="absolute top-0 right-0 h-[520px] sm:h-[620px] lg:h-[700px] w-full sm:w-2/3 lg:w-3/5 z-0 pointer-events-none overflow-hidden opacity-40 sm:opacity-90 lg:opacity-100 transition-opacity duration-300">
-        <img
-          src={HeroBg}
-          style={{ objectPosition: 'right 15%', filter: 'none', imageRendering: 'auto' }}
-          className="w-full h-full object-cover object-right"
-          alt="Personal Details Hero"
-        />
-        {/* Soft left gradient fade to blend smoothly into background */}
-        <div className="absolute inset-y-0 left-0 w-28 sm:w-48 bg-gradient-to-r from-[#F8FAFC] to-transparent pointer-events-none" />
-        {/* Soft bottom blend to transition smoothly into page base */}
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent pointer-events-none" />
-      </div>
-
-      <div className="relative z-10 max-w-[1250px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-24">
-        {/* Page Title & Floating Glass Breadcrumbs */}
-        <div className="max-w-xl mb-10 sm:mb-14">
+      <PageHeroBanner image={HeroBg} imagePosition="right 15%" maxWidthClass="max-w-[1250px]">
+        <div className="max-w-xl">
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
+            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
             <Link to="/my-account" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">
               {isGreek ? "ΛΟΓΑΡΙΑΣΜΟΣ" : "ACCOUNT"}
@@ -287,7 +269,9 @@ export const PersonalDetails: React.FC = () => {
               : "Keep your account details up to date for appointments, account notifications and communication with your selected clinics and doctors."}
           </motion.p>
         </div>
+      </PageHeroBanner>
 
+      <div className="relative z-10 max-w-[1250px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-24">
         {/* Details Card */}
         <motion.div
           initial={{ opacity: 0, y: 25 }}
@@ -305,7 +289,7 @@ export const PersonalDetails: React.FC = () => {
                   <h3 className="text-xl sm:text-2xl font-black uppercase text-gray-900 tracking-tight">
                     {isGreek ? "Στοιχεία προφίλ" : "Information"}
                   </h3>
-                  <p className="text-[10px] sm:text-[11px] font-black text-gray-400 uppercase tracking-[0.18em] mt-0.5 sm:mt-1">
+                  <p className="text-[10px] sm:text-[11px] font-black text-gray-600 uppercase tracking-[0.18em] mt-0.5 sm:mt-1">
                     {isGreek ? "Προσωπικά στοιχεία" : "Profile Identity Settings"}
                   </p>
                 </div>
@@ -408,14 +392,14 @@ export const PersonalDetails: React.FC = () => {
             </div>
 
             <div className="mt-8 pt-8 border-t border-gray-200/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/70 border border-white/85 shadow-sm backdrop-blur-sm">
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white border border-gray-200 shadow-sm">
                 <div className="size-2 rounded-full bg-[#CBFF38] animate-pulse" />
                 <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.15em] text-gray-500">
                   {isGreek ? "Μέλος από" : "JOINED"} {user?.createdAt ? formatDate(user.createdAt) : ''}
                 </p>
               </div>
 
-              <div className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-gray-400">
+              <div className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-gray-600">
                 <ShieldCheck size={14} className="text-[#84cc16]" />
                 <span>{isGreek ? "Επαληθευμένο προφίλ πελάτη" : "Verified Client Profile"}</span>
               </div>

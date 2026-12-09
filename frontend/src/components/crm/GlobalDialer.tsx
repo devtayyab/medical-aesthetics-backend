@@ -150,7 +150,7 @@ export const GlobalDialer: React.FC = () => {
  direction: 'outgoing',
  status: 'completed',
  notes: `[GLOBAL DIALER] ${notes}`,
- metadata: { outcome, durationSeconds: duration, taskId }
+ metadata: { outcome, callOutcome: outcome, durationSeconds: duration, taskId, originalTaskId: taskId || undefined }
  })).unwrap();
 
  // 2. Interested / Call back / No answer: the SAME task moves to the next call; else it is completed

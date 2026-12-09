@@ -166,3 +166,28 @@ export const fetchPerformanceDashboard = async (startDate?: string, endDate?: st
  const response = await api.get('/crm/analytics/performance-dashboard', { params });
  return response.data;
 };
+
+export interface PlatformTotals {
+  totalAppointments: number;
+  completedAppointments: number;
+  noShows: number;
+  cancellations: number;
+  clinicOwnAppointments: number;
+  activeSalespeople: number;
+}
+
+/** Platform-wide totals for the Overview cards (all appointments, not only those with a salesperson). */
+export const fetchPlatformTotals = async (startDate?: string, endDate?: string): Promise<PlatformTotals | null> => {
+  const params: { startDate?: string; endDate?: string } = {};
+  if (startDate && endDate) {
+    params.startDate = startDate;
+    params.endDate = endDate;
+  }
+  try {
+    const response = await api.get('/crm/analytics/manager/totals', { params });
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching platform totals:', error);
+    return null;
+  }
+};

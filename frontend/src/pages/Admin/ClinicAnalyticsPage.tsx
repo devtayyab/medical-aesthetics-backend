@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useLanguage } from '@/hooks/useLanguage';
 import { confirmDialog } from "@/components/molecules/ConfirmDialog";
 import { useSelector } from 'react-redux';
 import { RootState } from '@/store';
@@ -19,6 +20,7 @@ const PALETTE = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4
 
 export const ClinicAnalyticsPage = () => {
   const { user } = useSelector((state: RootState) => state.auth);
+ const { isGreek } = useLanguage();
   const [isLoading, setIsLoading] = useState(true);
   const [data, setData] = useState<any[]>([]);
   const [clinics, setClinics] = useState<any[]>([]);
@@ -50,7 +52,7 @@ export const ClinicAnalyticsPage = () => {
       setData(res.data || []);
     } catch (e) {
       console.error('Failed to fetch clinic analytics', e);
-      toast.error('Failed to load clinic intelligence analytics');
+      toast.error(localStorage.getItem('preferredLang') === 'en' ? 'Failed to load clinic analytics' : 'Αποτυχία φόρτωσης των στατιστικών κλινικής');
     } finally {
       setIsLoading(false);
     }
@@ -212,7 +214,7 @@ export const ClinicAnalyticsPage = () => {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Clinic Intelligence</h1>
+              <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">{isGreek ? 'Στατιστικά κλινικής' : 'Clinic Intelligence'}</h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold ring-1 ring-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync
@@ -237,7 +239,7 @@ export const ClinicAnalyticsPage = () => {
                   : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              This Month
+              {isGreek ? 'Αυτός ο μήνας' : 'This Month'}
             </button>
             <button
               onClick={() => handlePreset('lastMonth')}
@@ -247,7 +249,7 @@ export const ClinicAnalyticsPage = () => {
                   : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              Last Month
+              {isGreek ? 'Προηγούμενος μήνας' : 'Last Month'}
             </button>
             <button
               onClick={() => handlePreset('ytd')}
@@ -257,7 +259,7 @@ export const ClinicAnalyticsPage = () => {
                   : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              YTD
+              {isGreek ? 'Από αρχή έτους' : 'YTD'}
             </button>
           </div>
 

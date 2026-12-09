@@ -90,7 +90,7 @@ const AppointmentDetailModal: React.FC<AppointmentDetailModalProps> = ({ appoint
  <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest ${
  isPlatform ? 'bg-[#CBFF38] text-black' : 'bg-white/10 text-white border border-white/20'
  }`}>
- {isPlatform ? t('Πελάτης Diamond', 'Diamond Client') : t('Απευθείας κράτηση', 'Direct Booking')}
+ {isPlatform ? t('Κράτηση BeautyDoctors', 'BeautyDoctors Booking') : t('Απευθείας κράτηση', 'Direct Booking')}
  </span>
  <span className="text-[10px] font-black text-white/40 uppercase tracking-widest">
  ID: {appointment.id}

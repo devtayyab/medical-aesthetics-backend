@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ConflictException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -269,6 +270,10 @@ export class AdminService {
     const queryBuilder = this.usersRepository.createQueryBuilder('user');
     // Pending clinic staff requests are listed separately (GET /admin/staff-requests).
     queryBuilder.andWhere(`COALESCE("user"."profile"::jsonb #>> '{staffRequest,status}', '') <> 'pending'`);
+    // A clinic's own (private) customer is not a BeautyDoctors user: never listed in the admin panel.
+    queryBuilder.andWhere(
+      `NOT (COALESCE("user"."profile"::jsonb ->> 'clinicOwnClient', 'false') = 'true' AND COALESCE(user.isBeautyDoctorsMember, false) = false)`,
+    );
 
     if (query?.role) {
       queryBuilder.andWhere('user.role = :role', { role: query.role });
@@ -281,8 +286,8 @@ export class AdminService {
     if (query?.search && query.search.trim()) {
       const searchTrimmed = query.search.trim();
       // Phone numbers are compared on digits only, so spaces, dashes and +30 do not matter.
-      const searchDigits = /^[ds+()-.]+$/.test(searchTrimmed)
-        ? searchTrimmed.replace(/D/g, '').replace(/^(00)?30(?=d{3})/, '')
+      const searchDigits = /^[\d\s+().-]+$/.test(searchTrimmed)
+        ? searchTrimmed.replace(/\D/g, '').replace(/^(00)?30(?=\d{3})/, '')
         : '';
       queryBuilder.andWhere(
         '(' + (searchDigits.length >= 3 ? "regexp_replace(COALESCE(user.phone, ''), '[^0-9]', '', 'g') LIKE :searchDigits OR " : '') + 'user.firstName ILIKE :search OR user.lastName ILIKE :search OR CONCAT(COALESCE(user.firstName, \'\'), \' \', COALESCE(user.lastName, \'\')) ILIKE :search OR CONCAT(COALESCE(user.lastName, \'\'), \' \', COALESCE(user.firstName, \'\')) ILIKE :search OR user.email ILIKE :search)',
@@ -767,9 +772,40 @@ export class AdminService {
     return this.reactivateUser(id, actorId || '');
   }
 
-  async deleteUser(id: string): Promise<void> {
+  /**
+   * Deletes a user. An account nothing refers to is removed outright. One that has history
+   * (appointments, payments, tasks...) cannot be removed without losing that history, so:
+   *  - a customer is anonymised and deactivated (name, email, phone gone; history stays);
+   *  - a staff / clinic account is refused with a clear message: deactivate it instead.
+   */
+  async deleteUser(id: string): Promise<{ deleted: boolean; anonymized: boolean; message: string }> {
     const user = await this.getUserById(id);
-    await this.usersRepository.remove(user);
+    try {
+      await this.usersRepository.delete(id);
+      return { deleted: true, anonymized: false, message: 'User deleted.' };
+    } catch (err: any) {
+      // 23503 = foreign key violation: other records still point to this user
+      const code = err?.code || err?.driverError?.code;
+      if (code !== '23503') throw err;
+    }
+
+    if (user.role !== UserRole.CLIENT) {
+      throw new ConflictException(
+        'This account has activity (appointments, tasks or payments) and cannot be deleted. Deactivate it instead and reassign its open work.',
+      );
+    }
+
+    await this.usersService.executePermanentDeletion(id);
+    try {
+      await this.usersRepository.manager.query('DELETE FROM "user_sessions" WHERE "userId" = $1', [id]);
+    } catch {
+      // no sessions table / nothing to remove
+    }
+    return {
+      deleted: false,
+      anonymized: true,
+      message: 'The customer has appointment or payment history, so the account was anonymised and deactivated instead of removed.',
+    };
   }
 
   // Clinic Management

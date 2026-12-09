@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 
 // Clinical hero visual
 import HeroBg from "@/assets/Settings_Hero_New.png";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 const sectionStyles = css`
   min-height: 100vh;
@@ -18,42 +19,38 @@ const sectionStyles = css`
 `;
 
 const glassCard = css`
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: #ffffff;
   border-radius: 28px;
   @media (min-width: 640px) {
     border-radius: 36px;
   }
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
   position: relative;
   overflow: hidden;
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 
   &:hover {
     border-color: rgba(203, 255, 56, 0.6);
-    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12), 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12), 0 1px 3px rgba(0, 0, 0, 0.02);
   }
 `;
 
 const dangerGlassCard = css`
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  background: #ffffff;
   border-radius: 28px;
   @media (min-width: 640px) {
     border-radius: 36px;
   }
   border: 1px solid rgba(254, 202, 202, 0.8);
-  box-shadow: 0 30px 60px -15px rgba(239, 68, 68, 0.05), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  box-shadow: 0 30px 60px -15px rgba(239, 68, 68, 0.05);
   position: relative;
   overflow: hidden;
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 
   &:hover {
     border-color: rgba(239, 68, 68, 0.6);
-    box-shadow: 0 35px 70px -15px rgba(239, 68, 68, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 35px 70px -15px rgba(239, 68, 68, 0.12);
   }
 `;
 
@@ -62,7 +59,6 @@ const toggleSwitch = (active: boolean) => css`
   min-width: 52px;
   height: 28px;
   background: ${active ? '#CBFF38' : 'rgba(226, 232, 240, 0.75)'};
-  backdrop-filter: blur(8px);
   border-radius: 24px;
   position: relative;
   cursor: pointer;
@@ -265,7 +261,7 @@ export const Settings: React.FC = () => {
       <div className={sectionStyles}>
         <div className="flex flex-col items-center justify-center py-40 gap-4">
           <div className="size-10 border-4 border-gray-200 border-t-black rounded-full animate-spin" />
-          <p className="text-[11px] font-black uppercase tracking-widest text-gray-400">{isGreek ? "Φόρτωση ρυθμίσεων..." : "Loading settings..."}</p>
+          <p className="text-[11px] font-black uppercase tracking-widest text-gray-600">{isGreek ? "Φόρτωση ρυθμίσεων..." : "Loading settings..."}</p>
         </div>
       </div>
     );
@@ -296,29 +292,13 @@ export const Settings: React.FC = () => {
 
   return (
     <div className={`${sectionStyles} relative overflow-x-hidden`}>
-      {/* Immersive Hero Header with High-Clarity Visual */}
-      <div className="relative pt-20 sm:pt-28 pb-52 sm:pb-72 overflow-hidden min-h-[420px] sm:min-h-[520px]">
-        {/* Background Visual - 100% Crisp, zero blur, natural clarity */}
-        <div className="absolute inset-0 z-0">
-          <img 
-            src={HeroBg} 
-            style={{ objectPosition: 'center 38%' }}
-            className="w-full h-full object-cover" 
-            alt="Settings Clinical Hero" 
-          />
-          {/* Subtle Left Ambient Gradient strictly behind text area so clinic interior & screen remain 100% uncovered */}
-          <div className="absolute inset-y-0 left-0 w-full sm:w-2/3 max-w-2xl bg-gradient-to-r from-white/85 via-white/30 to-transparent pointer-events-none" />
-          {/* Soft bottom blend into page content */}
-          <div className="absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-[#FAFAFA] to-transparent pointer-events-none" />
-        </div>
-
-        <div className="container mx-auto px-4 sm:px-8 relative z-10">
+      <PageHeroBanner image={HeroBg} imagePosition="center 38%" maxWidthClass="max-w-4xl">
           <div className="max-w-4xl">
             {/* Floating Glass Breadcrumb Pill */}
             <motion.div 
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-gray-500 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-6"
+              className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-gray-500 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-6"
             >
               <Link to="/my-account" className="text-gray-900 hover:text-black transition-colors border-b border-gray-900/30 hover:border-black pb-0.5">
                 {isGreek ? "ΛΟΓΑΡΙΑΣΜΟΣ" : "ACCOUNT"}
@@ -344,11 +324,10 @@ export const Settings: React.FC = () => {
               </p>
             </motion.div>
           </div>
-        </div>
-      </div>
+      </PageHeroBanner>
 
-      {/* Settings Main Content Area - Transparent Frosted Cards Overlapping Hero */}
-      <main className="max-w-4xl mx-auto px-4 sm:px-8 relative z-20 -mt-[130px] sm:-mt-[190px] pb-28 sm:pb-36">
+      {/* Settings Main Content Area - solid cards below the banner */}
+      <main className="max-w-4xl mx-auto px-4 sm:px-8 relative z-20 pt-8 sm:pt-10 pb-28 sm:pb-36">
         <div className="space-y-8 sm:space-y-10">
           
           <AnimatePresence>
@@ -357,7 +336,7 @@ export const Settings: React.FC = () => {
                 initial={{ opacity: 0, y: 15, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[100] bg-black text-[#CBFF38] px-8 py-4 rounded-2xl flex items-center gap-3 shadow-2xl border border-white/10 backdrop-blur-md"
+                className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[100] bg-black text-[#CBFF38] px-8 py-4 rounded-2xl flex items-center gap-3 shadow-2xl border border-white/10"
               >
                 <CheckCircle2 size={18} />
                 <span className="text-[11px] font-black uppercase tracking-[0.25em]">
@@ -375,7 +354,7 @@ export const Settings: React.FC = () => {
           >
             <div className="p-6 sm:p-10 md:p-12">
               <div className="flex items-center gap-4 sm:gap-6 mb-8 sm:mb-10 pb-6 sm:pb-8 border-b border-gray-200/50">
-                <div className="size-14 sm:size-16 shrink-0 rounded-2xl sm:rounded-3xl bg-[#CBFF38]/20 flex items-center justify-center text-black border border-[#CBFF38]/40 shadow-sm backdrop-blur-md">
+                <div className="size-14 sm:size-16 shrink-0 rounded-2xl sm:rounded-3xl bg-[#CBFF38]/20 flex items-center justify-center text-black border border-[#CBFF38]/40 shadow-sm">
                   <Bell size={26} />
                 </div>
                 <div>
@@ -393,7 +372,7 @@ export const Settings: React.FC = () => {
                 {notificationOptions.map((item, i) => (
                   <div 
                     key={i} 
-                    className="flex flex-row items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white/45 hover:bg-white/70 border border-white/60 hover:border-white transition-all duration-300 shadow-sm hover:shadow-md group"
+                    className="flex flex-row items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-gray-200 hover:border-gray-300 transition-all duration-300 shadow-sm hover:shadow-md group"
                   >
                     <div className="max-w-md">
                       <div className="flex items-center gap-2.5 sm:gap-3 mb-1.5">
@@ -439,7 +418,7 @@ export const Settings: React.FC = () => {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="p-4 rounded-2xl bg-[#CBFF38]/20 border border-[#CBFF38]/80 backdrop-blur-md flex items-center gap-3 text-black font-bold text-xs uppercase tracking-wider"
+                className="p-4 rounded-2xl bg-[#CBFF38]/20 border border-[#CBFF38]/80 flex items-center gap-3 text-black font-bold text-xs uppercase tracking-wider"
               >
                 <CheckCircle2 size={18} className="text-black" />
                 <span>{deletionSuccessMsg}</span>
@@ -509,7 +488,7 @@ export const Settings: React.FC = () => {
               </div>
               
               {/* Deletion Legal Retention Disclaimer */}
-              <div className="mt-6 p-4 rounded-2xl bg-red-500/[0.06] backdrop-blur-md border border-red-200/50 text-left w-full flex items-start gap-3">
+              <div className="mt-6 p-4 rounded-2xl bg-red-500/[0.06] border border-red-200/50 text-left w-full flex items-start gap-3">
                 <AlertCircle className="size-4 text-red-600 shrink-0 mt-0.5" />
                 <p className="text-[11px] text-red-900/90 font-medium leading-relaxed">
                   {isGreek 
@@ -536,7 +515,7 @@ export const Settings: React.FC = () => {
                   initial={{ scale: 0.95, opacity: 0, y: 15 }}
                   animate={{ scale: 1, opacity: 1, y: 0 }}
                   exit={{ scale: 0.95, opacity: 0, y: 15 }}
-                  className="w-full max-w-lg bg-white/85 backdrop-blur-2xl rounded-3xl p-6 sm:p-8 border border-white/90 shadow-2xl relative overflow-hidden"
+                  className="w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 border border-gray-200 shadow-2xl relative overflow-hidden"
                 >
                   <button
                     onClick={() => setShowDeleteModal(false)}
@@ -598,12 +577,12 @@ export const Settings: React.FC = () => {
 
           {/* Footer Insignia */}
           <div className="flex flex-col items-center justify-center pt-6">
-            <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/70 backdrop-blur-md border border-white/80 shadow-sm">
+            <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white border border-gray-200 shadow-sm">
               <Sparkles size={16} className="text-[#84cc16]" />
-              <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.3em] text-gray-400">
+              <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-[0.3em] text-gray-600">
                 {isGreek ? "Ασφαλές κλινικό περιβάλλον" : "Secure Clinical Environment"}
               </p>
-              <ShieldCheck size={16} className="text-gray-400" />
+              <ShieldCheck size={16} className="text-gray-600" />
             </div>
           </div>
 

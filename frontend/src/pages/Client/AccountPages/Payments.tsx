@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 // Use the ultra-premium elite aesthetic hero image
 import HeroBg from "@/assets/Payments_Hero.png";
 import { formatDate } from "@/utils/formatters";
+import { PageHeroBanner } from "@/components/molecules/PageHeroBanner";
 
 const sectionStyles = css`
   min-height: 100vh;
@@ -16,12 +17,10 @@ const sectionStyles = css`
 `;
 
 const glassCard = css`
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  background: #ffffff;
   border-radius: 28px;
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
+  border: 1px solid #E5E7EB;
   width: 100%;
   max-width: 1100px;
   margin: 0 auto 50px;
@@ -36,7 +35,7 @@ const glassCard = css`
 
   &:hover {
     border-color: rgba(203, 255, 56, 0.6);
-    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 35px 70px -15px rgba(203, 255, 56, 0.12);
   }
 `;
 
@@ -80,7 +79,37 @@ export const Payments: React.FC = () => {
 
       // Merge logic: Start with transactions, then add completed appointments 
       // that don't have a transaction associated with them yet.
-      const unifiedList = [...transactions];
+      // One row per appointment with its FINAL amount: every payment/deposit of the visit minus
+      // refunds. Partial payments, corrections and reversals are not listed one by one.
+      const unifiedList: any[] = [];
+      const byAppointment = new Map<string, any[]>();
+      transactions.forEach((t: any) => {
+        const aptId = t.appointmentId || t.appointment?.id;
+        if (!aptId) { unifiedList.push(t); return; }
+        if (!byAppointment.has(aptId)) byAppointment.set(aptId, []);
+        byAppointment.get(aptId)!.push(t);
+      });
+      byAppointment.forEach((rows, aptId) => {
+        const status = (r: any) => String(r.status || '').toLowerCase();
+        const kind = (r: any) => String(r.type || '').toLowerCase();
+        const paidRows = rows.filter(r => (kind(r) === 'payment' || kind(r) === 'deposit') && ['completed', 'refunded'].includes(status(r)));
+        const refundRows = rows.filter(r => kind(r) === 'refund' && status(r) !== 'failed' && status(r) !== 'voided');
+        const paid = paidRows.reduce((s, r) => s + Number(r.amount || 0), 0);
+        const refunded = refundRows.reduce((s, r) => s + Math.abs(Number(r.amount || 0)), 0);
+        const net = Math.round((paid - refunded) * 100) / 100;
+        if (paidRows.length === 0) return; // nothing was really paid for this visit
+        const latest = [...rows].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+        const main = paidRows[paidRows.length - 1] || latest;
+        unifiedList.push({
+          ...main,
+          id: `apt-${aptId}`,
+          appointmentId: aptId,
+          amount: Math.max(0, net),
+          type: 'payment',
+          status: net <= 0 ? 'refunded' : 'completed',
+          createdAt: latest.createdAt,
+        });
+      });
 
       completedApts.forEach((apt: any) => {
         const hasTransaction = transactions.some((t: any) => t.appointmentId === apt.id);
@@ -138,27 +167,12 @@ export const Payments: React.FC = () => {
 
   return (
     <div className={`${sectionStyles} relative overflow-x-hidden`}>
-      {/* Background Hero Banner - 100% Crisp, unblurred clinic reception visual */}
-      <div className="absolute top-0 inset-x-0 h-[640px] sm:h-[740px] lg:h-[820px] z-0 pointer-events-none overflow-hidden">
-        <img
-          src={HeroBg}
-          style={{ objectPosition: 'center 38%', filter: 'none', imageRendering: 'auto' }}
-          className="w-full h-full object-cover"
-          alt="Payments & Invoices Hero"
-        />
-        {/* Soft Ambient Left Gradient behind typography so text is 100% readable while the desk & orchids remain totally crisp & visible */}
-        <div className="absolute inset-y-0 left-0 w-full sm:w-2/3 max-w-2xl bg-gradient-to-r from-white/95 via-white/45 to-transparent pointer-events-none" />
-        {/* Soft bottom blend to transition smoothly into page base */}
-        <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent pointer-events-none" />
-      </div>
-
-      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-14 pb-24">
-        {/* Page Title & Floating Glass Breadcrumbs */}
-        <div className="max-w-xl mb-8 sm:mb-10">
+      <PageHeroBanner image={HeroBg} imagePosition="center 38%" maxWidthClass="max-w-[1300px]">
+        <div className="max-w-xl">
           <motion.div 
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-white/85 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
+            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white border border-gray-200 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] shadow-sm mb-4 sm:mb-6"
           >
             <Link to="/my-account" className="text-gray-900 border-b border-gray-900/30 hover:border-black pb-0.5">
               {isGreek ? "ΛΟΓΑΡΙΑΣΜΟΣ" : "ACCOUNT"}
@@ -187,28 +201,30 @@ export const Payments: React.FC = () => {
               ? "Το πλήρες ιστορικό πληρωμών σας σε συνεργαζόμενες κλινικές και θεραπείες." 
               : "Your complete financial history across all clinics and treatments. Track every deposit and transaction."}
           </motion.p>
-
-          {/* Summary Quick Stats - Transparent Frosted Glass */}
-          <motion.div 
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="flex flex-wrap gap-4 mt-6 sm:mt-8"
-          >
-            <div className="bg-white/65 hover:bg-white/80 backdrop-blur-xl px-6 py-4 rounded-2xl border border-white/85 shadow-lg shadow-black/5 transition-all">
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
-                {isGreek ? "Συνολικό Ποσό" : "Total Spent"}
-              </p>
-              <p className="text-2xl font-black text-gray-900 tabular-nums">€{totalSpend.toFixed(2)}</p>
-            </div>
-            <div className="bg-white/65 hover:bg-white/80 backdrop-blur-xl px-6 py-4 rounded-2xl border border-white/85 shadow-lg shadow-black/5 transition-all">
-              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
-                {isGreek ? "Συναλλαγές" : "Transactions"}
-              </p>
-              <p className="text-2xl font-black text-gray-900 tabular-nums">{payments.length}</p>
-            </div>
-          </motion.div>
         </div>
+      </PageHeroBanner>
+
+      <div className="relative z-10 max-w-[1300px] w-full mx-auto px-4 sm:px-8 pt-8 sm:pt-10 pb-24">
+        {/* Summary Quick Stats - solid cards below the banner */}
+        <motion.div 
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="flex flex-wrap gap-4 mb-6 sm:mb-8"
+        >
+          <div className="bg-white px-6 py-4 rounded-2xl border border-gray-200 shadow-lg shadow-black/5 transition-all">
+            <p className="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-1">
+              {isGreek ? "Συνολικό Ποσό" : "Total Spent"}
+            </p>
+            <p className="text-2xl font-black text-gray-900 tabular-nums">€{totalSpend.toFixed(2)}</p>
+          </div>
+          <div className="bg-white px-6 py-4 rounded-2xl border border-gray-200 shadow-lg shadow-black/5 transition-all">
+            <p className="text-[10px] font-black text-gray-600 uppercase tracking-widest mb-1">
+              {isGreek ? "Συναλλαγές" : "Transactions"}
+            </p>
+            <p className="text-2xl font-black text-gray-900 tabular-nums">{payments.length}</p>
+          </div>
+        </motion.div>
 
         {/* Payments Table Card */}
         <motion.div
@@ -217,7 +233,7 @@ export const Payments: React.FC = () => {
           transition={{ delay: 0.12 }}
           className={glassCard}
         >
-          <div className="p-6 sm:p-10 border-b border-gray-200/60 flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white/40 backdrop-blur-sm">
+          <div className="p-6 sm:p-10 border-b border-gray-200/60 flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white">
             <div className="flex items-center gap-4 sm:gap-6">
               <div className="size-12 sm:size-16 shrink-0 rounded-[20px] bg-black text-[#CBFF38] flex items-center justify-center shadow-xl shadow-black/10">
                 <History size={24} />
@@ -231,20 +247,20 @@ export const Payments: React.FC = () => {
                     ? "* Οι πληρωμές που εμφανίζονται εδώ αφορούν συναλλαγές με τις αντίστοιχες κλινικές ή ιατρούς. Το BeautyDoctors παρέχει την πλατφόρμα και δεν ενεργεί ως αποδέκτης των πληρωμών αυτών." 
                     : "* Payments shown here are transactions with the respective clinics or medical professionals. Beauty Doctors provides the platform and does not act as the recipient of these payments."}
                 </p>
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mt-2">
+                <p className="text-[10px] font-black text-gray-600 uppercase tracking-[0.2em] mt-2">
                   {isGreek ? "Ιστορικό & Επαλήθευση" : "Transaction History & Verification"}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-4">
-              <Receipt className="text-gray-300 hidden sm:block" size={40} />
+              <Receipt className="text-gray-500 hidden sm:block" size={40} />
             </div>
           </div>
 
           {loading ? (
             <div className="flex flex-col items-center py-32 gap-6">
               <div className="size-12 border-4 border-[#CBFF38] border-t-transparent rounded-full animate-spin" />
-              <p className="text-gray-400 font-black text-[11px] uppercase tracking-[0.2em]">{isGreek ? "Φόρτωση συναλλαγών..." : "Syncing global ledger..."}</p>
+              <p className="text-gray-600 font-black text-[11px] uppercase tracking-[0.2em]">{isGreek ? "Φόρτωση συναλλαγών..." : "Syncing global ledger..."}</p>
             </div>
           ) : payments.length > 0 ? (
             <>
@@ -255,7 +271,7 @@ export const Payments: React.FC = () => {
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.04 }}
-                    className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-6 sm:px-10 py-6 sm:py-8 gap-4 sm:gap-0 hover:bg-white/60 transition-all group"
+                    className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-6 sm:px-10 py-6 sm:py-8 gap-4 sm:gap-0 hover:bg-gray-50 transition-all group"
                   >
                     <div className="flex items-center gap-4 sm:gap-8">
                       <div className={`size-12 sm:size-14 rounded-2xl flex items-center justify-center text-xl transition-transform group-hover:scale-105 duration-300 ${payment.type === 'refund' ? 'bg-orange-500/15 text-orange-600' : 'bg-black text-[#CBFF38]'}`}>
@@ -270,7 +286,7 @@ export const Payments: React.FC = () => {
                             <Building2 size={12} className="text-[#84cc16]" /> {payment.clinic?.name || (isGreek ? "Κλινική" : "Clinic")}
                           </span>
                           <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
-                          <span className="text-[10px] text-gray-400 font-extrabold uppercase tracking-widest">
+                          <span className="text-[10px] text-gray-600 font-extrabold uppercase tracking-widest">
                             {formatDate(payment.createdAt)}
                           </span>
                         </div>
@@ -292,7 +308,7 @@ export const Payments: React.FC = () => {
               </div>
 
               {totalPages > 1 && (
-                <div className="px-6 sm:px-10 py-5 bg-white/40 border-t border-gray-200/50 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="px-6 sm:px-10 py-5 bg-white border-t border-gray-200/50 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <p className="text-[11px] font-black uppercase tracking-widest text-gray-500">
                     {isGreek ? `Εμφάνιση ${(currentPage - 1) * itemsPerPage + 1} - ${Math.min(currentPage * itemsPerPage, payments.length)} από ${payments.length}` : `Showing ${(currentPage - 1) * itemsPerPage + 1} - ${Math.min(currentPage * itemsPerPage, payments.length)} of ${payments.length} transactions`}
                   </p>
@@ -301,7 +317,7 @@ export const Payments: React.FC = () => {
                       type="button"
                       onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                       disabled={currentPage === 1}
-                      className="size-9 rounded-xl border border-white/80 bg-white/70 backdrop-blur-sm flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm"
+                      className="size-9 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm"
                       title={isGreek ? "Προηγούμενη σελίδα" : "Previous page"}
                     >
                       <ChevronLeft size={16} />
@@ -314,7 +330,7 @@ export const Payments: React.FC = () => {
                             key={pageNum}
                             type="button"
                             onClick={() => setCurrentPage(pageNum)}
-                            className={`size-9 rounded-xl text-xs font-black transition-all ${isActive ? 'bg-black text-[#CBFF38] shadow-md shadow-black/10' : 'bg-white/70 backdrop-blur-sm border border-white/80 text-gray-700 hover:border-black hover:text-black'}`}
+                            className={`size-9 rounded-xl text-xs font-black transition-all ${isActive ? 'bg-black text-[#CBFF38] shadow-md shadow-black/10' : 'bg-white border border-gray-200 text-gray-700 hover:border-black hover:text-black'}`}
                           >
                             {pageNum}
                           </button>
@@ -325,7 +341,7 @@ export const Payments: React.FC = () => {
                       type="button"
                       onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                       disabled={currentPage === totalPages}
-                      className="size-9 rounded-xl border border-white/80 bg-white/70 backdrop-blur-sm flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm"
+                      className="size-9 rounded-xl border border-gray-200 bg-white flex items-center justify-center text-gray-700 hover:bg-black hover:text-[#CBFF38] hover:border-black disabled:opacity-30 disabled:cursor-not-allowed transition-all shadow-sm"
                       title={isGreek ? "Επόμενη σελίδα" : "Next page"}
                     >
                       <ChevronRight size={16} />
@@ -336,7 +352,7 @@ export const Payments: React.FC = () => {
             </>
           ) : (
             <div className="py-24 text-center px-4">
-              <div className="size-16 rounded-full bg-white/70 border border-white/80 flex items-center justify-center mx-auto mb-4 text-gray-400">
+              <div className="size-16 rounded-full bg-white border border-gray-200 flex items-center justify-center mx-auto mb-4 text-gray-600">
                 <Receipt size={24} />
               </div>
               <h4 className="text-lg font-black uppercase text-gray-900 mb-2">{isGreek ? "Δεν βρέθηκαν συναλλαγές" : "No Transactions Found"}</h4>

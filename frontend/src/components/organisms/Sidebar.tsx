@@ -43,7 +43,7 @@ const clinicLinks: SidebarItem[] = [
  { path:"/clinic/diary", label:"Service Diary", icon: <FileText size={20} />, group:"Operations" },
  { path:"/clinic/availability", label:"Availability", icon: <Calendar size={20} />, group:"Operations" },
  { path:"/clinic/execution", label:"Clinical Execution", icon: <ListChecks size={20} />, group:"Operations" },
- { path:"/clinic/reports", label:"Metric Reports", icon: <BarChart size={20} />, group:"Operations" },
+ { path:"/clinic/reports", label:"Metric Reports", labelGr:"Αναφορές", icon: <BarChart size={20} />, group:"Operations" },
 ];
 
 
@@ -59,7 +59,7 @@ const crmLinks: SidebarItem[] = [
 
   { path: "/crm/communication", label: "Communication Flow", labelGr: "Ιστορικό Επικοινωνίας", icon: <Phone className="w-5 h-5" />, group: "Performance" },
   { path: "/crm/analytics", label: "Statistics", labelGr: "Στατιστικά", icon: <BarChart2 className="w-5 h-5" />, group: "Performance" },
-  { path: "/crm/sales-analytics", label: "Sales Dashboard", labelGr: "Sales Dashboard", icon: <BarChart2 className="w-5 h-5" />, group: "Performance" },
+  { path: "/crm/sales-analytics", label: "Sales Dashboard", labelGr: "Πίνακας πωλήσεων", icon: <BarChart2 className="w-5 h-5" />, group: "Performance" },
   { path: "/change-password", label: "Change Password", labelGr: "Αλλαγή κωδικού", icon: <Key className="w-5 h-5" />, group: "Account" },
 ];
 

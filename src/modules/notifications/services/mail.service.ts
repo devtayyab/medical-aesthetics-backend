@@ -5,7 +5,7 @@ import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses';
 import { isPlaceholderEmail } from '../utils/notification-format.util';
 import { EmailSuppressionService } from './email-suppression.service';
 
-const BRAND = 'Beauty Doctors';
+const BRAND = 'BeautyDoctors';
 /** Brand name as written in the email footer (one word). */
 const BRAND_FOOTER = 'BeautyDoctors';
 

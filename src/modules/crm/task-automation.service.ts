@@ -7,6 +7,7 @@ import { User } from '../users/entities/user.entity';
 import { Appointment } from '../bookings/entities/appointment.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../../common/enums/notification-type.enum';
+import { NotificationTrigger } from '../../common/enums/notification-trigger.enum';
 import { athensDateTime } from '../notifications/utils/notification-format.util';
 import { AppointmentStatus } from '../../common/enums/appointment-status.enum';
 import { CrmAction } from './entities/crm-action.entity';
@@ -14,6 +15,7 @@ import { UserRole } from '../../common/enums/user-role.enum';
 import {
   BUSINESS_TIMEZONE,
   confirmationCallDueDate,
+  automaticTaskDueDate,
   formatDateTimeInTz,
 } from '../../common/utils/timezone.util';
 
@@ -28,6 +30,8 @@ export interface TaskAutomationRule {
 
 /** Marker stored in metadata.automationRule of the one automatic task per booking. */
 export const CONFIRMATION_RULE_ID = 'appointment_confirmation';
+/** Marker of the task created when the customer cancels / reschedules through the app. */
+export const CLIENT_CHANGE_RULE_ID = 'client_appointment_change';
 
 /** Roles that may own CRM tasks (BeautyDoctors staff). Doctors/clinic/clients never do. */
 export { TASK_OWNER_ROLES } from './task-owner-roles';
@@ -38,15 +42,18 @@ const DONE_STATUSES: string[] = [AppointmentStatus.COMPLETED, AppointmentStatus.
 const CLOSED_STATUSES: string[] = [AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW, AppointmentStatus.DELETED];
 const OPEN_TASK_STATUSES = ['pending', 'in_progress'];
 const WALK_IN_DUMMY_ID = '00000000-0000-0000-0000-000000000000';
+/** Version of the due-date rule stored on each task: open tasks made under an older rule are moved once. */
+const CONFIRMATION_LEAD_RULE = '1wd';
 
 /**
  * CRM task automation.
  *
  * Business rule: exactly ONE automatic task per booking, the confirmation call,
- * due 1 day before the appointment (Sat for Monday visits) at 08:00 Europe/Athens.
+ * due on the previous working day (Mon-Fri; Friday for Monday visits) at 08:00 Europe/Athens.
  * It follows the appointment: reschedule moves it, cancel/no-show cancels it,
- * completion completes it. No other automatic tasks are created
- * (no follow-ups, no-show, treatment or no-contact reminders).
+ * completion completes it. The only other automatic task: when the CUSTOMER cancels or
+ * reschedules through the app, the person responsible and the Super Admin get a call task
+ * (see createClientChangeTasks). No follow-up, no-show, treatment or no-contact reminders.
  */
 @Injectable()
 export class TaskAutomationService {
@@ -69,11 +76,11 @@ export class TaskAutomationService {
   private readonly rules: TaskAutomationRule[] = [
     {
       id: CONFIRMATION_RULE_ID,
-      name: 'Appointment confirmation call (1 day before, 08:00 Athens)',
+      name: 'Appointment confirmation call (previous working day, 08:00 Athens)',
       trigger: 'appointment_scheduled',
       actionType: 'confirmation_call_reminder',
       priority: 'high',
-      template: 'Confirmation call: {client} - {treatment}',
+      template: 'Κλήση επιβεβαίωσης: {client} - {treatment}',
     },
   ];
 
@@ -106,26 +113,48 @@ export class TaskAutomationService {
   }
 
   /**
-   * Owner of the confirmation task: the representative (salesperson) of the appointment;
-   * else whoever booked it when that is BD staff (salesperson/manager/admin); else, for a
-   * doctor/clinic booking, an admin. Never a doctor or clinic account.
+   * Owner of the confirmation task, in order:
+   *  1. the person responsible for the appointment (representative), when BD staff;
+   *  2. the salesperson the customer is assigned to (CRM record);
+   *  3. whoever booked it, when BD staff;
+   *  4. an admin. Never a doctor, clinic or secretary account.
+   * So a booking by the clinic secretary goes to the customer's salesperson, not to an admin.
    */
   private async resolveOwnerId(appointment: Appointment): Promise<string | null> {
-    if (appointment.representativeId) {
-      const rep = await this.usersRepository.findOne({ where: { id: appointment.representativeId } });
-      if (rep && TASK_OWNER_ROLES.includes(rep.role) && rep.isActive !== false) {
-        return rep.id;
-      }
+    const staffId = async (userId?: string | null): Promise<string | null> => {
+      if (!userId) return null;
+      const user = await this.usersRepository.findOne({ where: { id: userId } });
+      return user && TASK_OWNER_ROLES.includes(user.role) && user.isActive !== false ? user.id : null;
+    };
+
+    const representative = await staffId(appointment.representativeId);
+    if (representative) return representative;
+
+    if (appointment.clientId) {
+      const record = await this.customerRecordsRepository.findOne({ where: { customerId: appointment.clientId } });
+      const assigned = await staffId(record?.assignedSalespersonId);
+      if (assigned) return assigned;
     }
-    if (appointment.bookedById) {
-      const booker = appointment.bookedBy?.role
-        ? appointment.bookedBy
-        : await this.usersRepository.findOne({ where: { id: appointment.bookedById } });
-      if (booker && TASK_OWNER_ROLES.includes(booker.role) && booker.isActive !== false) {
-        return booker.id;
-      }
-    }
+
+    const booker = await staffId(appointment.bookedById);
+    if (booker) return booker;
+
     return this.findDefaultAdminId();
+  }
+
+  private async notifyTaskAssigned(ownerId: string, taskId: string, title: string, dueDate?: Date | null): Promise<void> {
+    try {
+      const due = dueDate ? ` · Λήξη ${athensDateTime(dueDate)}` : '';
+      await this.notificationsService.create(
+        ownerId,
+        NotificationType.PUSH,
+        'Σας ανατέθηκε εργασία',
+        `Σας ανατέθηκε η εργασία: ${title}${due}`,
+        { actionId: taskId, trigger: 'TASK_OPEN' },
+      );
+    } catch (e: any) {
+      this.logger.warn(`Failed to notify task owner ${ownerId}: ${e?.message || e}`);
+    }
   }
 
   private async isBdStaff(userId?: string | null): Promise<boolean> {
@@ -253,7 +282,7 @@ export class TaskAutomationService {
         const needsOneDayMigration =
           sameStart &&
           isOpen &&
-          primary.metadata?.leadRule !== '1d' &&
+          primary.metadata?.leadRule !== CONFIRMATION_LEAD_RULE &&
           (primary.metadata?.createdBy === 'system' || primary.metadata?.automationRule === CONFIRMATION_RULE_ID) &&
           new Date(appointment.startTime) > now;
         const updates: Partial<CrmAction> = {};
@@ -265,11 +294,13 @@ export class TaskAutomationService {
           updates.reminderDate = dueDate;
           if (primary.actionType !== 'confirmation_call_reminder') {
             updates.actionType = 'confirmation_call_reminder';
-            updates.title = primary.title?.replace(/^(Appointment|Confirmation Call Reminder)\b/i, 'Confirmation call') || 'Confirmation call';
+            updates.title = primary.title?.replace(/^(Appointment|Confirmation Call Reminder)\b/i, 'Κλήση επιβεβαίωσης') || 'Κλήση επιβεβαίωσης';
+          } else if (/^Confirmation call\b/i.test(primary.title || '')) {
+            updates.title = primary.title.replace(/^Confirmation call\b/i, 'Κλήση επιβεβαίωσης');
           }
           updates.relatedAppointmentId = appointment.id;
           // The task text names the appointment day and time: keep it in step with the appointment.
-          updates.description = `Call the client to confirm the appointment on ${formatDateTimeInTz(appointment.startTime, BUSINESS_TIMEZONE)} at ${appointment.clinic?.name || 'the clinic'}.`;
+          updates.description = `Καλέστε τον πελάτη για επιβεβαίωση του ραντεβού στις ${formatDateTimeInTz(appointment.startTime, BUSINESS_TIMEZONE)} στο ${appointment.clinic?.name || 'ιατρείο'}.`;
           if (appointment.clinic?.name) updates.clinic = appointment.clinic.name;
           if (!isOpen) {
             updates.status = 'pending';
@@ -281,14 +312,23 @@ export class TaskAutomationService {
             automationRule: CONFIRMATION_RULE_ID,
             appointmentId: appointment.id,
             appointmentStart: startIso,
-            leadRule: '1d',
+            leadRule: CONFIRMATION_LEAD_RULE,
             workflow: 'call_center_confirmation',
             createdBy: primary.metadata?.createdBy || 'system',
           };
         }
-        if (!ownerIsStaff && (isOpen || updates.status === 'pending')) {
+        // The task follows the person responsible for the appointment: when that changes (or the
+        // task sits with a non-staff account) the open automatic task moves to the new owner.
+        // A task someone reassigned by hand (metadata.manualOwner) stays where it was put.
+        const isAutomatic = primary.metadata?.createdBy === 'system' || primary.metadata?.automationRule === CONFIRMATION_RULE_ID;
+        const mayFollowOwner = isAutomatic && !primary.metadata?.manualOwner;
+        let reassignedTo: string | null = null;
+        if ((isOpen || updates.status === 'pending') && (!ownerIsStaff || mayFollowOwner)) {
           const ownerId = await this.resolveOwnerId(appointment);
-          if (ownerId) updates.salespersonId = ownerId;
+          if (ownerId && ownerId !== primary.salespersonId) {
+            updates.salespersonId = ownerId;
+            reassignedTo = ownerId;
+          }
         }
         // Remember the status seen now, to notice a later PENDING -> CONFIRMED
         const stillOpen = updates.status ? updates.status === 'pending' : isOpen;
@@ -297,6 +337,9 @@ export class TaskAutomationService {
         }
         if (Object.keys(updates).length) {
           await this.crmActionsRepository.update(primary.id, updates as any);
+        }
+        if (reassignedTo) {
+          await this.notifyTaskAssigned(reassignedTo, primary.id, updates.title || primary.title, updates.dueDate || primary.dueDate);
         }
         return;
       }
@@ -331,7 +374,7 @@ export class TaskAutomationService {
         : appointment.clientDetails?.fullName || 'Client';
       const treatment = appointment.service?.treatment?.name || 'Treatment';
       const tz = BUSINESS_TIMEZONE;
-      const title = `Confirmation call: ${clientName} - ${treatment}`;
+      const title = `Κλήση επιβεβαίωσης: ${clientName} - ${treatment}`;
 
       const saved = await this.crmActionsRepository.save(
         this.crmActionsRepository.create({
@@ -341,7 +384,7 @@ export class TaskAutomationService {
           title,
           therapy: treatment,
           clinic: appointment.clinic?.name,
-          description: `Call the client to confirm the appointment on ${formatDateTimeInTz(appointment.startTime, tz)} at ${appointment.clinic?.name || 'the clinic'}.`,
+          description: `Καλέστε τον πελάτη για επιβεβαίωση του ραντεβού στις ${formatDateTimeInTz(appointment.startTime, tz)} στο ${appointment.clinic?.name || 'ιατρείο'}.`,
           status: 'pending',
           priority: 'high',
           dueDate,
@@ -353,22 +396,136 @@ export class TaskAutomationService {
             appointmentId: appointment.id,
             appointmentStart: startIso,
             appointmentStatus: status,
-            leadRule: '1d',
+            leadRule: CONFIRMATION_LEAD_RULE,
             workflow: 'call_center_confirmation',
           },
         }),
       );
 
-      await this.notificationsService.create(
-        ownerId,
-        NotificationType.PUSH,
-        'Task assigned to you',
-        `Task assigned to you: ${title} - due ${athensDateTime(dueDate)}`,
-        { actionId: saved.id, trigger: 'TASK_OPEN' },
-      );
+      await this.notifyTaskAssigned(ownerId, saved.id, title, dueDate);
       this.eventEmitter.emit('automated.task.created', saved);
     } catch (error) {
       this.logger.error(`Failed to sync confirmation task for appointment ${appointmentId}: ${error?.message}`, error?.stack);
+    }
+  }
+
+  /**
+   * The customer cancelled or rescheduled through the app / website: the person responsible for
+   * the appointment and every Super Admin get a task (with push) and an email carrying the
+   * customer's name, mobile, treatment, clinic, date and who made the change.
+   */
+  async createClientChangeTasks(
+    appointmentId: string,
+    kind: 'cancelled' | 'rescheduled',
+    opts: { actorId?: string | null; previousStart?: Date | string | null } = {},
+  ): Promise<number> {
+    if (!appointmentId) return 0;
+    try {
+      const appointment = await this.appointmentsRepository.findOne({
+        where: { id: appointmentId },
+        relations: ['client', 'clinic', 'service', 'service.treatment', 'bookedBy'],
+      });
+      if (!appointment || !appointment.clientId || appointment.clientId === WALK_IN_DUMMY_ID) return 0;
+      // Only changes made by the customer; staff changes already notify staff the usual way.
+      if (!opts.actorId || opts.actorId !== appointment.clientId) return 0;
+
+      let record = await this.customerRecordsRepository.findOne({ where: { customerId: appointment.clientId } });
+      if (!record) {
+        // A clinic's own patient is not a BeautyDoctors contact
+        if (appointment.appointmentSource === 'clinic_own' && !(await this.isBdStaff(appointment.bookedById))) return 0;
+        try {
+          record = await this.customerRecordsRepository.save(
+            this.customerRecordsRepository.create({ customerId: appointment.clientId }),
+          );
+        } catch {
+          record = await this.customerRecordsRepository.findOne({ where: { customerId: appointment.clientId } });
+        }
+        if (!record) return 0;
+      }
+
+      const superAdmins = await this.usersRepository.find({
+        select: ['id'],
+        where: { role: UserRole.SUPER_ADMIN, isActive: true },
+      });
+      const ownerId = await this.resolveOwnerId(appointment);
+      const recipients = [...new Set([ownerId, ...superAdmins.map((u) => u.id)].filter(Boolean) as string[])];
+      if (recipients.length === 0) return 0;
+
+      const clientName = appointment.client
+        ? `${appointment.client.firstName || ''} ${appointment.client.lastName || ''}`.trim()
+        : appointment.clientDetails?.fullName || 'Πελάτης';
+      const phone = appointment.client?.phone || appointment.clientDetails?.phone || '-';
+      const treatment = appointment.service?.treatment?.name || 'Θεραπεία';
+      const clinicName = appointment.clinic?.name || '-';
+      const when = athensDateTime(appointment.startTime);
+      const before = opts.previousStart ? athensDateTime(opts.previousStart) : null;
+      const isCancel = kind === 'cancelled';
+      const heading = isCancel ? 'Ακύρωση ραντεβού από πελάτη' : 'Αλλαγή ραντεβού από πελάτη';
+      const title = `${isCancel ? 'Ακύρωση από πελάτη' : 'Αλλαγή ώρας από πελάτη'}: ${clientName} - ${treatment}`;
+      const lines = [
+        `Πελάτης: ${clientName}`,
+        `Κινητό: ${phone}`,
+        `Θεραπεία: ${treatment}`,
+        `Κλινική: ${clinicName}`,
+        isCancel || !before ? `Ημερομηνία: ${when}` : `Ημερομηνία: ${before} → ${when} (αναμένει επιβεβαίωση)`,
+        `${isCancel ? 'Ακύρωση' : 'Αλλαγή'} από: ${clientName} (πελάτης, μέσω εφαρμογής)`,
+      ];
+      // Automatic tasks are always due at 08:00 on a working day
+      const now = automaticTaskDueDate();
+      let created = 0;
+
+      for (const recipientId of recipients) {
+        // One open task per person and appointment change
+        const existing = await this.crmActionsRepository
+          .createQueryBuilder('a')
+          .where('a.relatedAppointmentId = :appointmentId', { appointmentId })
+          .andWhere('a.salespersonId = :recipientId', { recipientId })
+          .andWhere('a.status IN (:...open)', { open: OPEN_TASK_STATUSES })
+          .andWhere("a.metadata ->> 'automationRule' = :rule", { rule: CLIENT_CHANGE_RULE_ID })
+          .andWhere("a.metadata ->> 'changeKind' = :kind", { kind })
+          .getOne();
+        if (!existing) {
+          const saved = await this.crmActionsRepository.save(
+            this.crmActionsRepository.create({
+              customerId: record.id,
+              salespersonId: recipientId,
+              actionType: 'call',
+              title,
+              therapy: treatment,
+              clinic: appointment.clinic?.name,
+              description: lines.join('\n'),
+              status: 'pending',
+              priority: 'high',
+              dueDate: now,
+              reminderDate: now,
+              relatedAppointmentId: appointment.id,
+              metadata: {
+                automationRule: CLIENT_CHANGE_RULE_ID,
+                createdBy: 'system',
+                appointmentId: appointment.id,
+                changeKind: kind,
+              },
+            }),
+          );
+          created++;
+          await this.notifyTaskAssigned(recipientId, saved.id, title, now);
+          this.eventEmitter.emit('automated.task.created', saved);
+        }
+        try {
+          await this.notificationsService.sendTriggeredNotification(
+            NotificationTrigger.ADMIN_ALERT,
+            recipientId,
+            { title: `${heading}: ${clientName}`, message: lines.join('\n') },
+            { channels: [NotificationType.EMAIL] },
+          );
+        } catch (e: any) {
+          this.logger.warn(`Client ${kind} email to ${recipientId} failed: ${e?.message || e}`);
+        }
+      }
+      return created;
+    } catch (error) {
+      this.logger.error(`Failed to create client ${kind} tasks for appointment ${appointmentId}: ${error?.message}`, error?.stack);
+      return 0;
     }
   }
 
