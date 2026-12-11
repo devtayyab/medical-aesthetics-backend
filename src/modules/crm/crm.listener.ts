@@ -52,11 +52,9 @@ export class CrmListener {
     @OnEvent('appointment.status.changed', { async: true })
     async syncConfirmationOnStatusChanged(payload: any) {
         try {
-            // PENDING -> CONFIRMED completes the confirmation task automatically
-            const justConfirmed =
-                String(payload?.newStatus || '').toUpperCase() === 'CONFIRMED' &&
-                String(payload?.oldStatus || '').toUpperCase() !== 'CONFIRMED';
-            await this.taskAutomationService.syncConfirmationTask(payload?.appointment?.id, { justConfirmed });
+            // Confirming an appointment does NOT close its confirmation-call task: only the
+            // salesperson does, or a cancellation. The sync just keeps the task in step.
+            await this.taskAutomationService.syncConfirmationTask(payload?.appointment?.id);
         } catch (err: any) {
             this.logger.error(`syncConfirmationOnStatusChanged failed: ${err?.message || err}`);
         }

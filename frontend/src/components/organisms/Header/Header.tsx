@@ -412,6 +412,7 @@ export const Header: React.FC = () => {
   if (user.role ==="salesperson") {
   return [
   { to:"/crm", label:"CRM" },
+  { to:"/crm/calendar", label: isGreek ? "Ημερολόγιο" : "Calendar" },
   { to:"/crm/customers", label: isGreek ? "Πελάτες" : "Customers" },
   { to:"/crm/tasks", label: isGreek ? "Εργασίες" : "Tasks" },
   { to:"/crm/repeat-management", label: isGreek ? "Επαναλήψεις" : "Repeat Management" },

@@ -302,14 +302,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
 
   const slotSalesPersonId = (row: CalendarRow): string => row.salesPersonId || '';
 
-  // ── Responsive: agenda list on phones ────────────────────────────────────────
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 640);
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
+  // Phones get the same grid as the desktop (time slots, blocked hours); it scrolls sideways.
   const popoverNode = popover && popoverApt && (
     <AppointmentPopover
       appointment={popoverApt}
@@ -329,15 +322,6 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
       }}
     />
   );
-
-  if (isMobile) {
-    return (
-      <>
-        <AgendaView appointments={appointments} days={days} getTimezone={getAptTimezone} onOpen={openPopover} />
-        {popoverNode}
-      </>
-    );
-  }
 
   const rowLabelCell = (row: CalendarRow) => (
     <span
@@ -598,59 +582,5 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
       </div>
       {popoverNode}
     </div>
-  );
-};
-
-// ── Agenda View (Mobile) ───────────────────────────────────────────────────────
-
-interface AgendaViewProps {
-  appointments: CalendarAppointment[];
-  days: Date[];
-  getTimezone: (apt: CalendarAppointment) => string;
-  onOpen: (apt: CalendarAppointment, anchor: DOMRect) => void;
-}
-
-const AgendaView: React.FC<AgendaViewProps> = ({ appointments, days, getTimezone, onOpen }) => {
-  const { isGreek } = useLanguage();
-  return (
-  <div className="flex-1 overflow-y-auto p-4 space-y-4">
-    {days.map(day => {
-      // Bucket by clinic-local date, so mobile and desktop agree on which day a card is on.
-      const dayApts = appointments
-        .filter(apt => getClinicLocalDate(apt.startTime, getTimezone(apt)) === format(day, 'yyyy-MM-dd'))
-        .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
-
-      return (
-        <div key={day.toISOString()}>
-          <div className={`flex items-center gap-2 mb-2 ${isToday(day) ? 'text-indigo-600' : 'text-slate-500'}`}>
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-black ${
-                isToday(day) ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              {format(day, 'd')}
-            </div>
-            <span className="text-[11px] font-black uppercase tracking-wide notranslate">{getFormattedDay(day, 'EEEE, MMM d', isGreek)}</span>
-          </div>
-
-          {dayApts.length === 0 ? (
-            <p className="text-[11px] text-slate-400 italic ml-10">{isGreek ? 'Δεν υπάρχουν ραντεβού' : 'No appointments'}</p>
-          ) : (
-            <div className="space-y-1.5 ml-10">
-              {dayApts.map(apt => (
-                <AppointmentCard
-                  key={apt.id}
-                  appointment={apt}
-                  timezone={getTimezone(apt)}
-                  onOpen={onOpen}
-                  style={{ minHeight: 36 }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      );
-    })}
-  </div>
   );
 };

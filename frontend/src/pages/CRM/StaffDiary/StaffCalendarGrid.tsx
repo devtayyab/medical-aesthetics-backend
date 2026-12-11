@@ -247,55 +247,46 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
     onSlotClick({ date: day, timeStr });
   };
 
-  // Responsive: detect mobile
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 640);
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 640);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  // Mobile: agenda view
-  if (isMobile) {
-    return <AgendaView appointments={appointments} days={days} onEdit={onAppointmentEdit} />;
-  }
-
+  // Phones get the same time grid as the desktop (free, booked and blocked hours); the week
+  // scrolls sideways with the hours column and the day header pinned.
+  const gridMinWidth = 56 + days.length * 80;
 
   return (
     <div className="flex flex-col flex-1 min-h-0 h-full w-full relative overflow-hidden">
-      {/* Day Header Row */}
-      <div className="flex bg-white border-b border-slate-200 sticky top-0 z-10 flex-shrink-0">
-        {/* Time gutter */}
-        <div className="w-14 flex-shrink-0 border-r border-slate-100" />
-        {/* Day headers */}
-        {days.map(day => (
-          <div
-            key={day.toISOString()}
-            className={`flex-1 border-r border-slate-100 py-2 flex flex-col items-center justify-center min-w-[80px] ${
-              isToday(day) ? 'bg-indigo-50/50' : ''
-            }`}
-          >
-            <span className={`text-[10px] font-bold uppercase tracking-widest ${isToday(day) ? 'text-indigo-500' : 'text-slate-400'}`}>
-              {format(day, 'EEE', dfLocale)}
-            </span>
-            <div className={`w-8 h-8 flex items-center justify-center rounded-full mt-0.5 ${
-              isToday(day) ? 'bg-indigo-600 text-white' : 'text-slate-800'
-            }`}>
-              <span className="text-base font-black">{format(day, 'd')}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
       {/* Scrollable Grid */}
       <div
         ref={scrollContainerRef}
         className="flex-1 h-0 min-h-0 overflow-y-scroll overflow-x-auto relative custom-scrollbar"
         style={{ height: 'calc(100vh - 250px)', maxHeight: 'calc(100vh - 250px)' }}
       >
+        <div className="w-full" style={{ minWidth: gridMinWidth }}>
+          {/* Day Header Row */}
+          <div className="flex bg-white border-b border-slate-200 sticky top-0 z-50">
+            {/* Time gutter */}
+            <div className="w-14 flex-shrink-0 border-r border-slate-100 sticky left-0 z-10 bg-white" />
+            {/* Day headers */}
+            {days.map(day => (
+              <div
+                key={day.toISOString()}
+                className={`flex-1 border-r border-slate-100 py-2 flex flex-col items-center justify-center min-w-[80px] ${
+                  isToday(day) ? 'bg-indigo-50' : 'bg-white'
+                }`}
+              >
+                <span className={`text-[10px] font-bold uppercase tracking-widest ${isToday(day) ? 'text-indigo-500' : 'text-slate-400'}`}>
+                  {format(day, 'EEE', dfLocale)}
+                </span>
+                <div className={`w-8 h-8 flex items-center justify-center rounded-full mt-0.5 ${
+                  isToday(day) ? 'bg-indigo-600 text-white' : 'text-slate-800'
+                }`}>
+                  <span className="text-base font-black">{format(day, 'd')}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
         <div className="flex" style={{ height: GRID_TOTAL_HEIGHT }}>
           {/* Time Gutter */}
-          <div className="w-14 flex-shrink-0 border-r border-slate-100 relative">
+          <div className="w-14 flex-shrink-0 border-r border-slate-100 relative sticky left-0 z-40 bg-white">
             {HOURS.map(hour => (
               <div
                 key={hour}
@@ -406,87 +397,8 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
             );
           })}
         </div>
+        </div>
       </div>
-    </div>
-  );
-};
-
-// ── Agenda View (Mobile) ───────────────────────────────────────────────────────
-
-interface AgendaViewProps {
-  appointments: CalendarAppointment[];
-  days: Date[];
-  onEdit: (apt: CalendarAppointment) => void;
-}
-
-const AgendaView: React.FC<AgendaViewProps> = ({ appointments, days, onEdit }) => {
-  const { isGreek } = useLanguage();
-  const t = (el: string, en: string) => (isGreek ? el : en);
-  const dfLocale = isGreek ? { locale: elLocale } : undefined;
-  return (
-    <div className="flex-1 overflow-y-auto p-4 space-y-4">
-      {days.map(day => {
-        const dayApts = appointments.filter(apt => {
-          // Bucket by clinic-local date (same as the desktop grid's getAptsByDay),
-          // NOT browser-local, so mobile and desktop agree on which day a card is on.
-          const tz = apt.clinic?.timezone || 'Europe/Athens';
-          return getClinicLocalDate(apt.startTime, tz) === format(day, 'yyyy-MM-dd');
-        });
-
-        return (
-          <div key={day.toISOString()}>
-            <div className={`flex items-center gap-2 mb-2 ${isToday(day) ? 'text-indigo-600' : 'text-slate-500'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-black ${
-                isToday(day) ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'
-              }`}>
-                {format(day, 'd')}
-              </div>
-              <span className="text-[11px] font-black uppercase tracking-wide">
-                {format(day, isGreek ? 'EEEE, d MMM' : 'EEEE, MMM d', dfLocale)}
-              </span>
-            </div>
-
-            {dayApts.length === 0 ? (
-              <p className="text-[11px] text-slate-400 italic ml-10">{t('Δεν υπάρχουν ραντεβού', 'No appointments')}</p>
-            ) : (
-              <div className="space-y-2 ml-10">
-                {dayApts.map(apt => {
-                  const statusCfg = STATUS_CONFIG[(apt.status || 'PENDING').toUpperCase()] || STATUS_CONFIG.PENDING;
-                  const clientName = apt.client?.firstName
-                    ? `${apt.client.firstName} ${apt.client.lastName || ''}`.trim()
-                    : apt.clientDetails?.fullName || t('Άγνωστο', 'Unknown');
-                  return (
-                    <button
-                      key={apt.id}
-                      onClick={() => onEdit(apt)}
-                      className={`w-full text-left p-3 rounded-xl border-l-4 ${statusCfg.bg} ${statusCfg.border} shadow-sm hover:shadow-md transition-all`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[12px] font-black text-slate-800 truncate">{clientName}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{apt.service?.name || t('Θεραπεία', 'Treatment')}</p>
-                        </div>
-                        <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                          <span className={`text-[9px] font-black px-2 py-0.5 rounded-full ${statusCfg.bg} ${statusCfg.text}`}>
-                            {isGreek ? statusCfg.labelGr : statusCfg.label}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {(() => {
-                              const tz = apt.clinic?.timezone || 'Europe/Athens';
-                              const { hour, minute } = getClinicLocalTime(apt.startTime, tz);
-                              return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
-                            })()}
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      })}
     </div>
   );
 };

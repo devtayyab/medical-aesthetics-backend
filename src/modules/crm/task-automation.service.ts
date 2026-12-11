@@ -229,21 +229,11 @@ export class TaskAutomationService {
       if (!ACTIVE_STATUSES.includes(status)) return; // e.g. PENDING_PAYMENT, ARRIVED, IN_PROGRESS: leave as is
       if (!appointment.clientId || appointment.clientId === WALK_IN_DUMMY_ID) return;
 
-      // The appointment went PENDING -> CONFIRMED: the confirmation is done, so is its task.
-      // Not every endpoint that confirms an appointment emits the status-changed event
-      // (clinic portal, online payment), so the status seen at the previous sync is also
-      // kept on the task (metadata.appointmentStatus) and compared here.
-      const wasPending = openTasks.some(t => t.metadata?.appointmentStatus === AppointmentStatus.PENDING);
-      if (status === AppointmentStatus.CONFIRMED && (opts.justConfirmed || wasPending)) {
-        for (const task of openTasks) {
-          await this.crmActionsRepository.update(task.id, {
-            status: 'completed',
-            completedAt: new Date(),
-            metadata: { ...(task.metadata || {}), closedBy: 'system', closedReason: 'appointment_confirmed' },
-          } as any);
-        }
-        return;
-      }
+      // "Confirmed" on an appointment means it is BOOKED, not that the customer was called.
+      // The confirmation-call task therefore stays open whatever the appointment status is and
+      // is closed only by the salesperson, or when the appointment is cancelled / finished.
+      // (opts.justConfirmed is accepted for the callers but no longer closes anything.)
+      void opts;
 
       // Booked by the client (app / website): no confirmation-call task. Automatic ones
       // created by older code are cancelled; tasks staff created by hand are left alone.
@@ -286,9 +276,17 @@ export class TaskAutomationService {
           (primary.metadata?.createdBy === 'system' || primary.metadata?.automationRule === CONFIRMATION_RULE_ID) &&
           new Date(appointment.startTime) > now;
         const updates: Partial<CrmAction> = {};
+        // Closed by the old rule "appointment confirmed => task done" although nobody called the
+        // customer: reopened while the call can still be made (the appointment has not started).
+        const wronglyAutoClosed =
+          !isOpen &&
+          primary.metadata?.closedBy === 'system' &&
+          primary.metadata?.closedReason === 'appointment_confirmed' &&
+          !(Array.isArray(primary.metadata?.callNotes) && primary.metadata.callNotes.length) &&
+          new Date(appointment.startTime) > now;
 
         // Legacy task without a known appointment time that is already closed: leave history alone
-        if ((!sameStart && (isOpen || primary.metadata?.appointmentStart)) || needsOneDayMigration) {
+        if ((!sameStart && (isOpen || primary.metadata?.appointmentStart)) || needsOneDayMigration || wronglyAutoClosed) {
           // Legacy task shape, appointment moved, or migrating open task from old 2-day to 1-day lead rule
           updates.dueDate = dueDate;
           updates.reminderDate = dueDate;
@@ -306,7 +304,7 @@ export class TaskAutomationService {
             updates.status = 'pending';
             updates.completedAt = null;
           }
-          const { reminderSent: _sent, ...rest } = primary.metadata || {};
+          const { reminderSent: _sent, closedBy: _closedBy, closedReason: _closedReason, ...rest } = primary.metadata || {};
           updates.metadata = {
             ...rest,
             automationRule: CONFIRMATION_RULE_ID,
