@@ -417,7 +417,11 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                               <Lock className="w-3 h-3 text-slate-500 flex-shrink-0" />
                               <span className="text-[11px] font-bold tabular-nums flex-shrink-0">{item.block.label.split(' · ')[0]}</span>
                               <span className="text-[11px] font-semibold truncate flex-1">
-                                {item.block.slot.providerId && salespersonIds.has(item.block.slot.providerId) ? t('Δεσμευμένο', 'Blocked') : t('Μη διαθέσιμο', 'Unavailable')}{item.block.label.includes(' · ') ? ` · ${item.block.label.split(' · ').slice(1).join(' · ')}` : ''}
+                                {item.block.slot.providerId && salespersonIds.has(item.block.slot.providerId)
+                                  ? t('Δεσμευμένο', 'Blocked')
+                                  : item.block.slot.wholeClinic || item.block.isFullDay
+                                    ? t('Μη διαθέσιμο', 'Unavailable')
+                                    : t('Δεσμευμένη αίθουσα', 'Room blocked')}{item.block.label.includes(' · ') ? ` · ${item.block.label.split(' · ').slice(1).join(' · ')}` : ''}
                               </span>
                               <button
                                 type="button"

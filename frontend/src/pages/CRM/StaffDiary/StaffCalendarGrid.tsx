@@ -236,7 +236,21 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
       return snappedMinutes >= aptStartMins && snappedMinutes < aptEndMins;
     }).length;
 
-    if (overlappingCount >= maxRooms) {
+    // Blocked time: a whole-clinic block closes the slot; any other takes one room.
+    let blockedRooms = 0;
+    for (const slot of getBlockedByDay(day)) {
+      const tz = clinics.find(c => c.id === slot.clinicId)?.timezone || 'Europe/Athens';
+      const s = getClinicLocalTime(slot.startTime, tz);
+      const e2 = getClinicLocalTime(slot.endTime, tz);
+      const sMin = s.hour * 60 + s.minute;
+      let eMin = e2.hour * 60 + e2.minute;
+      if (eMin <= sMin) eMin = 24 * 60;
+      if (snappedMinutes < sMin || snappedMinutes >= eMin) continue;
+      if ((slot as any).providerId) continue; // one person's block does not take a room
+      blockedRooms += (slot as any).wholeClinic ? maxRooms : 1;
+    }
+
+    if (overlappingCount + blockedRooms >= maxRooms) {
        toast.error(t('Αυτή η ώρα είναι ήδη κλεισμένη.', 'This time slot is already booked.'));
        return;
     }
@@ -355,23 +369,25 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
                   const top = (startMin / 60) * HOUR_HEIGHT_PX;
                   const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT_PX, 20);
                   const isFullDay = startMin === 0 && endMin >= 1439;
+                  // A one-room block leaves the other room bookable: clicks pass through to the column.
+                  const takesOneRoom = !slot.wholeClinic && !slot.providerId && !isFullDay;
 
                   return (
                     <div
                       key={slot.id}
-                      className="absolute left-0 right-0 z-10 bg-red-500/10 border-2 border-dashed border-red-400 flex items-start justify-between px-1.5 py-1 overflow-hidden group pointer-events-auto"
+                      className={`absolute left-0 right-0 z-10 bg-red-500/10 border-2 border-dashed border-red-400 flex items-start justify-between px-1.5 py-1 overflow-hidden group ${takesOneRoom ? 'pointer-events-none' : 'pointer-events-auto'}`}
                       style={{ top: isFullDay ? 0 : top, height: isFullDay ? '100%' : height }}
                       onClick={e => e.stopPropagation()}
                     >
-                      <div className="flex items-center gap-1 min-w-0 bg-red-50/95 px-1.5 py-0.5 rounded shadow-sm z-30">
+                      <div className="flex items-center gap-1 min-w-0 bg-red-50/95 px-1.5 py-0.5 rounded shadow-sm z-30 pointer-events-auto">
                         <Lock className="w-2.5 h-2.5 text-red-500 flex-shrink-0" />
                         <span className="text-[9px] font-bold text-red-700 uppercase truncate">
-                          {slot.reason || t('Δεσμευμένο', 'Blocked')}
+                          {slot.reason || t('Δεσμευμένο', 'Blocked')}{takesOneRoom ? t(' · 1 αίθουσα', ' · 1 room') : ''}
                         </span>
                       </div>
                       <button
                         onClick={e => handleUnblock(e, slot.id)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 bg-red-100 rounded-md flex items-center justify-center flex-shrink-0 z-30"
+                        className="pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 bg-red-100 rounded-md flex items-center justify-center flex-shrink-0 z-30"
                       >
                         <Trash2 className="w-2.5 h-2.5 text-red-500" />
                       </button>

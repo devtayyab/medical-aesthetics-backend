@@ -160,6 +160,7 @@ export class CalendarInboundService {
       const slot = this.blockedRepo.create({
         clinicId: connection.clinicId,
         providerId: null, // external events block the whole clinic
+        wholeClinic: true,
         startTime: new Date(startIso),
         endTime: new Date(endIso),
         reason,

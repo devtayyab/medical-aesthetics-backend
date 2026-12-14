@@ -30,6 +30,11 @@ export class BlockedTimeSlot {
   @Column('text', { nullable: true })
   reason: string; // Why the time is blocked (e.g., "Doctor unavailable", "Lunch break")
 
+  // Without a provider: true closes the whole clinic (holiday, clinic shut); false takes ONE
+  // treatment room, exactly like an appointment does.
+  @Column({ type: 'boolean', default: false })
+  wholeClinic: boolean;
+
   @Column({ nullable: true })
   blockedById: string; // User who blocked this time
 

@@ -50,7 +50,8 @@ export class AuthController {
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    const requireCode = process.env.ENABLE_LOGIN_CODE === 'true';
+    // An address that is not verified yet is verified with the same emailed 6-digit code.
+    const requireCode = process.env.ENABLE_LOGIN_CODE === 'true' || this.authService.needsEmailVerification(user);
     if (!requireCode) {
       await this.authService.markLoggedIn(user.id);
       const session = await this.authService.login(user);

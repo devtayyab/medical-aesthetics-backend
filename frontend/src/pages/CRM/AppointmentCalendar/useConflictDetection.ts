@@ -21,7 +21,9 @@ export function useConflictDetection(
       const newEnd = new Date(endTime).getTime();
       const maxRooms = Math.max(1, Number(treatmentRooms) || 1);
 
-      // 1. Check blocked slots
+      // 1. Check blocked slots. A block of this person, or one that closes the whole clinic,
+      //    always conflicts; any other block without a person takes ONE treatment room.
+      const roomItems: Array<[number, number]> = []; // [start, end] of everything taking a room
       for (const slot of blockedSlots) {
         const slotStart = new Date(slot.startTime).getTime();
         const slotEnd = new Date(slot.endTime).getTime();
@@ -34,6 +36,10 @@ export function useConflictDetection(
         if (clinicMatch && providerMatch) {
           // Check overlap
           if (newStart < slotEnd && newEnd > slotStart) {
+            if (!slotProvider && !slot.wholeClinic) {
+              roomItems.push([slotStart, slotEnd]);
+              continue;
+            }
             return {
               hasConflict: true,
               message: `This time slot is blocked${slot.reason ? ` (${slot.reason})` : ''}. Please choose a different time.`,
@@ -60,10 +66,25 @@ export function useConflictDetection(
 
         if (newStart < aptEnd && newEnd > aptStart) {
           overlappingApts.push(apt);
+          roomItems.push([aptStart, aptEnd]);
         }
       }
 
-      if (overlappingApts.length >= maxRooms) {
+      // Rooms in use at the busiest moment of the new appointment (not a plain count: two
+      // visits one after the other in the same room need one room, not two).
+      const events: Array<[number, number]> = [];
+      for (const [s, e] of roomItems) {
+        events.push([Math.max(s, newStart), 1], [Math.min(e, newEnd), -1]);
+      }
+      events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let inUse = 0;
+      let peak = 0;
+      for (const [, delta] of events) {
+        inUse += delta;
+        if (inUse > peak) peak = inUse;
+      }
+
+      if (peak >= maxRooms) {
         // GDPR: never show who holds the slot.
         return {
           hasConflict: true,

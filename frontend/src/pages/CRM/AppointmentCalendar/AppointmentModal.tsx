@@ -84,7 +84,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     balance: number;
     giftCardRedeemed?: number;
     isFullyPaid?: boolean;
-    payments: Array<{ id: string; amount: number; method: string; type: string; status: string; createdAt: string }>;
+    payments: Array<{ id: string; amount: number; method: string; type: string; status: string; createdAt: string; transactionReference?: string | null }>;
   } | null>(null);
 
   // Patient search
@@ -298,6 +298,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     if (!isOpen || mode !== 'create' || form.clinicId || clinics.length !== 1) return;
     setForm(prev => (prev.clinicId ? prev : { ...prev, clinicId: clinics[0].id, clinicName: clinics[0].name || '' }));
   }, [isOpen, mode, form.clinicId, clinics]);
+
+  // Correcting a wrongly entered payment (admins): the line being edited, with its new values.
+  const [paymentEdit, setPaymentEdit] = useState<{ id: string; amount: string; method: string } | null>(null);
+  const [isCorrectingPayment, setIsCorrectingPayment] = useState(false);
 
   const loadPaymentSummary = useCallback(async () => {
     if (!isOpen || mode !== 'edit' || !existingAppointment?.id) {
@@ -905,6 +909,31 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       toast.error(err?.response?.data?.message || 'Failed to update.');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  // Admins correct a wrongly entered payment; on a completed appointment only the Super Admin.
+  const canCorrectPayments = mode === 'edit' && isAdmin && (!isCompleted || isSuperAdmin);
+  const handleCorrectPayment = async () => {
+    if (!existingAppointment || !paymentEdit || isCorrectingPayment) return;
+    const amount = Number(String(paymentEdit.amount).replace(',', '.'));
+    if (!Number.isFinite(amount) || amount < 0) {
+      toast.error(isGreek ? 'Μη έγκυρο ποσό.' : 'Invalid amount.');
+      return;
+    }
+    setIsCorrectingPayment(true);
+    try {
+      await bookingAPI.correctPayment(existingAppointment.id, paymentEdit.id, { amount, method: paymentEdit.method });
+      toast.success(isGreek ? 'Η πληρωμή διορθώθηκε.' : 'Payment corrected.');
+      if (amount > 0) existingAppointment.paymentMethod = paymentEdit.method.toUpperCase() as any;
+      setPaymentEdit(null);
+      await loadPaymentSummary();
+      onSuccess?.();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message;
+      toast.error((Array.isArray(msg) ? msg[0] : msg) || (isGreek ? 'Η διόρθωση απέτυχε.' : 'Could not correct the payment.'));
+    } finally {
+      setIsCorrectingPayment(false);
     }
   };
 
@@ -1823,17 +1852,81 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   {isGreek ? 'Σύνολο' : 'Total'} €{Number(paymentSummary.total || 0).toFixed(2)} - {isGreek ? 'Πληρώθηκαν' : 'Paid'} €{Number(paymentSummary.paid || 0).toFixed(2)} - {isGreek ? 'Υπόλοιπο' : 'Balance'} €{Number(paymentSummary.balance || 0).toFixed(2)}
                 </div>
                 <div className="divide-y divide-slate-100">
-                  {paymentSummary.payments.map(pmt => (
-                    <div key={pmt.id} className="flex items-center justify-between px-3 py-1.5 text-[11px]">
-                      <span className="text-slate-600">
-                        {new Date(pmt.createdAt).toLocaleString('el-GR', { timeZone: 'Europe/Athens', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
-                        {' · '}{String(pmt.method || '').toUpperCase()}{pmt.type !== 'payment' ? ` · ${pmt.type}` : ''}
-                      </span>
-                      <span className={`font-black ${pmt.type === 'refund' || pmt.type === 'void' ? 'text-red-600' : 'text-emerald-600'}`}>
-                        {pmt.type === 'refund' || pmt.type === 'void' ? '-' : ''}€{Number(pmt.amount || 0).toFixed(2)}
-                      </span>
-                    </div>
-                  ))}
+                  {paymentSummary.payments.filter(pmt => pmt.type !== 'void').map(pmt => {
+                    const isVoided = String(pmt.status).toLowerCase() === 'voided';
+                    const canCorrect = canCorrectPayments && pmt.type === 'payment' && String(pmt.status).toLowerCase() === 'completed' && !pmt.transactionReference;
+                    const editing = paymentEdit?.id === pmt.id;
+                    return (
+                      <div key={pmt.id} className="px-3 py-1.5 text-[11px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={isVoided ? 'text-slate-400 line-through' : 'text-slate-600'}>
+                            {new Date(pmt.createdAt).toLocaleString('el-GR', { timeZone: 'Europe/Athens', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}
+                            {' · '}{String(pmt.method || '').toUpperCase()}{pmt.type !== 'payment' ? ` · ${pmt.type}` : ''}
+                          </span>
+                          <span className="flex items-center gap-2 flex-shrink-0">
+                            {isVoided && <span className="text-[10px] font-bold text-slate-400">{isGreek ? 'διορθώθηκε' : 'corrected'}</span>}
+                            <span className={`font-black ${isVoided ? 'text-slate-400 line-through' : pmt.type === 'refund' ? 'text-red-600' : 'text-emerald-600'}`}>
+                              {pmt.type === 'refund' ? '-' : ''}€{Number(pmt.amount || 0).toFixed(2)}
+                            </span>
+                            {canCorrect && !editing && (
+                              <button
+                                type="button"
+                                onClick={() => setPaymentEdit({ id: pmt.id, amount: Number(pmt.amount || 0).toFixed(2), method: String(pmt.method || 'cash').toLowerCase() === 'cash' ? 'cash' : 'card' })}
+                                className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-[10px] font-bold text-slate-700 hover:bg-slate-50"
+                              >
+                                {isGreek ? 'Διόρθωση' : 'Correct'}
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                        {editing && paymentEdit && (
+                          <div className="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 space-y-2">
+                            <p className="text-[10px] font-semibold text-amber-800">
+                              {isGreek
+                                ? 'Η λάθος καταχώριση ακυρώνεται και καταχωρείται η σωστή. Με ποσό 0 η πληρωμή αφαιρείται.'
+                                : 'The wrong entry is voided and the correct one is recorded. Amount 0 removes the payment.'}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={paymentEdit.amount}
+                                onChange={e => setPaymentEdit(prev => (prev ? { ...prev, amount: e.target.value } : prev))}
+                                className="w-24 px-2 py-1.5 border border-slate-300 rounded-lg text-[12px] font-bold text-slate-800 bg-white"
+                                aria-label={isGreek ? 'Σωστό ποσό' : 'Correct amount'}
+                              />
+                              <select
+                                value={paymentEdit.method}
+                                onChange={e => setPaymentEdit(prev => (prev ? { ...prev, method: e.target.value } : prev))}
+                                className="px-2 py-1.5 border border-slate-300 rounded-lg text-[12px] font-bold text-slate-800 bg-white"
+                                aria-label={isGreek ? 'Τρόπος πληρωμής' : 'Payment method'}
+                              >
+                                <option value="cash">{isGreek ? 'Μετρητά' : 'Cash'}</option>
+                                <option value="card">{isGreek ? 'Κάρτα' : 'Card'}</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={handleCorrectPayment}
+                                disabled={isCorrectingPayment}
+                                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-black disabled:opacity-50"
+                              >
+                                {isCorrectingPayment ? '…' : (isGreek ? 'Αποθήκευση' : 'Save')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPaymentEdit(null)}
+                                disabled={isCorrectingPayment}
+                                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-[11px] font-bold"
+                              >
+                                {isGreek ? 'Άκυρο' : 'Cancel'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

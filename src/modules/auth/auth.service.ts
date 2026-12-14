@@ -114,13 +114,9 @@ export class AuthService {
     if (!user.isActive) {
       throw new UnauthorizedException("This account has been deactivated.");
     }
-    if (!user.isEmailVerified && process.env.ENABLE_EMAIL_VERIFICATION !== "false") {
-      throw new UnauthorizedException({
-        statusCode: 401,
-        code: "EMAIL_NOT_VERIFIED",
-        message: "Παρακαλούμε επιβεβαιώστε πρώτα το email σας. / Please verify your email first. We sent you a link when you registered.",
-      });
-    }
+    // An unverified email no longer blocks the login here: the caller sends the 6-digit code
+    // (see needsEmailVerification) and entering it verifies the address and starts the session,
+    // so the customer never has to leave the page for a link.
 
     // failedLoginAttempts is only cleared after the email code is also correct (verifyLoginCode):
     // clearing it here would let a known password reset the lockout between code guesses.
@@ -180,6 +176,11 @@ export class AuthService {
     return `${visible}${"*".repeat(Math.max(1, local.length - visible.length))}@${domain}`;
   }
 
+  /** True while the address still has to be confirmed (with the 6-digit email code). */
+  needsEmailVerification(user: Pick<User, "isEmailVerified">): boolean {
+    return !user.isEmailVerified && process.env.ENABLE_EMAIL_VERIFICATION !== "false";
+  }
+
   private async issueLoginCode(user: User) {
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     await this.usersService.update(user.id, {
@@ -188,7 +189,7 @@ export class AuthService {
       loginCodeSentAt: new Date(),
       loginCodeAttempts: 0,
     } as any);
-    await this.accountLinks.sendLoginCode(user, code);
+    await this.accountLinks.sendLoginCode(user, code, this.needsEmailVerification(user) ? "verify_email" : "login");
   }
 
   /** POST /auth/login: password is correct, now send the email code. */
@@ -253,6 +254,19 @@ export class AuthService {
       failedLoginAttempts: 0,
       lockedUntil: null,
     } as any);
+    // The code reached the mailbox: that is the email verification.
+    if (!user.isEmailVerified) {
+      await this.usersService.markEmailVerified(user.id);
+      try {
+        await this.notificationsService.sendTriggeredNotification(
+          NotificationTrigger.WELCOME_CREDENTIALS,
+          user.id,
+          { customerName: `${user.firstName} ${user.lastName}`, email: user.email },
+        );
+      } catch (error) {
+        console.error("[AuthService] Failed to trigger welcome email:", error?.message);
+      }
+    }
     await this.usersService.updateLastLogin(user.id);
     const fresh = await this.usersService.findById(user.id);
     return this.login(fresh);
@@ -475,7 +489,16 @@ export class AuthService {
       }
     }
 
-    await this.accountLinks.sendVerificationLink(user, redirect);
+    // Verification happens on the page: a 6-digit code by email (no link to follow). Entering
+    // it at /auth/login/verify-code verifies the address and logs the customer in.
+    void redirect;
+    let challengeToken: string | null = null;
+    try {
+      await this.issueLoginCode(user);
+      challengeToken = this.accountLinks.signLoginChallenge(user);
+    } catch (error) {
+      console.error("[AuthService] Verification code for the new registration failed:", error?.message);
+    }
 
     // Admins see every new customer registration in the bell.
     try {
@@ -491,8 +514,11 @@ export class AuthService {
 
     return {
       requiresVerification: true,
+      requiresCode: !!challengeToken,
+      challengeToken,
+      codeExpiresInSeconds: LOGIN_CODE_TTL_MINUTES * 60,
       email,
-      message: "Account created. Please check your email and click the link to verify your address.",
+      message: "Account created. We sent a 6-digit code to your email: enter it to verify your address.",
     };
   }
 

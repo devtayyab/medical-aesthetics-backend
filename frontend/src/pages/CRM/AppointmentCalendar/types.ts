@@ -67,6 +67,8 @@ export interface BlockSlotFormData {
   endTime: string;
   reason: BlockReasonType;
   customReason: string;
+  /** true = the whole clinic is closed for that time; false = one treatment room is taken. */
+  wholeClinic?: boolean;
 }
 
 // ─── Block Day Form ───────────────────────────────────────────────────────────

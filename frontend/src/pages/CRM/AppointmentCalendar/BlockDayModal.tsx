@@ -81,6 +81,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
       await adminAPI.blockSlot({
         clinicId: form.clinicId,
         providerId: null,
+        wholeClinic: true,
         startTime: dayStart.toISOString(),
         endTime: dayEnd.toISOString(),
         reason: reasonText,

@@ -5,10 +5,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, MoreThan, LessThan, In, Not } from 'typeorm';
+import { Repository, Between, MoreThan, LessThan, In, Not, IsNull } from 'typeorm';
 import { Appointment } from './entities/appointment.entity';
 import { AppointmentHold } from './entities/appointment-hold.entity';
 import { BlockedTimeSlot } from './entities/blocked-time-slot.entity';
+import { peakRoomsInUse } from '../../common/utils/room-occupancy.util';
 import { ClinicsService } from '../clinics/clinics.service';
 import { AppointmentStatus } from '../../common/enums/appointment-status.enum';
 import { fromZonedTime } from 'date-fns-tz';
@@ -245,19 +246,21 @@ export class AvailabilityService {
         const slotEnd = new Date(currentSlot.getTime() + (totalDurationMinutes * 60000));
 
         if (allowPast || slotStart >= now) {
-          // 1. Clinic-wide blocks always block the entire clinic regardless of treatmentRooms.
-          const hasClinicWideBlock = (blocksByProvider['clinic'] || []).some(block =>
+          // 1. Blocks without a provider: one marked "whole clinic" closes every room; any other
+          //    takes ONE treatment room, like an appointment.
+          const overlappingClinicBlocks = (blocksByProvider['clinic'] || []).filter(block =>
             slotStart < new Date(block.endTime) && slotEnd > new Date(block.startTime)
           );
+          const hasClinicWideBlock = overlappingClinicBlocks.some(block => block.wholeClinic);
 
-          // 2. Count total simultaneous active bookings + active holds at this clinic overlapping [slotStart, slotEnd].
-          const overlappingClinicBookings = existingAppointments.filter(apt =>
-            slotStart < new Date(apt.endTime) && slotEnd > new Date(apt.startTime)
-          ).length;
-          const overlappingClinicHolds = activeHolds.filter(hold =>
-            slotStart < new Date(hold.endTime) && slotEnd > new Date(hold.startTime)
-          ).length;
-          const totalClinicOccupancy = overlappingClinicBookings + overlappingClinicHolds;
+          // 2. Rooms in use at the busiest moment of [slotStart, slotEnd): bookings + holds +
+          //    one-room blocks. (A plain count of overlapping items would call two visits that
+          //    follow each other in the same room "two rooms taken".)
+          const totalClinicOccupancy = peakRoomsInUse(
+            [...existingAppointments, ...activeHolds, ...overlappingClinicBlocks],
+            slotStart,
+            slotEnd,
+          );
           const hasRoomCapacity = !hasClinicWideBlock && totalClinicOccupancy < maxRooms;
 
           // 3. Find WHICH providers are individually free for this specific slot
@@ -452,30 +455,54 @@ export class AvailabilityService {
     endTime: Date,
     reason: string,
     blockedById: string,
+    wholeClinicInput?: boolean | null,
   ): Promise<BlockedTimeSlot> {
     // Verify clinic exists
     const clinic = await this.clinicsService.findById(clinicId);
     if (!clinic) {
       throw new NotFoundException('Clinic not found');
     }
+    if (!(startTime instanceof Date) || !(endTime instanceof Date) || isNaN(startTime.getTime()) || isNaN(endTime.getTime()) || endTime <= startTime) {
+      throw new BadRequestException('Invalid block time range');
+    }
 
-    // Check for conflicts with existing appointments
-    const conflictingAppointment = await this.appointmentsRepository.findOne({
-      where: {
-        clinicId: clinic.id,
-        providerId: providerId || undefined,
-        startTime: Between(startTime, endTime),
-        status: AppointmentStatus.CONFIRMED,
-      },
-    });
+    // Whole clinic only when asked for; a block of (almost) a full day is one by nature.
+    const wholeClinic = !providerId && (
+      wholeClinicInput === true ||
+      (wholeClinicInput == null && endTime.getTime() - startTime.getTime() >= 20 * 60 * 60 * 1000)
+    );
 
-    if (conflictingAppointment) {
-      throw new BadRequestException('Cannot block time slot with existing confirmed appointment');
+    if (providerId || wholeClinic) {
+      // Check for conflicts with existing appointments
+      const conflictingAppointment = await this.appointmentsRepository.findOne({
+        where: {
+          clinicId: clinic.id,
+          providerId: providerId || undefined,
+          startTime: Between(startTime, endTime),
+          status: AppointmentStatus.CONFIRMED,
+        },
+      });
+
+      if (conflictingAppointment) {
+        throw new BadRequestException('Cannot block time slot with existing confirmed appointment');
+      }
+    } else {
+      // A one-room block needs a free room for its whole duration.
+      const maxRooms = Math.max(1, Number((clinic as any).treatmentRooms) || 1);
+      const busiest = await this.maxRoomsInUse(clinic.id, startTime, endTime);
+      if (busiest >= maxRooms) {
+        throw new BadRequestException(
+          maxRooms > 1
+            ? 'Όλες οι αίθουσες είναι ήδη κατειλημμένες αυτή την ώρα. / All treatment rooms are already taken at this time.'
+            : 'Υπάρχει ήδη ραντεβού ή αποκλεισμός αυτή την ώρα. / There is already an appointment or a block at this time.',
+        );
+      }
     }
 
     const blockedSlot = this.blockedTimeSlotsRepository.create({
       clinicId: clinic.id,
       providerId: providerId || null,
+      wholeClinic,
       startTime,
       endTime,
       reason,
@@ -485,6 +512,46 @@ export class AvailabilityService {
     const saved = await this.blockedTimeSlotsRepository.save(blockedSlot);
     this.eventEmitter.emit('blocked_slot.created', saved);
     return saved;
+  }
+
+  /**
+   * Highest number of treatment rooms in use at the same moment inside [start, end):
+   * active appointments plus blocks without a provider (a whole-clinic block counts as all).
+   */
+  private async maxRoomsInUse(clinicId: string, start: Date, end: Date, excludeBlockId?: string): Promise<number> {
+    const apts = await this.appointmentsRepository.find({
+      select: ['id', 'startTime', 'endTime'] as any,
+      where: {
+        clinicId,
+        startTime: LessThan(end),
+        endTime: MoreThan(start),
+        status: In([
+          AppointmentStatus.CONFIRMED,
+          AppointmentStatus.PENDING,
+          AppointmentStatus.PENDING_PAYMENT,
+          AppointmentStatus.ARRIVED,
+          AppointmentStatus.IN_PROGRESS,
+        ]),
+      },
+    });
+    const blocks = (await this.blockedTimeSlotsRepository.find({
+      where: { clinicId, providerId: IsNull(), startTime: LessThan(end), endTime: MoreThan(start) },
+    })).filter(b => b.id !== excludeBlockId);
+    if (blocks.some(b => b.wholeClinic)) return Number.MAX_SAFE_INTEGER;
+
+    const events: Array<[number, number]> = [];
+    for (const item of [...apts, ...blocks]) {
+      events.push([Math.max(new Date(item.startTime).getTime(), start.getTime()), 1]);
+      events.push([Math.min(new Date(item.endTime).getTime(), end.getTime()), -1]);
+    }
+    events.sort((a, b) => a[0] - b[0] || a[1] - b[1]); // an end frees the room before a start takes it
+    let inUse = 0;
+    let busiest = 0;
+    for (const [, delta] of events) {
+      inUse += delta;
+      if (inUse > busiest) busiest = inUse;
+    }
+    return busiest;
   }
 
   /**
@@ -551,7 +618,7 @@ export class AvailabilityService {
 
   async updateBlockedTimeSlot(
     blockedSlotId: string,
-    updates: { startTime?: Date; endTime?: Date; reason?: string; providerId?: string | null },
+    updates: { wholeClinic?: boolean; startTime?: Date; endTime?: Date; reason?: string; providerId?: string | null },
     userId: string,
     userRole: string
   ): Promise<BlockedTimeSlot> {
@@ -571,6 +638,7 @@ export class AvailabilityService {
     if (updates.endTime) blockedSlot.endTime = updates.endTime;
     if (updates.reason) blockedSlot.reason = updates.reason;
     if (updates.providerId !== undefined) blockedSlot.providerId = updates.providerId;
+    if (updates.wholeClinic !== undefined) blockedSlot.wholeClinic = !blockedSlot.providerId && updates.wholeClinic === true;
 
     const saved = await this.blockedTimeSlotsRepository.save(blockedSlot);
     this.eventEmitter.emit('blocked_slot.updated', saved);

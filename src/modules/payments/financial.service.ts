@@ -237,6 +237,7 @@ export class FinancialService {
                 status: r.status,
                 createdAt: r.createdAt,
                 notes: r.notes,
+                transactionReference: r.transactionReference || null,
                 recordedBy: r.recordedBy ? `${r.recordedBy.firstName || ''} ${r.recordedBy.lastName || ''}`.trim() : null,
                 salespersonId: r.salespersonId || null,
                 salesperson: r.salesperson ? `${r.salesperson.firstName || ''} ${r.salesperson.lastName || ''}`.trim() : null,
@@ -366,6 +367,11 @@ export class FinancialService {
         });
 
         return refund;
+    }
+
+    /** One payment record (for checks before a correction). */
+    async findPaymentRecord(paymentId: string): Promise<PaymentRecord | null> {
+        return this.paymentRecordsRepository.findOne({ where: { id: paymentId } });
     }
 
     async voidPayment(paymentId: string, notes?: string, recordedById?: string): Promise<PaymentRecord> {

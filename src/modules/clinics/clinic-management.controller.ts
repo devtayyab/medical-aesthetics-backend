@@ -427,7 +427,7 @@ export class ClinicManagementController {
   @ApiOperation({ summary: 'Block a specific time slot (doctor unavailable)' })
   @ApiResponse({ status: 201, description: 'Time slot blocked successfully' })
   async blockTimeSlot(
-    @Body() body: { providerId?: string; startTime: string; endTime: string; reason?: string; clinicId?: string },
+    @Body() body: { providerId?: string; startTime: string; endTime: string; reason?: string; clinicId?: string; wholeClinic?: boolean },
     @Request() req,
   ) {
     let clinicId = body.clinicId;
@@ -452,6 +452,7 @@ export class ClinicManagementController {
       new Date(body.endTime),
       body.reason || 'Doctor unavailable',
       req.user.id,
+      typeof body.wholeClinic === 'boolean' ? body.wholeClinic : null,
     );
   }
 
@@ -470,7 +471,7 @@ export class ClinicManagementController {
   @ApiResponse({ status: 200, description: 'Time slot updated successfully' })
   async updateBlockedTimeSlot(
     @Param('id') id: string,
-    @Body() body: { startTime?: string; endTime?: string; reason?: string; providerId?: string | null },
+    @Body() body: { startTime?: string; endTime?: string; reason?: string; providerId?: string | null; wholeClinic?: boolean },
     @Request() req
   ) {
     return this.availabilityService.updateBlockedTimeSlot(
@@ -479,7 +480,8 @@ export class ClinicManagementController {
         startTime: body.startTime ? new Date(body.startTime) : undefined,
         endTime: body.endTime ? new Date(body.endTime) : undefined,
         reason: body.reason,
-        providerId: body.providerId
+        providerId: body.providerId,
+        wholeClinic: typeof body.wholeClinic === 'boolean' ? body.wholeClinic : undefined,
       },
       req.user.id,
       req.user.role

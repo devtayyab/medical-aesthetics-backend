@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { AppointmentHold } from './entities/appointment-hold.entity';
 import { BlockedTimeSlot } from './entities/blocked-time-slot.entity';
+import { peakRoomsInUse } from '../../common/utils/room-occupancy.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { HoldSlotDto } from './dto/hold-slot.dto';
 import { AppointmentStatus } from '../../common/enums/appointment-status.enum';
@@ -136,9 +137,19 @@ export class BookingsService {
       throw new ConflictException('Time slot is currently held');
     }
 
-    if (overlappingAppointments.length + overlappingHolds.length >= maxRooms) {
+    // A blocked slot without a provider takes one room (or the whole clinic when marked so).
+    // Rooms are counted at their busiest moment inside the slot, not as a plain list length.
+    const holdBlocks = await this.roomBlocksIn(clinicId, holdStart, holdEnd);
+    const bookedPeak = holdBlocks.wholeClinic
+      ? maxRooms
+      : peakRoomsInUse([...overlappingAppointments, ...holdBlocks.blocks], holdStart, holdEnd);
+    const heldPeak = holdBlocks.wholeClinic
+      ? maxRooms
+      : peakRoomsInUse([...overlappingAppointments, ...overlappingHolds, ...holdBlocks.blocks], holdStart, holdEnd);
+
+    if (heldPeak >= maxRooms) {
       throw new ConflictException(
-        overlappingAppointments.length >= maxRooms ? 'Time slot is already booked' : 'Time slot is currently held',
+        bookedPeak >= maxRooms ? 'Time slot is already booked' : 'Time slot is currently held',
       );
     }
 
@@ -702,7 +713,13 @@ export class BookingsService {
     }
 
     // Clinic room capacity check: allow up to clinic.treatmentRooms simultaneous appointments
-    if (activeOverlaps.length >= maxRooms) {
+    // (a blocked slot without a provider occupies one room as well).
+    // Counted at the busiest moment inside the new appointment, not as a plain list length.
+    const createBlocks = await this.roomBlocksIn(createAppointmentDto.clinicId, newStart, newEnd);
+    const createPeak = createBlocks.wholeClinic
+      ? maxRooms
+      : peakRoomsInUse([...activeOverlaps, ...createBlocks.blocks], newStart, newEnd);
+    if (createPeak >= maxRooms) {
       this.logDebug('❌ [BookingsService] Conflict detected: All treatment rooms occupied.', {
         activeOverlaps: activeOverlaps.length,
         maxRooms,
@@ -1247,27 +1264,31 @@ export class BookingsService {
       }
     }
 
-    // Blocked time (clinic-wide, or for this provider / representative).
-    const blockQb = this.blockedTimeSlotsRepository.createQueryBuilder('b')
-      .where('b.clinicId = :clinicId', { clinicId })
-      .andWhere('b.startTime < :end', { end })
-      .andWhere('b.endTime > :start', { start });
-    const blockOwners = [providerId, representativeId].filter(Boolean) as string[];
-    if (blockOwners.length > 0) {
-      blockQb.andWhere('(b.providerId IS NULL OR b.providerId IN (:...blockOwners))', { blockOwners });
-    } else {
-      blockQb.andWhere('b.providerId IS NULL');
+    // Blocked time. A block of this provider / representative, or one that closes the whole
+    // clinic, always rejects. Any other block without a provider takes ONE treatment room.
+    const maxRooms = Math.max(1, Number(clinic.treatmentRooms) || 1);
+    const blockOwners = [providerId, representativeId].filter(Boolean).map(String);
+    const personalBlocks = blockOwners.length > 0
+      ? await this.blockedTimeSlotsRepository.createQueryBuilder('b')
+          .where('b.clinicId = :clinicId', { clinicId })
+          .andWhere('b.startTime < :end', { end })
+          .andWhere('b.endTime > :start', { start })
+          .andWhere('b.providerId IN (:...blockOwners)', { blockOwners })
+          .getCount()
+      : 0;
+    if (personalBlocks > 0) {
+      throw new ConflictException(BookingsService.SLOT_UNAVAILABLE_MESSAGE);
     }
-    if (await blockQb.getCount() > 0) {
+    const roomBlocks = await this.roomBlocksIn(clinicId, start, end);
+    if (roomBlocks.wholeClinic || peakRoomsInUse(roomBlocks.blocks, start, end) >= maxRooms) {
       throw new ConflictException(BookingsService.SLOT_UNAVAILABLE_MESSAGE);
     }
 
     if (params.skipAppointmentConflicts) return;
 
     // Overlapping active appointments respecting clinic.treatmentRooms capacity.
-    const maxRooms = Math.max(1, Number(clinic.treatmentRooms) || 1);
     const aptQb = this.appointmentsRepository.createQueryBuilder('apt')
-      .select(['apt.id', 'apt.providerId'])
+      .select(['apt.id', 'apt.providerId', 'apt.startTime', 'apt.endTime'])
       .where('apt.clinicId = :clinicId', { clinicId })
       .andWhere('apt.status IN (:...statuses)', { statuses: BookingsService.ACTIVE_STATUSES })
       .andWhere('apt.startTime < :end', { end })
@@ -1279,9 +1300,25 @@ export class BookingsService {
     if (providerId && overlappingApts.some(a => a.providerId && String(a.providerId) === String(providerId))) {
       throw new ConflictException(BookingsService.SLOT_UNAVAILABLE_MESSAGE);
     }
-    if (overlappingApts.length >= maxRooms) {
+    // Busiest moment inside the slot (two visits one after the other need one room, not two).
+    if (peakRoomsInUse([...overlappingApts, ...roomBlocks.blocks], start, end) >= maxRooms) {
       throw new ConflictException(BookingsService.SLOT_UNAVAILABLE_MESSAGE);
     }
+  }
+
+  /**
+   * Blocked slots without a provider overlapping [start, end): each takes one treatment room
+   * for its own time; one marked wholeClinic closes every room.
+   */
+  async roomBlocksIn(clinicId: string, start: Date, end: Date): Promise<{ wholeClinic: boolean; blocks: BlockedTimeSlot[] }> {
+    const blocks = await this.blockedTimeSlotsRepository.createQueryBuilder('b')
+      .select(['b.id', 'b.wholeClinic', 'b.startTime', 'b.endTime'])
+      .where('b.clinicId = :clinicId', { clinicId })
+      .andWhere('b.providerId IS NULL')
+      .andWhere('b.startTime < :end', { end })
+      .andWhere('b.endTime > :start', { start })
+      .getMany();
+    return { wholeClinic: blocks.some(b => b.wholeClinic), blocks };
   }
 
   /** Rejects negative payments or payments larger than the open balance (total - paid). €0 is allowed. */
@@ -2794,6 +2831,86 @@ export class BookingsService {
       recordedById: userId,
       type: PaymentType.PAYMENT
     });
+  }
+
+  /**
+   * Corrects a payment that was entered wrongly (amount and/or cash-card). The wrong entry is
+   * voided and, unless the right amount is 0, a new payment is recorded: nothing is erased, the
+   * ledger keeps both lines. Admins only; on a completed appointment only the Super Admin.
+   */
+  async correctAppointmentPayment(
+    appointmentId: string,
+    paymentId: string,
+    data: { amount?: number | string | null; method?: string | null; notes?: string | null },
+    userId: string,
+    actorRole?: string,
+  ): Promise<any> {
+    const role = String(actorRole || '').toUpperCase();
+    if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only an admin can correct a recorded payment.');
+    }
+    const appointment = await this.findById(appointmentId);
+    if (!appointment) throw new NotFoundException('Appointment not found');
+    if (this.isAppointmentCompleted(appointment) && !this.isSuperAdminRole(actorRole)) {
+      throw new BadRequestException('Completed appointments are locked: only the Super Admin can correct their payments.');
+    }
+
+    const original = await this.financialService.findPaymentRecord(paymentId);
+    if (!original || original.appointmentId !== appointmentId) {
+      throw new NotFoundException('Payment not found on this appointment');
+    }
+    const isPayment = original.type === PaymentType.PAYMENT;
+    if (!isPayment || String(original.status).toLowerCase() !== 'completed') {
+      throw new BadRequestException('Only a recorded (completed) payment can be corrected.');
+    }
+    // Money taken online went through the bank: it is refunded, never rewritten here.
+    if (original.transactionReference) {
+      throw new BadRequestException('Η online πληρωμή δεν διορθώνεται εδώ· χρειάζεται επιστροφή χρημάτων. / An online payment cannot be corrected here; it needs a refund.');
+    }
+
+    const oldAmount = Number(original.amount || 0);
+    const newAmount = data?.amount == null || data.amount === '' ? oldAmount : Number(data.amount);
+    if (!Number.isFinite(newAmount) || newAmount < 0) {
+      throw new BadRequestException('Invalid amount');
+    }
+    const newMethod = String(data?.method || original.method || '').toLowerCase();
+    if (!['cash', 'card', 'pos', 'bank_transfer'].includes(newMethod)) {
+      throw new BadRequestException('Invalid payment method');
+    }
+    if (newAmount === oldAmount && newMethod === String(original.method || '').toLowerCase()) {
+      throw new BadRequestException('Nothing to correct: amount and method are unchanged.');
+    }
+
+    // The corrected amount may not push the appointment over its price.
+    const summary = await this.financialService.getAppointmentPaymentSummary(appointmentId);
+    const paidWithoutThis = Math.round((summary.paid - oldAmount + summary.giftCardRedeemed) * 100) / 100;
+    if (newAmount > 0 && paidWithoutThis + newAmount > summary.total + 0.001) {
+      const max = Math.max(0, Math.round((summary.total - paidWithoutThis) * 100) / 100);
+      throw new BadRequestException(
+        `Το ποσό ξεπερνά την τιμή του ραντεβού (μέγιστο €${max.toFixed(2)}). / The amount exceeds the appointment price (maximum €${max.toFixed(2)}).`,
+      );
+    }
+
+    const reason = String(data?.notes || '').trim();
+    const label = `Διόρθωση πληρωμής: €${oldAmount.toFixed(2)} ${String(original.method || '').toUpperCase()} → €${newAmount.toFixed(2)} ${newMethod.toUpperCase()}`;
+    await this.financialService.voidPayment(paymentId, reason ? `${label} (${reason})` : label, userId);
+
+    if (newAmount > 0) {
+      await this.financialService.recordPayment({
+        appointmentId: appointment.id,
+        clinicId: appointment.clinicId,
+        clientId: appointment.clientId,
+        providerId: appointment.providerId,
+        salespersonId: original.salespersonId || undefined,
+        amount: newAmount,
+        method: newMethod as any,
+        notes: reason ? `${label} (${reason})` : label,
+        metadata: { correctionOf: paymentId },
+        recordedById: userId,
+        type: PaymentType.PAYMENT,
+      });
+    }
+    return this.financialService.getAppointmentPaymentSummary(appointmentId);
   }
 
   // RULE 7: Soft-delete an appointment (sets status = DELETED, voids revenue)

@@ -439,7 +439,22 @@ export class AccountLinksService {
     }
   }
 
-  async sendLoginCode(user: User, code: string): Promise<void> {
+  async sendLoginCode(user: User, code: string, purpose: 'login' | 'verify_email' = 'login'): Promise<void> {
+    // Email verification of a new account: always sent (the customer is waiting for it on the
+    // registration / booking page) and worded as a verification, not a login.
+    if (purpose === 'verify_email') {
+      if (await this.isBlockedRecipient(user)) return;
+      const firstName = `${user.firstName || ''}`.trim();
+      const subject = `${code} - Κωδικός επιβεβαίωσης email - BeautyDoctors`;
+      const text = `Γεια σας${firstName ? ` ${firstName}` : ''},\n\nΟ κωδικός επιβεβαίωσης του email σας είναι: ${code}\n\nΠληκτρολογήστε τον στη σελίδα όπου κάνατε την εγγραφή σας για να συνεχίσετε. Ισχύει για 10 λεπτά.\n\nΑν δεν κάνατε εσείς εγγραφή, αγνοήστε αυτό το email.`;
+      const html = this.mailService.renderLayout(
+        'Κωδικός επιβεβαίωσης email',
+        `<p style="text-align:center;font-size:32px;font-weight:800;letter-spacing:8px;color:#0f172a;margin:16px 0">${code}</p>${this.mailService.textToHtml(text)}`,
+      );
+      await this.safeSend(user.email, subject, text, html);
+      return;
+    }
+
     if (await this.isBlockedRecipient(user)) return;
     const { allowed, template } = await this.loadEmailTemplate(NotificationTrigger.LOGIN_CODE);
     if (!allowed) return;

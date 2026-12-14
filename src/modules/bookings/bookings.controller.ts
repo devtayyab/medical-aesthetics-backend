@@ -441,6 +441,19 @@ export class BookingsController {
     return this.bookingsService.recordAppointmentPayment(id, body.amount, body.method, body.notes || '', req.user.id, req.user.role);
   }
 
+  @Post('appointments/:id/payments/:paymentId/correct')
+  @ApiOperation({ summary: 'Correct a wrongly entered payment (amount / cash-card); amount 0 removes it. Admins only.' })
+  async correctPayment(
+    @Param('id') id: string,
+    @Param('paymentId') paymentId: string,
+    @Body() body: { amount?: number; method?: string; notes?: string },
+    @Request() req,
+  ) {
+    this.assertStaff(req.user);
+    await this.assertCanAccess(id, req.user);
+    return this.bookingsService.correctAppointmentPayment(id, paymentId, body || {}, req.user.id, req.user.role);
+  }
+
   @Get('appointments/:id/payment-summary')
   @ApiOperation({ summary: 'Total, paid, balance and every payment (with method) of an appointment' })
   async getPaymentSummary(@Param('id') id: string, @Request() req) {
@@ -501,7 +514,8 @@ export class BookingsController {
       new Date(body.startTime),
       new Date(body.endTime),
       body.reason || 'Blocked',
-      req.user.id
+      req.user.id,
+      typeof body.wholeClinic === 'boolean' ? body.wholeClinic : null,
     );
   }
 }

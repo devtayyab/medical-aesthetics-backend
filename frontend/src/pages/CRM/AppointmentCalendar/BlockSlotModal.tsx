@@ -41,6 +41,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
     endTime: '11:00',
     reason: 'MEETING',
     customReason: '',
+    wholeClinic: false,
   });
 
   useEffect(() => {
@@ -54,6 +55,7 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
         clinicId: initialClinicId && initialClinicId !== 'all' ? initialClinicId : (clinics.length === 1 ? clinics[0].id : ''),
         date: initialDate || format(new Date(), 'yyyy-MM-dd'),
         startTime: initialTime || '10:00',
+        wholeClinic: false,
       }));
     }
   }, [isOpen, initialDate, initialTime, initialClinicId, clinics]);
@@ -84,6 +86,8 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
         clinicId: form.clinicId,
         // Clinic-wide block; the server records who blocked it (blockedById).
         providerId: null,
+        // false: the block takes ONE treatment room (like an appointment); true: whole clinic.
+        wholeClinic: form.wholeClinic === true,
         startTime: startDateTime.toISOString(),
         endTime: endDateTime.toISOString(),
         reason: reasonText,
@@ -211,6 +215,26 @@ export const BlockSlotModal: React.FC<BlockSlotModalProps> = ({
               className="mt-3 w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400"
             />
           </div>
+
+          {/* One room (default) or the whole clinic */}
+          <label className="flex items-start gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.wholeClinic === true}
+              onChange={e => setForm(prev => ({ ...prev, wholeClinic: e.target.checked }))}
+              className="mt-0.5 w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
+            />
+            <span className="min-w-0">
+              <span className="block text-[12px] font-bold text-slate-800">
+                {t('Αποκλεισμός ολόκληρου του ιατρείου', 'Block the entire clinic')}
+              </span>
+              <span className="block text-[11px] text-slate-500 leading-snug">
+                {form.wholeClinic
+                  ? t('Καμία αίθουσα δεν θα είναι διαθέσιμη αυτή την ώρα (π.χ. αργία).', 'No treatment room will be available at this time (e.g. public holiday).')
+                  : t('Χωρίς αυτή την επιλογή δεσμεύεται ΜΙΑ αίθουσα, όπως ένα ραντεβού.', 'Without this option ONE treatment room is taken, like an appointment.')}
+              </span>
+            </span>
+          </label>
 
           {/* Preview */}
           <div className="flex items-start gap-2 p-3 bg-orange-50 border border-orange-200 rounded-xl">

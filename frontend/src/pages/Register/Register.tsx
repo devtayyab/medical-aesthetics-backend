@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from"react";
 import { useDispatch, useSelector } from"react-redux";
 import { Navigate, Link, useSearchParams } from"react-router-dom";
-import { register, clearError } from"@/store/slices/authSlice";
+import { register, clearError, verifyLoginCode } from"@/store/slices/authSlice";
 import { authAPI } from"@/services/api";
 import { isSafeRedirect } from"@/services/client";
 import { Button } from"@/components/atoms/Button/Button";
@@ -115,6 +115,11 @@ export const Register: React.FC = () => {
  const [claimedExistingAccount, setClaimedExistingAccount] = useState(false);
  const [registeredEmail, setRegisteredEmail] = useState("");
  const [resendInfo, setResendInfo] = useState("");
+ // Email verification on this page: the 6-digit code sent by email (no link to follow).
+ const [challengeToken, setChallengeToken] = useState("");
+ const [code, setCode] = useState("");
+ const [codeError, setCodeError] = useState("");
+ const [isVerifying, setIsVerifying] = useState(false);
 
  // Keep the page she came from (e.g. the booking) through registration and verification.
  const [searchParams] = useSearchParams();
@@ -194,6 +199,9 @@ export const Register: React.FC = () => {
  setRegisteredEmail(result?.email || email.trim());
  const isClaimed = !!result?.claimedExistingAccount;
  setClaimedExistingAccount(isClaimed);
+ setChallengeToken(!isClaimed && result?.challengeToken ? result.challengeToken : "");
+ setCode("");
+ setCodeError("");
  setVerificationStep(true);
  window.scrollTo({ top: 0, behavior: "smooth" });
  toast.success(
@@ -201,6 +209,10 @@ export const Register: React.FC = () => {
  ? (isGreek
  ? "Έχετε ήδη λογαριασμό. Σας στείλαμε email για να ορίσετε κωδικό."
  : "You already have an account with us. We sent you an email with a link to set your password.")
+ : result?.challengeToken
+ ? (isGreek
+ ? "Σας στείλαμε έναν 6ψήφιο κωδικό στο email σας."
+ : "We sent a 6-digit code to your email.")
  : (isGreek
  ? "Η εγγραφή σας ολοκληρώθηκε επιτυχώς! Ελέγξτε το email σας για επιβεβαίωση."
  : "Registration successful! Please check your email to verify your account.")
@@ -210,6 +222,44 @@ export const Register: React.FC = () => {
  setSubmitError(msg);
  window.scrollTo({ top: 0, behavior: "smooth" });
  toast.error(msg);
+ }
+ };
+
+ // Entering the emailed code verifies the address AND logs her in; the page then continues
+ // to where she came from (the booking she started), see the <Navigate> below.
+ const handleVerifyCode = async (e: React.FormEvent) => {
+ e.preventDefault();
+ setCodeError("");
+ const cleaned = code.replace(/\D/g, "");
+ if (cleaned.length !== 6) {
+ setCodeError(isGreek ? "Ο κωδικός έχει 6 ψηφία." : "The code has 6 digits.");
+ return;
+ }
+ setIsVerifying(true);
+ try {
+ await dispatch(verifyLoginCode({ challengeToken, code: cleaned })).unwrap();
+ toast.success(isGreek ? "Το email σας επιβεβαιώθηκε!" : "Your email is verified!");
+ } catch (err: any) {
+ setCodeError(
+ (typeof err === "string" ? err : err?.message) ||
+ (isGreek ? "Λάθος κωδικός. Δοκιμάστε ξανά." : "Wrong code. Please try again.")
+ );
+ } finally {
+ setIsVerifying(false);
+ }
+ };
+
+ const handleResendCode = async () => {
+ setCodeError("");
+ try {
+ await authAPI.resendLoginCode(challengeToken);
+ const msg = isGreek ? "Στείλαμε νέο κωδικό στο email σας." : "We sent a new code to your email.";
+ setResendInfo(msg);
+ toast.success(msg);
+ } catch (err: any) {
+ const errMsg = err?.response?.data?.message || (isGreek ? "Παρακαλούμε δοκιμάστε ξανά σε λίγο." : "Please try again in a moment.");
+ setResendInfo("");
+ setCodeError(Array.isArray(errMsg) ? errMsg[0] : errMsg);
  }
  };
 
@@ -228,6 +278,89 @@ export const Register: React.FC = () => {
 
  if (isAuthenticated) {
  return <Navigate to={redirect || "/"} replace />;
+ }
+
+ // Email verification with the 6-digit code, without leaving the page
+ if (verificationStep && challengeToken && !claimedExistingAccount) {
+ return (
+ <div className={registerContainerStyle}>
+ <Card className={registerCardStyle}>
+ <h2 className={registerHeaderStyle} style={{ fontSize: 22, marginBottom: 12 }}>
+ {isGreek ? "Επιβεβαιώστε το email σας" : "Verify your email"}
+ </h2>
+ <p style={{ textAlign: "center", color: "#4b5563", marginBottom: 16, fontSize: 14, lineHeight: 1.6 }}>
+ {isGreek ? "Στείλαμε έναν 6ψήφιο κωδικό στο:" : "We sent a 6-digit code to:"}
+ <br />
+ <strong style={{ color: "#111827" }}>{registeredEmail}</strong>
+ <br />
+ {redirect
+ ? (isGreek ? "Πληκτρολογήστε τον εδώ για να συνεχίσετε την κράτησή σας." : "Enter it here to continue your booking.")
+ : (isGreek ? "Πληκτρολογήστε τον εδώ για να ολοκληρώσετε την εγγραφή σας." : "Enter it here to complete your registration.")}
+ </p>
+ <form onSubmit={handleVerifyCode} noValidate>
+ <input
+ type="text"
+ inputMode="numeric"
+ autoComplete="one-time-code"
+ autoFocus
+ maxLength={6}
+ value={code}
+ onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setCodeError(""); }}
+ placeholder="000000"
+ aria-label={isGreek ? "Κωδικός επιβεβαίωσης" : "Verification code"}
+ style={{
+ width: "100%",
+ textAlign: "center",
+ fontSize: 28,
+ fontWeight: 800,
+ letterSpacing: 10,
+ padding: "14px 12px",
+ borderRadius: 12,
+ border: codeError ? "2px solid #dc2626" : "2px solid #d1d5db",
+ outline: "none",
+ color: "#111827",
+ boxSizing: "border-box",
+ }}
+ />
+ {codeError && <p role="alert" style={{ textAlign: "center", color: "#dc2626", fontSize: 13, marginTop: 8, fontWeight: 600 }}>{codeError}</p>}
+ {resendInfo && !codeError && <p style={{ textAlign: "center", color: "#15803d", fontSize: 13, marginTop: 8, fontWeight: 600 }}>{resendInfo}</p>}
+ <button
+ type="submit"
+ disabled={isVerifying || code.length !== 6}
+ style={{
+ width: "100%",
+ marginTop: 16,
+ backgroundColor: "#CBFF38",
+ color: "#33373F",
+ fontWeight: 700,
+ padding: "13px 28px",
+ borderRadius: 12,
+ border: "none",
+ fontSize: 15,
+ cursor: isVerifying || code.length !== 6 ? "not-allowed" : "pointer",
+ opacity: isVerifying || code.length !== 6 ? 0.6 : 1,
+ }}
+ >
+ {isVerifying
+ ? (isGreek ? "Έλεγχος..." : "Checking...")
+ : redirect
+ ? (isGreek ? "Επιβεβαίωση και συνέχεια" : "Verify and continue")
+ : (isGreek ? "Επιβεβαίωση" : "Verify")}
+ </button>
+ </form>
+ <p style={{ textAlign: "center", marginTop: 16, fontSize: 13, color: "#6b7280" }}>
+ {isGreek ? "Δεν τον λάβατε; Ελέγξτε και τον φάκελο Spam." : "Didn't receive it? Check your spam folder too."}{" "}
+ <button
+ type="button"
+ onClick={handleResendCode}
+ style={{ color: "#4d7c0f", background: "none", border: "none", cursor: "pointer", fontWeight: 700, textDecoration: "underline" }}
+ >
+ {isGreek ? "Αποστολή νέου κωδικού" : "Send a new code"}
+ </button>
+ </p>
+ </Card>
+ </div>
+ );
  }
 
  // Check your email / Registration confirmation screen

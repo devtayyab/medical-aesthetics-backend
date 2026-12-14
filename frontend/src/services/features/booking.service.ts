@@ -74,6 +74,9 @@ export const bookingService = {
     api.patch(`/appointments/${id}/status`, { status, ...(extra || {}) }),
 
   // Total, paid, balance and every payment (with method) of an appointment.
+  /** Correct a wrongly entered payment (admins): new amount and/or method; amount 0 removes it. */
+  correctPayment: (id: string, paymentId: string, data: { amount?: number; method?: string; notes?: string }) =>
+    api.post(`/appointments/${id}/payments/${paymentId}/correct`, data),
   getPaymentSummary: (id: string) => api.get(`/appointments/${id}/payment-summary`),
 
   createBlockedSlot: (data: {
