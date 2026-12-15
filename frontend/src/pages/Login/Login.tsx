@@ -249,9 +249,12 @@ export const Login: React.FC = () => {
  {t("Πίσω","Back")}
  </button>
  <button type="button" className={linkStyle} style={{ color:"cornflowerblue" }} onClick={handleResendCode}>
- {t("Αποστολή νέου κωδικού","Send a new code")}
+ {t("Επαναποστολή κωδικού","Resend Code")}
  </button>
  </div>
+ <p style={{ textAlign:"center", color:"#6b7280", fontSize: 13 }}>
+ {t("Δεν τον βρίσκετε; Ελέγξτε τον φάκελο ανεπιθύμητης αλληλογραφίας (Spam).","Can't find it? Please check your spam folder.")}
+ </p>
  </form>
  ) : (
  <form onSubmit={handleSubmit} className={formStyle}>

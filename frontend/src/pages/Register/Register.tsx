@@ -349,13 +349,13 @@ export const Register: React.FC = () => {
  </button>
  </form>
  <p style={{ textAlign: "center", marginTop: 16, fontSize: 13, color: "#6b7280" }}>
- {isGreek ? "Δεν τον λάβατε; Ελέγξτε και τον φάκελο Spam." : "Didn't receive it? Check your spam folder too."}{" "}
+ {isGreek ? "Δεν τον βρίσκετε; Ελέγξτε τον φάκελο ανεπιθύμητης αλληλογραφίας (Spam)." : "Can't find it? Please check your spam folder."}{" "}
  <button
  type="button"
  onClick={handleResendCode}
  style={{ color: "#4d7c0f", background: "none", border: "none", cursor: "pointer", fontWeight: 700, textDecoration: "underline" }}
  >
- {isGreek ? "Αποστολή νέου κωδικού" : "Send a new code"}
+ {isGreek ? "Επαναποστολή κωδικού" : "Resend Code"}
  </button>
  </p>
  </Card>
