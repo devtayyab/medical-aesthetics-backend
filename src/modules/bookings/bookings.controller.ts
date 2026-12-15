@@ -1,3 +1,4 @@
+import { customerCancellationReason } from '../../common/utils/customer-visible.util';
 import {
   Controller,
   Get,
@@ -87,6 +88,7 @@ export class BookingsController {
   private forCustomer(appointment: any, caller: any): any {
     if (!appointment || typeof appointment !== 'object') return appointment;
     const result: any = { ...appointment };
+    result.cancellationReason = customerCancellationReason(appointment);
     delete result.notes;
     delete result.clinicNotes;
     delete result.appointmentCompletionReport;
@@ -294,6 +296,7 @@ export class BookingsController {
     // the client pays through Viva Wallet (redirectUrl) at the payment step.
     const callerIsStaff = this.isStaff(req.user);
     if (!callerIsStaff) {
+      result.cancellationReason = customerCancellationReason(appointment);
       delete result.notes;
       delete result.clinicNotes;
       delete result.appointmentCompletionReport;
@@ -342,7 +345,7 @@ export class BookingsController {
       if (!isClient) this.assertNotLockedForSales(appointment, req.user);
       // Customers may reschedule on their own only up to 24 hours before the appointment.
       else this.bookingsService.assertClientChangeAllowed(appointment);
-      return await this.bookingsService.reschedule(
+      const rescheduled = await this.bookingsService.reschedule(
         id,
         start,
         end,
@@ -350,6 +353,8 @@ export class BookingsController {
         isClient,
         { id: req.user?.id, role: req.user?.role },
       );
+      // The customer gets the appointment back WITHOUT internal notes (the page shows the reply).
+      return this.isStaff(req.user) ? rescheduled : this.forCustomer(rescheduled, req.user);
     } catch (error) {
       console.error('[Reschedule error in controller]:', error);
       throw error;
@@ -402,14 +407,18 @@ export class BookingsController {
     if (!this.isStaff(req.user)) this.bookingsService.assertClientChangeAllowed(appointment);
     // All staff may cancel an appointment; if it is paid, BookingsService leaves payment untouched
     // and notifies admins (only an admin may set refund=true).
-    const reasonText = body?.reason ?? body?.cancellationReason ?? body?.notes;
-    return this.bookingsService.updateStatus(
+    // A customer's own text is their reason; staff "notes" are internal and never become one.
+    const reasonText = body?.reason ?? body?.cancellationReason ?? (this.isStaff(req.user) ? undefined : body?.notes);
+    const cancelled = await this.bookingsService.updateStatus(
       id,
       AppointmentStatus.CANCELLED,
       { refund: body?.refund === true, reason: typeof reasonText === 'string' ? reasonText : undefined },
       req.user?.id,
       { role: req.user?.role },
     );
+    // The customer gets the appointment back WITHOUT internal notes: "My Appointments" puts this
+    // reply on the cancelled card, which is how salespeople's notes used to become visible.
+    return this.isStaff(req.user) ? cancelled : this.forCustomer(cancelled, req.user);
   }
 
   @Patch('appointments/:id/delete')
@@ -487,7 +496,8 @@ export class BookingsController {
     if (status === AppointmentStatus.DELETED) {
       this.assertNotLockedForSales(appointment, req.user);
     }
-    const reasonText = body.reason ?? body.cancellationReason ?? body.notes;
+    // Staff notes are internal: only an explicit reason becomes the customer-visible reason.
+    const reasonText = body.reason ?? body.cancellationReason;
     return this.bookingsService.updateAppointmentStatus(id, status, req.user.id, req.user.role, {
       refund: body.refund === true,
       notes: body.notes,

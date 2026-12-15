@@ -416,13 +416,13 @@ export const Appointments: React.FC = () => {
                     )}
 
                     {/* Cancellation reason (QA Y33): visible on the cancelled card */}
-                    {apt.status.toLowerCase() === 'cancelled' && ((apt as any).cancellationReason || (apt as any).rescheduleReason || apt.notes) && (
+                    {apt.status.toLowerCase() === 'cancelled' && (apt as any).cancellationReason && (
                       <div className="mb-5 p-3 rounded-2xl bg-red-50/80 border border-red-100">
                         <p className="text-[9px] font-black text-red-500 uppercase tracking-widest mb-1">
                           {isGreek ? "ΛΟΓΟΣ ΑΚΥΡΩΣΗΣ" : "Cancellation reason"}
                         </p>
                         <p className="text-[11px] text-gray-700 font-medium leading-relaxed break-words">
-                          {(apt as any).cancellationReason || (apt as any).rescheduleReason || apt.notes}
+                          {(apt as any).cancellationReason}
                         </p>
                       </div>
                     )}

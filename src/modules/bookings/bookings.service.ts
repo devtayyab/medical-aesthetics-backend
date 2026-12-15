@@ -12,6 +12,7 @@ import {
 import { AppointmentHold } from './entities/appointment-hold.entity';
 import { BlockedTimeSlot } from './entities/blocked-time-slot.entity';
 import { peakRoomsInUse } from '../../common/utils/room-occupancy.util';
+import { customerCancellationReason } from '../../common/utils/customer-visible.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { HoldSlotDto } from './dto/hold-slot.dto';
 import { AppointmentStatus } from '../../common/enums/appointment-status.enum';
@@ -1708,8 +1709,9 @@ export class BookingsService {
       updateData.cancelledAt = new Date();
       updateData.cancelledById = userId;
       updateData.isLateCancellation = this.isLateCancellation(appointment);
-      // Reason shown to the client (QA Y33); fallback to notes when cancellation reason is sent via notes.
-      const reason = String(data?.reason ?? data?.cancellationReason ?? data?.notes ?? '').trim();
+      // Reason shown to the client (QA Y33). ONLY an explicitly entered reason: the notes are
+      // internal and are never copied into it.
+      const reason = String(data?.reason ?? data?.cancellationReason ?? '').trim();
       if (reason) updateData.cancellationReason = reason.slice(0, 1000);
 
       // Payment state is NOT changed by a cancellation. Only an ADMIN may refund, explicitly.
@@ -1934,7 +1936,8 @@ export class BookingsService {
       };
 
       if (role === 'client') {
-        // Internal notes NEVER reach the client
+        // Internal notes NEVER reach the client (nor a "reason" that is really those notes)
+        item.cancellationReason = customerCancellationReason(apt);
         delete item.notes;
         delete item.clinicNotes;
         delete item.appointmentCompletionReport;
@@ -2485,8 +2488,9 @@ export class BookingsService {
       appointment.cancelledAt = new Date();
       appointment.cancelledById = userId;
       appointment.isLateCancellation = this.isLateCancellation(appointment);
-      // Reason shown to the client (QA Y33). Fallback to notes if sent via notes field.
-      const reason = String(updateData?.reason ?? updateData?.cancellationReason ?? updateData?.notes ?? '').trim();
+      // Reason shown to the client (QA Y33). ONLY an explicitly entered reason: the notes are
+      // internal and are never copied into it.
+      const reason = String(updateData?.reason ?? updateData?.cancellationReason ?? '').trim();
       if (reason) appointment.cancellationReason = reason.slice(0, 1000);
       // Release any active hold on this slot immediately so the time can be rebooked right away.
       try {
