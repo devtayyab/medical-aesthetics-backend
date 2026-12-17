@@ -9,6 +9,7 @@ import { fetchNotifications, fetchUnreadCount } from "@/store/slices/notificatio
 import toast from "react-hot-toast";
 import { Appointment } from "@/types";
 import { useLanguage } from "@/hooks/useLanguage";
+import { localizeAvailabilityReason } from "@/utils/availabilityReason";
 
 interface RescheduleModalProps {
   isOpen: boolean;
@@ -27,7 +28,10 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
   const [selectedSlot, setSelectedSlot] = useState<{ startTime: string; endTime: string } | null>(null);
   const [rescheduleNotes, setRescheduleNotes] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { availableSlots, isLoading, error: bookingError } = useSelector((state: RootState) => state.booking);
+  const { availableSlots: allSlots, isLoading, error: bookingError, availabilityReason } = useSelector((state: RootState) => state.booking);
+  // The API also returns the taken times (available: false); a customer may only pick a free one.
+  const availableSlots = allSlots.filter((slot: any) => slot.available !== false);
+  const emptyDayReason = localizeAvailabilityReason(availabilityReason, isGreek);
 
   useEffect(() => {
     if (isOpen) {
@@ -45,10 +49,20 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
 
     const clinicId = appointment.clinicId || appointment.clinic?.id;
     const serviceId = appointment.serviceId || appointment.service?.id;
+    // Every treatment of the visit, so the offered times fit its whole duration.
+    const extraIds: string[] = ((appointment as any).additionalServiceIds || []).filter((sid: string) => sid && sid !== serviceId);
+
     const providerId = appointment.providerId || appointment.provider?.id;
 
+    // The appointment's own time does not count as taken (matters when moving it within a day).
     if (date && clinicId && serviceId) {
-      dispatch(fetchAvailability({ clinicId, serviceId, providerId, date }));
+      dispatch(fetchAvailability({
+        clinicId,
+        serviceId: extraIds.length > 0 ? [serviceId, ...extraIds] : serviceId,
+        providerId,
+        date,
+        excludeAppointmentId: appointment.id,
+      }));
     }
   };
 
@@ -293,6 +307,9 @@ export const RescheduleModal: React.FC<RescheduleModalProps> = ({
                   <p style={{ fontSize: 10, fontWeight: 900, color: "#dc2626", textTransform: "uppercase", letterSpacing: "0.15em", margin: 0 }}>
                     {bookingError || (isGreek ? "Δεν υπάρχουν διαθέσιμες ώρες αυτή την ημέρα." : "No slots available for this date.")}
                   </p>
+                  {!bookingError && emptyDayReason && (
+                    <p style={{ fontSize: 11, fontWeight: 700, color: "#b91c1c", margin: "6px 0 0" }}>{emptyDayReason}</p>
+                  )}
                 </div>
               )}
             </div>

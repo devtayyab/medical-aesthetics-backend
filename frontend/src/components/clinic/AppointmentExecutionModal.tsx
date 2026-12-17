@@ -55,14 +55,24 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
 
   const isVenuePayment = String(appointment.paymentMethod || '').toLowerCase() === 'venue';
   const hasActualPayment = Number(appointment.amountPaid) > 0 || Number(appointment.appointmentCompletionReport?.amountPaid) > 0;
-  const isOnlineCardPaid = appointment.appointmentSource === 'platform_broker' && appointment.paymentMethod === 'CARD' && Number(appointment.amountPaid || appointment.totalAmount || 0) > 0;
+  // Online = paid through the online gateway. A card payment taken at the clinic is not online.
+  const paidMethod = String(appointment.paymentMethod || '').toLowerCase();
+  const isOnline = ['viva_wallet', 'online_deposit'].includes(paidMethod);
+  const isOnlineCardPaid = isOnline && Number(appointment.amountPaid || 0) > 0;
+  const paidLabel = isOnline
+    ? t('Πληρωμή online', 'Paid online')
+    : paidMethod === 'cash'
+      ? t('Πληρωμή με μετρητά στο ιατρείο', 'Paid in cash at the clinic')
+      : paidMethod === 'card' || paidMethod === 'pos'
+        ? t('Πληρωμή με κάρτα στο ιατρείο', 'Paid by card at the clinic')
+        : paidMethod === 'bank_transfer'
+          ? t('Πληρωμή με τραπεζική μεταφορά', 'Paid by bank transfer')
+          : t('Πληρωμή στο ιατρείο', 'Paid at the clinic');
   
   // An appointment is only already paid if money was actually paid online or recorded, NOT if it was booked to pay at venue
   // Completion / no-show / payment only from the appointment start time.
  const notStarted = new Date(appointment.startTime).getTime() > Date.now();
  const isAlreadyPaid = !isVenuePayment && (hasActualPayment || isOnlineCardPaid);
-  const bookedByName = (appointment as any).bookedByInfo?.name || t('Σύστημα', 'System');
-  const isOnline = appointment.appointmentSource === 'platform_broker' && appointment.paymentMethod === 'CARD';
 
  return (
  <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[2000] p-4">
@@ -134,7 +144,7 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  <CheckCircle className="w-10 h-10 text-emerald-500" />
  <h3 className="text-lg font-black text-emerald-800 uppercase tracking-widest">{t('Η πληρωμή ολοκληρώθηκε', 'Payment Complete')}</h3>
  <p className="text-emerald-600 font-bold">
- {isOnline ? t('Πληρώθηκε online', 'Paid Online') : t(`Εισπράχθηκε από ${bookedByName}`, `Received by ${bookedByName}`)}
+ {paidLabel}
  </p>
  <p className="text-[10px] text-emerald-500 font-black uppercase tracking-widest pt-2">
  {t('Καταβληθέν ποσό', 'Amount Paid')}: €{Number(appointment.amountPaid || appointment.appointmentCompletionReport?.amountPaid || appointment.totalAmount || 0).toFixed(2)}

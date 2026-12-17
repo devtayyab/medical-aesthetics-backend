@@ -32,6 +32,10 @@ export interface TaskAutomationRule {
 export const CONFIRMATION_RULE_ID = 'appointment_confirmation';
 /** Marker of the task created when the customer cancels / reschedules through the app. */
 export const CLIENT_CHANGE_RULE_ID = 'client_appointment_change';
+/** Marker of the "new online booking - confirm it" task of an appointment the customer booked. */
+export const ONLINE_BOOKING_RULE_ID = 'online_booking_new';
+/** Bookings older than this get no "new online booking" task (nothing is created for old ones). */
+const ONLINE_BOOKING_TASK_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 /** Roles that may own CRM tasks (BeautyDoctors staff). Doctors/clinic/clients never do. */
 export { TASK_OWNER_ROLES } from './task-owner-roles';
@@ -50,6 +54,8 @@ const CONFIRMATION_LEAD_RULE = '1wd';
  *
  * Business rule: exactly ONE automatic task per booking, the confirmation call,
  * due on the previous working day (Mon-Fri; Friday for Monday visits) at 08:00 Europe/Athens.
+ * A booking the CUSTOMER made online also gets a "new online booking - confirm it" task at once.
+ * Appointments entered with a past date get no confirmation task.
  * It follows the appointment: reschedule moves it, cancel/no-show cancels it,
  * completion completes it. The only other automatic task: when the CUSTOMER cancels or
  * reschedules through the app, the person responsible and the Super Admin get a call task
@@ -102,7 +108,7 @@ export class TaskAutomationService {
 
   /**
    * A booking made by the client (app / website) or by the system: nobody from staff
-   * created it. These get NO confirmation-call task; they are confirmed in the platform.
+   * created it. Staff hear about it through the "new online booking" task.
    */
   private async isSelfBooking(appointment: Appointment): Promise<boolean> {
     if (!appointment.bookedById || appointment.bookedById === appointment.clientId) return true;
@@ -216,6 +222,7 @@ export class TaskAutomationService {
       const status = String(appointment?.status || '').toUpperCase();
       if (!appointment || CLOSED_STATUSES.includes(status) || DONE_STATUSES.includes(status)) {
         const done = !!appointment && DONE_STATUSES.includes(status);
+        await this.closeOnlineBookingTasks(appointmentId, done ? 'completed' : 'cancelled', `appointment_${status.toLowerCase() || 'deleted'}`);
         for (const task of openTasks) {
           await this.crmActionsRepository.update(task.id, {
             status: done ? 'completed' : 'cancelled',
@@ -235,25 +242,22 @@ export class TaskAutomationService {
       // (opts.justConfirmed is accepted for the callers but no longer closes anything.)
       void opts;
 
-      // Booked by the client (app / website): no confirmation-call task. Automatic ones
-      // created by older code are cancelled; tasks staff created by hand are left alone.
-      if (await this.isSelfBooking(appointment)) {
-        for (const task of openTasks.filter(t => t.metadata?.createdBy === 'system' || t.metadata?.automationRule === CONFIRMATION_RULE_ID)) {
-          // Already confirmed in the platform: that is a finished confirmation, not a dropped one
-          const confirmed = status === AppointmentStatus.CONFIRMED;
-          await this.crmActionsRepository.update(task.id, {
-            status: confirmed ? 'completed' : 'cancelled',
-            completedAt: confirmed ? new Date() : task.completedAt,
-            metadata: { ...(task.metadata || {}), closedBy: 'system', closedReason: confirmed ? 'appointment_confirmed' : 'client_self_booking' },
-          } as any);
-        }
-        return;
-      }
-
       const startIso = new Date(appointment.startTime).toISOString();
       const now = new Date();
-      let dueDate = confirmationCallDueDate(new Date(appointment.startTime));
+      const appointmentInPast = new Date(appointment.startTime).getTime() <= now.getTime();
+      const regularDueDate = confirmationCallDueDate(new Date(appointment.startTime));
+      let dueDate = regularDueDate;
       if (dueDate < now) dueDate = now; // booked less than 1 day ahead: call now
+
+      // Booked by the customer (app / website): the salesperson gets a "new online booking -
+      // confirm it" task at once, and then the normal confirmation call one working day before.
+      // Booked inside that last working day: the first task already is the call, no second one.
+      const selfBooked = await this.isSelfBooking(appointment);
+      if (selfBooked) {
+        await this.ensureOnlineBookingTask(appointment);
+        const bookedAt = appointment.createdAt ? new Date(appointment.createdAt) : now;
+        if (tasks.length === 0 && regularDueDate.getTime() <= bookedAt.getTime()) return;
+      }
 
       const [primary, ...duplicates] = tasks;
 
@@ -281,7 +285,7 @@ export class TaskAutomationService {
         const wronglyAutoClosed =
           !isOpen &&
           primary.metadata?.closedBy === 'system' &&
-          primary.metadata?.closedReason === 'appointment_confirmed' &&
+          ['appointment_confirmed', 'client_self_booking'].includes(primary.metadata?.closedReason) &&
           !(Array.isArray(primary.metadata?.callNotes) && primary.metadata.callNotes.length) &&
           new Date(appointment.startTime) > now;
 
@@ -341,6 +345,9 @@ export class TaskAutomationService {
         }
         return;
       }
+
+      // An appointment entered with a past date (a visit recorded afterwards): nobody is called.
+      if (appointmentInPast) return;
 
       // No task yet: create it
       const ownerId = await this.resolveOwnerId(appointment);
@@ -405,6 +412,101 @@ export class TaskAutomationService {
     } catch (error) {
       this.logger.error(`Failed to sync confirmation task for appointment ${appointmentId}: ${error?.message}`, error?.stack);
     }
+  }
+
+  /** Open "new online booking" tasks of an appointment are closed with it (cancel / finish). */
+  private async closeOnlineBookingTasks(appointmentId: string, status: 'completed' | 'cancelled', reason: string): Promise<void> {
+    const open = await this.crmActionsRepository
+      .createQueryBuilder('a')
+      .where('a.relatedAppointmentId = :appointmentId', { appointmentId })
+      .andWhere('a.status IN (:...open)', { open: OPEN_TASK_STATUSES })
+      .andWhere("a.metadata ->> 'automationRule' = :rule", { rule: ONLINE_BOOKING_RULE_ID })
+      .getMany();
+    for (const task of open) {
+      await this.crmActionsRepository.update(task.id, {
+        status,
+        completedAt: status === 'completed' ? new Date() : task.completedAt,
+        metadata: { ...(task.metadata || {}), closedBy: 'system', closedReason: reason },
+      } as any);
+    }
+  }
+
+  /**
+   * The customer booked online: ONE task «Νέο online ραντεβού – επιβεβαίωσε» for the person
+   * responsible (the customer's salesperson, else an admin), created once per appointment.
+   * Not for a clinic's own patient, a past appointment, or a booking made long ago.
+   */
+  private async ensureOnlineBookingTask(appointment: Appointment): Promise<void> {
+    const now = new Date();
+    if (new Date(appointment.startTime).getTime() <= now.getTime()) return;
+    const bookedAt = appointment.createdAt ? new Date(appointment.createdAt).getTime() : now.getTime();
+    if (now.getTime() - bookedAt > ONLINE_BOOKING_TASK_WINDOW_MS) return;
+
+    const existing = await this.crmActionsRepository
+      .createQueryBuilder('a')
+      .where('a.relatedAppointmentId = :appointmentId', { appointmentId: appointment.id })
+      .andWhere("a.metadata ->> 'automationRule' = :rule", { rule: ONLINE_BOOKING_RULE_ID })
+      .getCount();
+    if (existing > 0) return; // once per appointment, whatever its state now
+
+    let record = await this.customerRecordsRepository.findOne({ where: { customerId: appointment.clientId } });
+    if (!record) {
+      if (appointment.appointmentSource === 'clinic_own') return;
+      try {
+        record = await this.customerRecordsRepository.save(
+          this.customerRecordsRepository.create({ customerId: appointment.clientId }),
+        );
+      } catch {
+        record = await this.customerRecordsRepository.findOne({ where: { customerId: appointment.clientId } });
+      }
+      if (!record) return;
+    }
+
+    const ownerId = await this.resolveOwnerId(appointment);
+    if (!ownerId) {
+      this.logger.warn(`No admin found to own the online-booking task of appointment ${appointment.id}`);
+      return;
+    }
+
+    const clientName = appointment.client
+      ? `${appointment.client.firstName || ''} ${appointment.client.lastName || ''}`.trim()
+      : appointment.clientDetails?.fullName || 'Πελάτης';
+    const phone = appointment.client?.phone || appointment.clientDetails?.phone || '-';
+    const treatment = appointment.service?.treatment?.name || 'Θεραπεία';
+    const clinicName = appointment.clinic?.name || '-';
+    const title = `Νέο online ραντεβού – επιβεβαίωσε: ${clientName} - ${treatment}`;
+    const dueDate = automaticTaskDueDate();
+
+    const saved = await this.crmActionsRepository.save(
+      this.crmActionsRepository.create({
+        customerId: record.id,
+        salespersonId: ownerId,
+        actionType: 'call',
+        title,
+        therapy: treatment,
+        clinic: appointment.clinic?.name,
+        description: [
+          'Ο πελάτης έκλεισε ραντεβού online. Καλέστε για επιβεβαίωση.',
+          `Πελάτης: ${clientName}`,
+          `Κινητό: ${phone}`,
+          `Θεραπεία: ${treatment}`,
+          `Κλινική: ${clinicName}`,
+          `Ημερομηνία: ${athensDateTime(appointment.startTime)}`,
+        ].join('\n'),
+        status: 'pending',
+        priority: 'high',
+        dueDate,
+        reminderDate: dueDate,
+        relatedAppointmentId: appointment.id,
+        metadata: {
+          automationRule: ONLINE_BOOKING_RULE_ID,
+          createdBy: 'system',
+          appointmentId: appointment.id,
+        },
+      }),
+    );
+    await this.notifyTaskAssigned(ownerId, saved.id, title, dueDate);
+    this.eventEmitter.emit('automated.task.created', saved);
   }
 
   /**

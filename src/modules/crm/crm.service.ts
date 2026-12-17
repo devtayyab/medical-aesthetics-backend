@@ -6096,8 +6096,8 @@ export class CrmService implements OnModuleInit {
       await this.notificationsService.sendBulk(
         [...recipients],
         NotificationType.PUSH,
-        'Existing client booked online',
-        `Existing client ${clientName} booked online: ${when}, ${treatment}, ${clinicName}.`,
+        'Υπάρχουσα πελάτισσα έκλεισε online',
+        `Η υπάρχουσα πελάτισσα ${clientName} έκλεισε ραντεβού online: ${when}, ${treatment}, ${clinicName}.`,
         { appointmentId: appointment.id, leadId: lead?.id, customerId: appointment.clientId, type: 'existing_client_online_booking' },
       );
     }

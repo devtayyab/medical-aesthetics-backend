@@ -1945,22 +1945,42 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               </div>
             ) : mode === 'edit' && isCancelledOrClosed && form.paymentStatus !== 'PAID' ? null : form.paymentStatus === 'PAID' ? (() => {
               const bookedByName = (existingAppointment as any)?.bookedByInfo?.name || 'System';
-              const isOnline = existingAppointment?.appointmentSource === 'platform_broker' && existingAppointment?.paymentMethod === 'CARD';
+              // "Online" only when the money really came through the online gateway. A card
+              // payment recorded at the clinic is NOT an online payment.
+              const ONLINE_METHODS = ['viva_wallet', 'online_deposit'];
+              const livePayments = (paymentSummary?.payments || []).filter(p => p.type !== 'void' && p.type !== 'refund' && p.status === 'completed');
+              const lastPayment = livePayments[livePayments.length - 1];
+              const methodKey = String(lastPayment?.method || existingAppointment?.paymentMethod || form.paymentMethod || '').toLowerCase();
+              const isOnline = lastPayment
+                ? Boolean(lastPayment.transactionReference) || ONLINE_METHODS.includes(methodKey)
+                : ONLINE_METHODS.includes(methodKey);
+              const methodLabel = isOnline
+                ? (isGreek ? 'Πληρωμή online' : 'Paid online')
+                : methodKey === 'cash'
+                  ? (isGreek ? 'Πληρωμή με μετρητά στο ιατρείο' : 'Paid in cash at the clinic')
+                  : methodKey === 'card' || methodKey === 'pos'
+                    ? (isGreek ? 'Πληρωμή με κάρτα στο ιατρείο' : 'Paid by card at the clinic')
+                    : methodKey === 'bank_transfer'
+                      ? (isGreek ? 'Πληρωμή με τραπεζική μεταφορά' : 'Paid by bank transfer')
+                      : methodKey === 'gift_card'
+                        ? (isGreek ? 'Πληρωμή με δωροκάρτα' : 'Paid by gift card')
+                        : (isGreek ? 'Πληρωμή στο ιατρείο' : 'Paid at the clinic');
               const paidAmt = paymentSummary
                 ? Number(paymentSummary.paid || 0)
                 : parseFloat(String(existingAppointment?.amountPaid ?? 0));
-              const payMethod = existingAppointment?.paymentMethod || form.paymentMethod || 'N/A';
               return (
                 <div className="flex items-center gap-3 p-4 rounded-xl border border-emerald-200 bg-emerald-50 mb-3">
                   <CheckCircle className="w-5 h-5 text-emerald-600" />
                   <div>
-                    <p className="text-[12px] font-black text-emerald-700">Payment Complete</p>
+                    <p className="text-[12px] font-black text-emerald-700">{isGreek ? 'Η πληρωμή ολοκληρώθηκε' : 'Payment Complete'}</p>
                     {Number.isFinite(paidAmt) && paidAmt >= 0 && (
                       <p className="text-[11px] text-emerald-600">
-                        Paid: €{paidAmt.toFixed(2)} via {payMethod}
-                        <span className="block mt-0.5 text-emerald-700/80">
-                          {isOnline ? '— Paid Online' : `— Received by ${bookedByName}`}
-                        </span>
+                        €{paidAmt.toFixed(2)} · {methodLabel}
+                        {!isOnline && bookedByName !== 'System' && (
+                          <span className="block mt-0.5 text-emerald-700/80">
+                            {isGreek ? `Εισπράχθηκε από ${bookedByName}` : `Received by ${bookedByName}`}
+                          </span>
+                        )}
                       </p>
                     )}
                   </div>

@@ -29,6 +29,7 @@ export const fetchAvailability = createAsyncThunk(
  serviceId: string | string[];
  providerId?: string;
  date: string;
+ excludeAppointmentId?: string;
  }) => {
  const response = await bookingAPI.getAvailability(params);
  return response.data;

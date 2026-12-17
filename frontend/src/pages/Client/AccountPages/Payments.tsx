@@ -73,6 +73,10 @@ export const Payments: React.FC = () => {
       const allAppointments = appointmentsRes.data || [];
 
       // Get all completed/executed appointments
+      // The customer sees the date of the VISIT, not the day the payment was typed in.
+      const aptStartById = new Map<string, string>(
+        allAppointments.filter((a: any) => a?.id && a.startTime).map((a: any) => [a.id, a.startTime]),
+      );
       const completedApts = allAppointments.filter((a: any) =>
         ['completed', 'executed'].includes(a.status?.toLowerCase())
       );
@@ -108,6 +112,7 @@ export const Payments: React.FC = () => {
           type: 'payment',
           status: net <= 0 ? 'refunded' : 'completed',
           createdAt: latest.createdAt,
+          displayDate: main.appointment?.startTime || aptStartById.get(aptId) || latest.createdAt,
         });
       });
 
@@ -123,6 +128,7 @@ export const Payments: React.FC = () => {
             status: 'completed',
             type: 'payment',
             createdAt: apt.completedAt || apt.updatedAt || apt.startTime,
+            displayDate: apt.startTime,
             method: apt.paymentMethod || 'manual',
             appointment: apt,
             clinic: apt.clinic
@@ -131,7 +137,8 @@ export const Payments: React.FC = () => {
       });
 
       // Sort by newest first
-      unifiedList.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const shownDate = (p: any) => new Date(p.displayDate || p.createdAt).getTime();
+      unifiedList.sort((a, b) => shownDate(b) - shownDate(a));
 
       setPayments(unifiedList);
     } catch (error) {
@@ -287,7 +294,7 @@ export const Payments: React.FC = () => {
                           </span>
                           <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
                           <span className="text-[10px] text-gray-600 font-extrabold uppercase tracking-widest">
-                            {formatDate(payment.createdAt)}
+                            {formatDate(payment.displayDate || payment.createdAt)}
                           </span>
                         </div>
                       </div>
