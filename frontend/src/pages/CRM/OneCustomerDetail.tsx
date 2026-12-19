@@ -240,6 +240,11 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  const { user } = useSelector((state: RootState) => state.auth as AuthState);
  const { isGreek } = useLanguage();
  const t = (el: string, en: string) => (isGreek ? el : en);
+ // Display-only label for the contact source (the stored value is not changed)
+ const sourceLabel = (source?: string) => {
+   const raw = source || 'Manual Entry';
+   return isGreek && /^manual([ _-]?entry)?$/i.test(raw.trim()) ? 'Χειροκίνητη καταχώρηση' : raw;
+ };
 
  // Dynamic derivation of the customer object
  // Priority: Updated Prop from Redux > Prop > Nested User in Record > The Record itself
@@ -1202,21 +1207,21 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  {/* Top Navigation Bar */}
  <div className="px-6 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center gap-4 shadow-sm relative z-10 rounded-t-xl md:rounded-none">
  <Button variant="ghost" onClick={() => window.history.back()} className="text-blue-600 font-bold hover:bg-blue-50 px-3 h-8">
- <ArrowLeft className="w-4 h-4 mr-2" /> Back to Contacts
+ <ArrowLeft className="w-4 h-4 mr-2" /> {t('Πίσω στις επαφές', 'Back to Contacts')}
  </Button>
  <div className="h-6 w-px bg-slate-200"></div>
  <h2 className="text-base font-black text-slate-800 tracking-tight">{customer.firstName} {customer.lastName}</h2>
  {Boolean((customer as any)?.isBeautyDoctorsMember || (customerRecord?.record as any)?.customer?.isBeautyDoctorsMember || customerRecord?.record || customer?.source) && (
  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
- ★ Beauty Doctors Member
+ ★ {t('Μέλος Beauty Doctors', 'Beauty Doctors Member')}
  </span>
  )}
  {emailBounced && (
  <span
-   title={emailBounceReason || 'Email address bounced — all automated emails are suppressed'}
+   title={emailBounceReason || t('Το email επέστρεψε ως ανεπίδοτο — όλα τα αυτόματα email έχουν ανασταλεί', 'Email address bounced — all automated emails are suppressed')}
    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-100 text-red-700 border border-red-200"
  >
-   <AlertCircle className="w-3 h-3" /> Email Bounced
+   <AlertCircle className="w-3 h-3" /> {t('Ανεπίδοτο email', 'Email Bounced')}
  </span>
  )}
  {/* Right side - Contact creation info */}
@@ -1224,14 +1229,14 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
  <UserPlus className="w-3.5 h-3.5 text-emerald-500" />
  <div className="flex flex-col leading-none">
- <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Contact Created</span>
+ <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{t('Δημιουργία επαφής', 'Contact Created')}</span>
  <span className="text-[11px] font-bold text-slate-700">
- via {customer.source || (customerRecord?.record as any)?.source || 'Manual Entry'} &nbsp;·&nbsp; {customer.createdAt || (customerRecord?.record as any)?.createdAt ? new Date(customer.createdAt || (customerRecord?.record as any)?.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
+ {t('μέσω', 'via')} {sourceLabel(customer.source || (customerRecord?.record as any)?.source)} &nbsp;·&nbsp; {customer.createdAt || (customerRecord?.record as any)?.createdAt ? new Date(customer.createdAt || (customerRecord?.record as any)?.createdAt).toLocaleDateString(isGreek ? 'el-GR' : 'en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
  </span>
  {(customer as any).facebookAdName && (
  <span className="text-[10px] font-bold text-blue-600 flex items-center gap-1 mt-0.5">
  <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
- Ad: {(customer as any).facebookAdName}
+ {t('Διαφήμιση', 'Ad')}: {(customer as any).facebookAdName}
  </span>
  )}
  </div>
@@ -1258,12 +1263,12 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <h1 className="text-base font-black text-slate-900 tracking-tight">{customer.firstName} {customer.lastName}</h1>
  {Boolean((customer as any)?.isBeautyDoctorsMember || (customerRecord?.record as any)?.customer?.isBeautyDoctorsMember || customerRecord?.record || customer?.source) && (
  <span className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
- ★ Beauty Doctors Member
+ ★ {t('Μέλος Beauty Doctors', 'Beauty Doctors Member')}
  </span>
  )}
  {((customer as any)?.invitationSentAt || (customerRecord?.record as any)?.customer?.invitationSentAt) && (
  <p className="text-[10px] font-semibold text-slate-400 mt-1">
- Invitation sent: {new Date((customer as any)?.invitationSentAt || (customerRecord?.record as any)?.customer?.invitationSentAt).toLocaleString('el-GR')}
+ {t('Η πρόσκληση στάλθηκε', 'Invitation sent')}: {new Date((customer as any)?.invitationSentAt || (customerRecord?.record as any)?.customer?.invitationSentAt).toLocaleString('el-GR')}
  </p>
  )}
  <p className={`text-xs font-bold mt-0.5 flex items-center justify-center gap-1 truncate max-w-full ${emailBounced ? 'text-red-600 line-through' : 'text-slate-500'}`}><Mail className={`w-3 h-3 flex-shrink-0 ${emailBounced ? 'text-red-500' : 'text-slate-400'}`} /> <span className="truncate">{customer.email}</span></p>
@@ -1271,7 +1276,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <div className="mt-2 w-full rounded-lg bg-red-50 border border-red-200 p-2.5 text-left space-y-1">
    <div className="flex items-center justify-between gap-2">
      <span className="text-[10px] font-black uppercase tracking-wider text-red-700 flex items-center gap-1">
-       <AlertCircle className="w-3 h-3" /> Email Bounced ({emailBounceType || 'Permanent'})
+       <AlertCircle className="w-3 h-3" /> {t('Ανεπίδοτο email', 'Email Bounced')} ({emailBounceType || t('Μόνιμο', 'Permanent')})
      </span>
      {isAdmin && bounceUserId && (
        <button
@@ -1280,12 +1285,12 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
          onClick={handleClearEmailBounce}
          className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-white border border-red-300 text-red-700 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-50"
        >
-         {isClearingBounce ? '...' : 'Clear'}
+         {isClearingBounce ? '...' : t('Εκκαθάριση', 'Clear')}
        </button>
      )}
    </div>
    <p className="text-[10px] text-red-700/90 leading-snug">
-     No further emails will be sent to this address until updated or cleared.
+     {t('Δεν θα σταλούν άλλα email σε αυτή τη διεύθυνση μέχρι να ενημερωθεί ή να γίνει εκκαθάριση.', 'No further emails will be sent to this address until updated or cleared.')}
    </p>
    {emailBounceReason && (
      <p className="text-[9px] text-red-600/80 break-words line-clamp-2" title={emailBounceReason}>
@@ -1294,7 +1299,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
    )}
    {emailBouncedAt && (
      <p className="text-[9px] text-red-500/80">
-       Recorded: {new Date(emailBouncedAt).toLocaleString('el-GR')}
+       {t('Καταγράφηκε', 'Recorded')}: {new Date(emailBouncedAt).toLocaleString('el-GR')}
      </p>
    )}
  </div>
@@ -1339,7 +1344,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
  <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex justify-between items-center cursor-pointer hover:bg-slate-100 transition-colors">
  <h3 className="font-bold text-slate-800 text-xs flex items-center gap-2">
- About this contact {isEditingCore && <span className="text-blue-500 font-medium">(Editing)</span>}
+ {t('Στοιχεία επαφής', 'About this contact')} {isEditingCore && <span className="text-blue-500 font-medium">{t('(Επεξεργασία)', '(Editing)')}</span>}
  </h3>
  <div className="flex items-center gap-3">
  {isEditingCore ? (
@@ -1347,14 +1352,14 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  onClick={(e) => { e.stopPropagation(); handleSaveCoreProperties(); }} 
  className="text-[10px] bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded shadow-sm font-bold transition-all"
  >
- Save
+ {t('Αποθήκευση', 'Save')}
  </button>
  ) : (
  <button 
  onClick={(e) => { e.stopPropagation(); startEditCore(); }} 
  className="text-[10px] text-slate-400 hover:text-slate-800 font-bold transition-colors"
  >
- Edit
+ {t('Επεξεργασία', 'Edit')}
  </button>
  )}
  <ChevronDown className="w-3 h-3 text-slate-500" />
@@ -1362,7 +1367,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  </div>
  <div className="p-4 space-y-3">
  <div className="group relative">
- <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">First Name</span>
+ <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">{t('Όνομα', 'First Name')}</span>
  {isEditingCore ? (
  <input type="text" className="w-full text-xs font-bold text-slate-800 border-b border-blue-300 focus:outline-none focus:border-blue-600 bg-transparent py-1" value={editedProperties.firstName || ''} onChange={(e) => setEditedProperties({...editedProperties, firstName: e.target.value})} />
  ) : (
@@ -1370,7 +1375,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  )}
  </div>
  <div className="group relative">
- <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">Last Name</span>
+ <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">{t('Επώνυμο', 'Last Name')}</span>
  {isEditingCore ? (
  <input type="text" className="w-full text-xs font-bold text-slate-800 border-b border-blue-300 focus:outline-none focus:border-blue-600 bg-transparent py-1" value={editedProperties.lastName || ''} onChange={(e) => setEditedProperties({...editedProperties, lastName: e.target.value})} />
  ) : (
@@ -1378,7 +1383,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  )}
  </div>
  <div className="group relative">
- <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">Phone Number</span>
+ <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">{t('Τηλέφωνο', 'Phone Number')}</span>
  {isEditingCore ? (
  <input type="text" className="w-full text-xs font-bold text-slate-800 border-b border-blue-300 focus:outline-none focus:border-blue-600 bg-transparent py-1" value={editedProperties.phone || ''} onChange={(e) => setEditedProperties({...editedProperties, phone: e.target.value})} />
  ) : (
@@ -1386,11 +1391,11 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  )}
  </div>
  <div className="group relative">
- <span className="block text-[9px] font-black uppercase tracking-widest text-blue-500 mb-0.5">Clinic (Ιατρείο)</span>
+ <span className="block text-[9px] font-black uppercase tracking-widest text-blue-500 mb-0.5">{t('Κλινική', 'Clinic (Ιατρείο)')}</span>
  {isEditingCore ? (
- <input type="text" placeholder="Add manual clinic..." className="w-full text-xs font-bold text-slate-800 border-b border-blue-300 focus:outline-none focus:border-blue-600 bg-transparent py-1" value={editedProperties.metadata?.manualClinic || ''} onChange={(e) => setEditedProperties({...editedProperties, metadata: { ...editedProperties.metadata, manualClinic: e.target.value }})} />
+ <input type="text" placeholder={t('Προσθήκη κλινικής...', 'Add manual clinic...')} className="w-full text-xs font-bold text-slate-800 border-b border-blue-300 focus:outline-none focus:border-blue-600 bg-transparent py-1" value={editedProperties.metadata?.manualClinic || ''} onChange={(e) => setEditedProperties({...editedProperties, metadata: { ...editedProperties.metadata, manualClinic: e.target.value }})} />
  ) : (
- <span className="text-xs font-bold text-slate-800 group-hover:bg-slate-50 p-1 -ml-1 rounded transition-colors block">{customer.metadata?.manualClinic || 'Not specified'}</span>
+ <span className="text-xs font-bold text-slate-800 group-hover:bg-slate-50 p-1 -ml-1 rounded transition-colors block">{customer.metadata?.manualClinic || t('Δεν έχει οριστεί', 'Not specified')}</span>
  )}
  </div>
  <div className="group relative">
@@ -1405,16 +1410,16 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">{isGreek ? 'Κατάσταση' : 'Lead Status'}</span>
  <Badge className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border shadow-sm ${isConverted ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-50 text-blue-600 border-blue-200'}`}>{leadStatusLabel(profileStatus, isGreek)}</Badge>
  {derivedStatus === 'lost' && ((customer as any)?.metadata?.lostReason || (customerRecord?.record as any)?.metadata?.lostReason) && (
- <span className="block text-[10px] font-semibold text-red-500 mt-1">Reason: {(customer as any)?.metadata?.lostReason || (customerRecord?.record as any)?.metadata?.lostReason}</span>
+ <span className="block text-[10px] font-semibold text-red-500 mt-1">{t('Αιτία', 'Reason')}: {(customer as any)?.metadata?.lostReason || (customerRecord?.record as any)?.metadata?.lostReason}</span>
  )}
  </div>
  <div className="group relative">
- <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">Source</span>
- <span className="text-xs font-bold text-slate-800 group-hover:bg-slate-50 p-1 -ml-1 rounded transition-colors block">{customer.source || 'Manual Entry'}</span>
+ <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">{t('Πηγή', 'Source')}</span>
+ <span className="text-xs font-bold text-slate-800 group-hover:bg-slate-50 p-1 -ml-1 rounded transition-colors block">{sourceLabel(customer.source)}</span>
  </div>
  {customer.notes && (
  <div className="group relative mt-2">
- <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">Form Comments / Notes</span>
+ <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-0.5">{t('Σχόλια φόρμας / Σημειώσεις', 'Form Comments / Notes')}</span>
  <div className="text-xs font-medium text-slate-700 bg-slate-50 border border-slate-100 p-2 rounded-lg mt-1 whitespace-pre-wrap max-h-32 overflow-y-auto custom-scrollbar">
  {customer.notes}
  </div>
@@ -1442,14 +1447,14 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  {tab === 'appointments' ? (
  <span className="flex items-center gap-1.5">
  <CalendarDays className="w-3.5 h-3.5" />
- Appointments
+ {t('Ραντεβού', 'Appointments')}
  {hubspotData?.deals?.length > 0 && (
  <span className="bg-[#ff7a59] text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center">
  {hubspotData.deals.length}
  </span>
  )}
  </span>
- ) : tab}
+ ) : (isGreek ? (({ overview: 'Επισκόπηση', activities: 'Δραστηριότητες', notes: 'Σημειώσεις' } as Record<string, string>)[tab] || tab) : tab)}
  {activeTab === tab && <div className="absolute bottom-[-1px] left-0 w-full h-0.5 bg-blue-600" />}
  </button>
  ))}
@@ -1589,8 +1594,8 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
   iconBg ="bg-emerald-50 border-emerald-200";
   content = (
   <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-sm font-medium text-slate-600 shadow-sm">
-  <span className="font-bold text-slate-900 block mb-1">Contact created</span> 
-  This contact was created via {customer.source || 'Manual Entry'}.
+  <span className="font-bold text-slate-900 block mb-1">{t('Δημιουργία επαφής', 'Contact created')}</span> 
+  {t('Η επαφή δημιουργήθηκε μέσω', 'This contact was created via')} {sourceLabel(customer.source)}.
   </div>
   );
   } else if (item.type === 'note') {
@@ -1979,7 +1984,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  onClick={handleDirectAddTag}
  className="bg-slate-800 hover:bg-slate-900 text-white"
  >
- Save
+ {t('Αποθήκευση', 'Save')}
  </Button>
  </div>
  </div>

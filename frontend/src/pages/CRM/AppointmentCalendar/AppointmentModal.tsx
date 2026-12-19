@@ -55,6 +55,13 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const isSubmittingRef = useRef(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const isGreek = typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el';
+  // Display-only: Greek wording for the duration labels (the option values stay untouched)
+  const localizeDuration = (label: string) => !isGreek ? label : label
+    .replace(/(\d)\.(\d)/, '$1,$2')
+    .replace(/\b1 hour\b/, '1 ώρα')
+    .replace(/\bhours?\b/, 'ώρες')
+    .replace(/(\d+)h (\d+)m/, '$1 ώ. $2 λ.')
+    .replace(/\bmin\b/g, 'λεπτά');
   const isCompleted = Boolean(
     existingAppointment &&
     ['COMPLETED', 'EXECUTED'].includes(String(existingAppointment.status || '').toUpperCase())
@@ -84,7 +91,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     balance: number;
     giftCardRedeemed?: number;
     isFullyPaid?: boolean;
-    payments: Array<{ id: string; amount: number; method: string; type: string; status: string; createdAt: string; transactionReference?: string | null }>;
+    payments: Array<{ id: string; amount: number; method: string; type: string; status: string; createdAt: string; transactionReference?: string | null; recordedBy?: string | null }>;
   } | null>(null);
 
   // Patient search
@@ -1103,7 +1110,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               {mode === 'create' ? (isGreek ? 'Νέο Ραντεβού' : 'New Appointment') : (isGreek ? 'Επεξεργασία Ραντεβού' : 'Edit Appointment')}
             </h2>
             <p className="text-[10px] text-emerald-100 font-semibold">
-              {mode === 'create' ? 'Fill in the details below' : existingAppointment ? `ID: #${existingAppointment.id.slice(-8).toUpperCase()}` : ''}
+              {mode === 'create' ? (isGreek ? 'Συμπληρώστε τα παρακάτω στοιχεία' : 'Fill in the details below') : existingAppointment ? `ID: #${existingAppointment.id.slice(-8).toUpperCase()}` : ''}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1153,7 +1160,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide">
-                  <User className="inline w-3 h-3 mr-1" /> Patient *
+                  <User className="inline w-3 h-3 mr-1" /> {isGreek ? 'Πελάτης *' : 'Patient *'}
                 </label>
                 {mode === 'create' && (
                   <button
@@ -1170,7 +1177,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     }}
                     className="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded"
                   >
-                    {form.isNewPatient ? 'Use Existing' : '+ New Patient'}
+                    {form.isNewPatient ? (isGreek ? 'Υπάρχων πελάτης' : 'Use Existing') : (isGreek ? '+ Νέος πελάτης' : '+ New Patient')}
                   </button>
                 )}
               </div>
@@ -1179,7 +1186,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 <div className="space-y-2 bg-slate-50 p-3 border border-slate-200 rounded-xl">
                   <input
                     type="text"
-                    placeholder="Full Name *"
+                    placeholder={isGreek ? 'Ονοματεπώνυμο *' : 'Full Name *'}
                     value={form.newPatientDetails?.fullName || ''}
                     onChange={e => setForm(prev => ({ ...prev, newPatientDetails: { ...prev.newPatientDetails!, fullName: e.target.value } }))}
                     className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-[12px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
@@ -1187,7 +1194,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
-                      placeholder="Phone *"
+                      placeholder={isGreek ? 'Τηλέφωνο *' : 'Phone *'}
                       value={form.newPatientDetails?.phone || ''}
                       onChange={e => setForm(prev => ({ ...prev, newPatientDetails: { ...prev.newPatientDetails!, phone: e.target.value } }))}
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-[12px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400"
@@ -1229,9 +1236,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="pointer-events-auto text-[10px] font-bold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-100 border border-indigo-200 px-2 py-1 rounded-lg flex items-center gap-1 transition-colors shrink-0 shadow-xs"
-                      title="Open Patient Profile in new tab"
+                      title={isGreek ? 'Άνοιγμα προφίλ πελάτη σε νέα καρτέλα' : 'Open Patient Profile in new tab'}
                     >
-                      <ExternalLink className="w-3 h-3" /> Profile
+                      <ExternalLink className="w-3 h-3" /> {isGreek ? 'Προφίλ' : 'Profile'}
                     </Link>
                   )}
                   <button
@@ -1248,7 +1255,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     type="text"
                     value={patientSearch}
                     onChange={e => setPatientSearch(e.target.value)}
-                    placeholder="Search patient by name or phone..."
+                    placeholder={isGreek ? 'Αναζήτηση πελάτη με όνομα ή τηλέφωνο...' : 'Search patient by name or phone...'}
                     className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent"
                   />
                   {isSearchingPatients && (
@@ -1280,25 +1287,25 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             {/* Clinic */}
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">
-                <MapPin className="inline w-3 h-3 mr-1" /> Clinic *
+                <MapPin className="inline w-3 h-3 mr-1" /> {isGreek ? 'Κλινική *' : 'Clinic *'}
               </label>
               <SearchableSelect
                 value={form.clinicId || ''}
                 onChange={value => handleClinicChange(value)}
                 options={[...clinics].sort((a, b) => (a.name || '').localeCompare(b.name || '', ['el', 'en'], { sensitivity: 'base' })).map(c => ({ value: c.id, label: c.name }))}
-                placeholder="Select clinic..."
+                placeholder={isGreek ? 'Επιλέξτε κλινική...' : 'Select clinic...'}
               />
             </div>
 
             {/* Treatment */}
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">
-                <Scissors className="inline w-3 h-3 mr-1" /> Treatment *
+                <Scissors className="inline w-3 h-3 mr-1" /> {isGreek ? 'Θεραπεία *' : 'Treatment *'}
               </label>
               {isLoadingServices ? (
                 <div className="flex items-center gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                   <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
-                  <span className="text-[12px] text-slate-400">Loading services...</span>
+                  <span className="text-[12px] text-slate-400">{isGreek ? 'Φόρτωση θεραπειών...' : 'Loading services...'}</span>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -1309,7 +1316,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                       handleServicesChange(newIds.filter(Boolean));
                     }}
                     disabled={!form.clinicId}
-                    placeholder={form.clinicId ? 'Select primary treatment...' : 'Select clinic first'}
+                    placeholder={form.clinicId ? (isGreek ? 'Επιλέξτε κύρια θεραπεία...' : 'Select primary treatment...') : (isGreek ? 'Επιλέξτε πρώτα κλινική' : 'Select clinic first')}
                     options={availableServices.map(s => ({
                       value: s.id,
                       label: `${s.name} ${s.price ? `— €${s.price}` : ''} ${s.durationMinutes ? `(${s.durationMinutes}m)` : ''}`.trim()
@@ -1326,7 +1333,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                             newAdditional[index] = value;
                             handleServicesChange([form.serviceId, ...newAdditional]);
                           }}
-                          placeholder="Select additional treatment..."
+                          placeholder={isGreek ? 'Επιλέξτε επιπλέον θεραπεία...' : 'Select additional treatment...'}
                           options={availableServices.map(s => ({
                             value: s.id,
                             label: `${s.name} ${s.price ? `— €${s.price}` : ''} ${s.durationMinutes ? `(${s.durationMinutes}m)` : ''}`.trim()
@@ -1355,7 +1362,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                       }}
                       className="text-[12px] font-semibold text-indigo-600 hover:text-indigo-700 flex items-center"
                     >
-                      <Plus className="w-3 h-3 mr-1" /> Add another treatment
+                      <Plus className="w-3 h-3 mr-1" /> {isGreek ? 'Προσθήκη επιπλέον θεραπείας' : 'Add another treatment'}
                     </button>
                   )}
                 </div>
@@ -1571,7 +1578,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             {/* Target Date */}
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">
-                Target Date *
+                {isGreek ? 'Ημερομηνία *' : 'Target Date *'}
               </label>
               <input
                 type="date"
@@ -1584,12 +1591,12 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             {/* Available Windows */}
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">
-                Available Windows
+                {isGreek ? 'Διαθέσιμες ώρες' : 'Available Windows'}
               </label>
               {isLoadingSlots ? (
                 <div className="flex items-center gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl">
                   <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
-                  <span className="text-[12px] text-slate-400">Loading slots...</span>
+                  <span className="text-[12px] text-slate-400">{isGreek ? 'Φόρτωση διαθέσιμων ωρών...' : 'Loading slots...'}</span>
                 </div>
               ) : displaySlots.length > 0 ? (
                 <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto pr-1">
@@ -1619,11 +1626,11 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 </div>
               ) : !form.serviceId ? (
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-center">
-                  <span className="text-[12px] text-slate-400">Select a Treatment to view available slots</span>
+                  <span className="text-[12px] text-slate-400">{isGreek ? 'Επιλέξτε θεραπεία για να δείτε τις διαθέσιμες ώρες' : 'Select a Treatment to view available slots'}</span>
                 </div>
               ) : (
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-center">
-                  <span className="text-[12px] text-slate-400">No slots available</span>
+                  <span className="text-[12px] text-slate-400">{isGreek ? 'Δεν υπάρχουν διαθέσιμες ώρες' : 'No slots available'}</span>
                 </div>
               )}
               <p className="text-[10px] text-slate-500 mt-1.5">
@@ -1677,7 +1684,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   </label>
                   {form.durationMinutes > 0 && (
                     <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      {form.durationMinutes} min
+                      {form.durationMinutes} {isGreek ? 'λεπτά' : 'min'}
                     </span>
                   )}
                 </div>
@@ -1687,10 +1694,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-400"
                 >
                   {!form.durationMinutes && (
-                    <option value={0} disabled>Select a treatment...</option>
+                    <option value={0} disabled>{isGreek ? 'Επιλέξτε θεραπεία...' : 'Select a treatment...'}</option>
                   )}
                   {durationOptions.map(opt => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    <option key={opt.value} value={opt.value}>{localizeDuration(opt.label)}</option>
                   ))}
                 </select>
               </div>
@@ -1730,13 +1737,13 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             {/* Notes */}
             <div>
               <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wide mb-1.5">
-                <StickyNote className="inline w-3 h-3 mr-1" /> Notes
+                <StickyNote className="inline w-3 h-3 mr-1" /> {isGreek ? 'Σημειώσεις' : 'Notes'}
               </label>
               <textarea
                 value={form.notes}
                 onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))}
                 rows={3}
-                placeholder="Add any notes about this appointment..."
+                placeholder={isGreek ? 'Προσθέστε σημειώσεις για αυτό το ραντεβού...' : 'Add any notes about this appointment...'}
                 className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[12px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
               />
             </div>
@@ -1814,9 +1821,9 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               return (
                 <div className="mb-3 rounded-xl border border-slate-200 overflow-hidden">
                   <div className="bg-slate-50 px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-                    <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">Services</span>
+                    <span className="text-[10px] font-black text-slate-600 uppercase tracking-widest">{isGreek ? 'Θεραπείες' : 'Services'}</span>
                     <span className="text-[11px] font-black text-emerald-600">
-                      Total: €{savedTotal.toFixed(2)}
+                      {isGreek ? 'Σύνολο' : 'Total'}: €{savedTotal.toFixed(2)}
                       {Math.abs(savedTotal - grandTotal) > 0.005 && (
                         <span className="ml-1.5 text-[10px] font-semibold text-slate-400 line-through">€{grandTotal.toFixed(2)}</span>
                       )}
@@ -1825,7 +1832,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   <div className="divide-y divide-slate-100">
                     {primarySvc && (
                       <div className="flex items-center justify-between px-3 py-2 bg-emerald-50/50">
-                        <span className="text-[11px] font-bold text-slate-700 truncate mr-2">{primarySvc.name || primarySvc.treatment?.name || 'Primary Service'}</span>
+                        <span className="text-[11px] font-bold text-slate-700 truncate mr-2">{primarySvc.name || primarySvc.treatment?.name || (isGreek ? 'Κύρια θεραπεία' : 'Primary Service')}</span>
                         <span className="text-[11px] font-black text-emerald-600 flex-shrink-0">€{primaryP.toFixed(2)}</span>
                       </div>
                     )}
@@ -1954,36 +1961,44 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               const isOnline = lastPayment
                 ? Boolean(lastPayment.transactionReference) || ONLINE_METHODS.includes(methodKey)
                 : ONLINE_METHODS.includes(methodKey);
-              const methodLabel = isOnline
-                ? (isGreek ? 'Πληρωμή online' : 'Paid online')
-                : methodKey === 'cash'
-                  ? (isGreek ? 'Πληρωμή με μετρητά στο ιατρείο' : 'Paid in cash at the clinic')
-                  : methodKey === 'card' || methodKey === 'pos'
-                    ? (isGreek ? 'Πληρωμή με κάρτα στο ιατρείο' : 'Paid by card at the clinic')
-                    : methodKey === 'bank_transfer'
-                      ? (isGreek ? 'Πληρωμή με τραπεζική μεταφορά' : 'Paid by bank transfer')
-                      : methodKey === 'gift_card'
-                        ? (isGreek ? 'Πληρωμή με δωροκάρτα' : 'Paid by gift card')
-                        : (isGreek ? 'Πληρωμή στο ιατρείο' : 'Paid at the clinic');
+              // Short method names, one per method used (a visit can be paid part cash, part card).
+              const shortMethod = (key: string, online: boolean) =>
+                online
+                  ? 'Online'
+                  : key === 'cash'
+                    ? (isGreek ? 'Μετρητά' : 'Cash')
+                    : key === 'card' || key === 'pos'
+                      ? (isGreek ? 'Κάρτα' : 'Card')
+                      : key === 'bank_transfer'
+                        ? (isGreek ? 'Τραπεζική μεταφορά' : 'Bank transfer')
+                        : key === 'gift_card'
+                          ? (isGreek ? 'Δωροκάρτα' : 'Gift card')
+                          : (isGreek ? 'Στο ιατρείο' : 'At the clinic');
+              const methodLabel = livePayments.length
+                ? Array.from(new Set(livePayments.map(p => {
+                    const key = String(p.method || '').toLowerCase();
+                    return shortMethod(key, Boolean(p.transactionReference) || ONLINE_METHODS.includes(key));
+                  }))).join(' + ')
+                : shortMethod(methodKey, isOnline);
+              // Who recorded the payment (not who booked the appointment). Online payments have no one.
+              const recordedByNames = Array.from(new Set(
+                livePayments.map(p => String(p.recordedBy || '').trim()).filter(Boolean),
+              ));
+              const recordedByLabel = recordedByNames.length
+                ? recordedByNames.join(', ')
+                : !isOnline && !livePayments.length && bookedByName !== 'System' ? bookedByName : '';
               const paidAmt = paymentSummary
                 ? Number(paymentSummary.paid || 0)
                 : parseFloat(String(existingAppointment?.amountPaid ?? 0));
               return (
                 <div className="flex items-center gap-3 p-4 rounded-xl border border-emerald-200 bg-emerald-50 mb-3">
-                  <CheckCircle className="w-5 h-5 text-emerald-600" />
-                  <div>
-                    <p className="text-[12px] font-black text-emerald-700">{isGreek ? 'Η πληρωμή ολοκληρώθηκε' : 'Payment Complete'}</p>
-                    {Number.isFinite(paidAmt) && paidAmt >= 0 && (
-                      <p className="text-[11px] text-emerald-600">
-                        €{paidAmt.toFixed(2)} · {methodLabel}
-                        {!isOnline && bookedByName !== 'System' && (
-                          <span className="block mt-0.5 text-emerald-700/80">
-                            {isGreek ? `Εισπράχθηκε από ${bookedByName}` : `Received by ${bookedByName}`}
-                          </span>
-                        )}
-                      </p>
-                    )}
-                  </div>
+                  <CheckCircle className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+                  <p className="text-[12px] font-black text-emerald-700 leading-snug">
+                    {isGreek ? 'Εξοφλήθηκε' : 'Paid in full'}
+                    {Number.isFinite(paidAmt) && paidAmt >= 0 ? ` €${paidAmt.toFixed(2)}` : ''}
+                    {' – '}{methodLabel}
+                    {recordedByLabel ? ` – ${isGreek ? 'Καταχώρησε' : 'Recorded by'}: ${recordedByLabel}` : ''}
+                  </p>
                 </div>
               );
             })() : (

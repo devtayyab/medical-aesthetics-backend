@@ -96,9 +96,9 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
   return (
     <div data-calendar-toolbar className="bg-white border-b border-slate-200 z-20 sticky top-0">
       {/* Top row */}
-      <div className="flex items-center justify-between px-4 py-3 gap-3 flex-wrap">
-        {/* Brand + Title */}
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between px-3 sm:px-4 py-2 sm:py-3 gap-2 sm:gap-3 flex-wrap">
+        {/* Brand + Title (not on phones: the controls need the room) */}
+        <div className="hidden sm:flex items-center gap-3">
           <div className="w-9 h-9 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
             <Calendar className="w-4.5 h-4.5 text-white" />
           </div>
@@ -139,7 +139,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-3 text-[11px] font-bold text-slate-700 whitespace-nowrap min-w-[140px] text-center">
+            <span className="px-2 sm:px-3 text-[11px] font-bold text-slate-700 whitespace-nowrap min-w-[110px] sm:min-w-[140px] text-center">
               {dateLabel}
             </span>
             <button
@@ -158,8 +158,8 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             {t('Σήμερα', 'Today')}
           </button>
 
-          {/* View Mode Toggle */}
-          <div className="flex bg-slate-100 p-1 rounded-lg h-9 items-center gap-0.5">
+          {/* View Mode Toggle (first on phones, so Day / Week is always in the top row) */}
+          <div className="order-first sm:order-none flex bg-slate-100 p-1 rounded-lg h-9 items-center gap-0.5">
             {(['day', 'week'] as CalendarView[]).map(mode => (
               <button
                 key={mode}
@@ -190,7 +190,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>{t('Μόνο σε αναμονή (PENDING)', 'Pending Only (PENDING)')}</span>
+            <span>{t('Μόνο σε αναμονή', 'Pending Only (PENDING)')}</span>
             {pendingCount > 0 && (
               <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-black flex items-center justify-center ${
                 pendingOnly ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'

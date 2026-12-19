@@ -143,7 +143,11 @@ export const Login: React.FC = () => {
  setStep("code");
  } catch (err: any) {
  if (err?.code ==="EMAIL_NOT_VERIFIED") setNeedsVerification(true);
- setEmailError(err?.message || t("Λάθος email ή κωδικός","Invalid email or password"));
+ // A wrong password and an unknown email give the same answer: "wrong email or password",
+ // shown under the password (never "this email does not exist").
+ const special = ["EMAIL_NOT_VERIFIED","ACCOUNT_LOCKED"].includes(err?.code) || /deactivated|locked|too many/i.test(err?.message ||"");
+ if (special) setEmailError(err?.message || t("Λάθος email ή κωδικός","Wrong email or password"));
+ else setPasswordError(t("Λάθος email ή κωδικός","Wrong email or password"));
  }
  };
 

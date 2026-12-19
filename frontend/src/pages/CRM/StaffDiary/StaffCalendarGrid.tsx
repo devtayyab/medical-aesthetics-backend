@@ -6,6 +6,7 @@ import {
 } from 'date-fns';
 import { Trash2, Lock } from 'lucide-react';
 import { HOUR_HEIGHT_PX, SLOT_INTERVAL_MIN, STATUS_CONFIG } from './constants';
+import { localizeBlockReason } from '../AppointmentCalendar/constants';
 // Re-use AppointmentCard from AppointmentCalendar for now, or copy it over later if needed.
 // We should probably use the same AppointmentCard from AppointmentCalendar if we don't need changes.
 import { AppointmentCard } from '../AppointmentCalendar/AppointmentCard';
@@ -78,8 +79,9 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
 
   // Scroll to current time or daytime hours (8:00 AM) on mount/view change
   useEffect(() => {
-    const scrollToTime = () => {
-      if (scrollContainerRef.current) {
+    const scrollToTime = (first = true) => {
+      // A later attempt never undoes a scroll the user already made.
+      if (scrollContainerRef.current && (first || scrollContainerRef.current.scrollTop <= 10)) {
         const now = new Date();
         const currentHour = now.getHours();
         let targetScroll = 8 * HOUR_HEIGHT_PX; // Default to 8:00 AM (512px)
@@ -89,8 +91,10 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
         scrollContainerRef.current.scrollTop = targetScroll;
       }
     };
-    const timer = setTimeout(scrollToTime, 120);
-    return () => clearTimeout(timer);
+    // Tried a few times: on a slow phone the grid is not laid out yet at the first attempt and
+    // the calendar stayed at 00:00.
+    const timers = [120, 600, 1500].map((delay, i) => setTimeout(() => scrollToTime(i === 0), delay));
+    return () => timers.forEach(clearTimeout);
   }, [viewDate, viewMode]);
 
   // Get timezone for an appointment
@@ -370,7 +374,9 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
                   const height = Math.max(((endMin - startMin) / 60) * HOUR_HEIGHT_PX, 20);
                   const isFullDay = startMin === 0 && endMin >= 1439;
                   // A one-room block leaves the other room bookable: clicks pass through to the column.
-                  const takesOneRoom = !slot.wholeClinic && !slot.providerId && !isFullDay;
+                  // Only where there is a second room; in a one-room clinic the block closes the clinic.
+                  const clinicRooms = Math.max(1, Number(clinic?.treatmentRooms) || 1);
+                  const takesOneRoom = !slot.wholeClinic && !slot.providerId && !isFullDay && clinicRooms > 1;
 
                   return (
                     <div
@@ -382,7 +388,7 @@ export const StaffCalendarGrid: React.FC<CalendarGridProps> = ({
                       <div className="flex items-center gap-1 min-w-0 bg-red-50/95 px-1.5 py-0.5 rounded shadow-sm z-30 pointer-events-auto">
                         <Lock className="w-2.5 h-2.5 text-red-500 flex-shrink-0" />
                         <span className="text-[9px] font-bold text-red-700 uppercase truncate">
-                          {slot.reason || t('Δεσμευμένο', 'Blocked')}{takesOneRoom ? t(' · 1 αίθουσα', ' · 1 room') : ''}
+                          {localizeBlockReason(slot.reason, isGreek) || t('Δεσμευμένο', 'Blocked')}{takesOneRoom ? t(' · 1 αίθουσα', ' · 1 room') : ''}
                         </span>
                       </div>
                       <button

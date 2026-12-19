@@ -198,6 +198,19 @@ export const Appointments: React.FC = () => {
 
   useEffect(() => {
     dispatch(fetchUserAppointments());
+    // The clinic confirms / changes appointments while this page stays open (the app keeps it
+    // in memory): reload when the customer comes back to it, and every minute while it is shown.
+    const refresh = () => {
+      if (document.visibilityState === 'visible') dispatch(fetchUserAppointments());
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 60000);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
   }, [dispatch]);
 
   // Less than 24 hours before the start: changes and cancellations only by phone.
@@ -206,6 +219,7 @@ export const Appointments: React.FC = () => {
     if (new Date(apt.startTime).getTime() - Date.now() >= 24 * 60 * 60 * 1000) return false;
     const greek = typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el';
     const call = await confirmDialog({
+      title: greek ? 'Αλλαγή ή ακύρωση ραντεβού' : 'Change or cancel appointment',
       message: greek
         ? `Για αλλαγές ή ακυρώσεις, παρακαλούμε καλέστε στο ${CHANGE_PHONE}.`
         : `For changes or cancellations, please call ${CHANGE_PHONE}.`,
@@ -224,7 +238,7 @@ export const Appointments: React.FC = () => {
     const lateWarning = greek
       ? "Προσοχή: ακύρωση λιγότερο από 24 ώρες πριν το ραντεβού. Θα καταγραφεί ως καθυστερημένη ακύρωση."
       : "Warning: this is less than 24 hours before your appointment. It will be recorded as a late cancellation.";
-    if (await confirmDialog({ message: isLate ? `${lateWarning}\n\n${question}` : question, danger: true, confirmText: greek ? 'ΝΑΙ, ΑΚΥΡΩΣΗ' : 'Yes, cancel', cancelText: greek ? 'ΠΙΣΩ' : 'Back' })) {
+    if (await confirmDialog({ title: greek ? 'Ακύρωση ραντεβού' : 'Cancel appointment', message: isLate ? `${lateWarning}\n\n${question}` : question, danger: true, confirmText: greek ? 'ΝΑΙ, ΑΚΥΡΩΣΗ' : 'Yes, cancel', cancelText: greek ? 'ΠΙΣΩ' : 'Back' })) {
       try {
         await dispatch(cancelAppointment(apt.id)).unwrap();
         toast.success(greek ? "Το ραντεβού ακυρώθηκε" : "Appointment cancelled");

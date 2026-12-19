@@ -75,10 +75,13 @@ export const ClientNotifications: React.FC = () => {
   const allNotifications: ClientNotificationItem[] = useMemo(() => {
     if (rawNotifications && rawNotifications.length > 0) {
       return rawNotifications.map((n: any) => {
-        const typeRaw = (n.data?.type || n.type || "system").toLowerCase();
+        // Template notifications (booked / confirmed / cancelled / reminder) carry their kind in
+        // data.trigger, not data.type; without it they were all counted as "system".
+        const typeRaw = [n.data?.type, n.data?.trigger, !n.data?.trigger && n.data?.appointmentId ? "appointment" : "", n.type]
+          .filter(Boolean).join(" ").toLowerCase() || "system";
         let catType: ClientNotificationItem["type"] = "system";
         if (typeRaw.includes("appointment") || typeRaw.includes("booking")) catType = "appointments";
-        else if (typeRaw.includes("payment") || typeRaw.includes("invoice") || typeRaw.includes("receipt")) catType = "payments";
+        else if (typeRaw.includes("payment") || typeRaw.includes("invoice") || typeRaw.includes("receipt") || typeRaw.includes("refund")) catType = "payments";
         else if (typeRaw.includes("review") || typeRaw.includes("feedback")) catType = "reviews";
         else if (typeRaw.includes("account") || typeRaw.includes("user") || typeRaw.includes("profile")) catType = "account";
 

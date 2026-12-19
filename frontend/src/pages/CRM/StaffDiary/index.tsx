@@ -46,7 +46,10 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onClinicChange
 
   // ── View State ──────────────────────────────────────────────────────────────
   const [viewDate, setViewDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<CalendarView>('week');
+  const [viewMode, setViewMode] = useState<CalendarView>(() =>
+    // Phones open in Day view: a week of columns cuts the names off.
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week',
+  );
   const [selectedProviderId, setSelectedProviderId] = useState<string>(() => (user?.role?.toLowerCase() === 'doctor' && user?.id ? user.id : 'all'));
   const [filters, setFilters] = useState<StaffCalendarFilters>({
     ...DEFAULT_FILTERS,
@@ -262,7 +265,7 @@ export const StaffDiary: React.FC<StaffDiaryProps> = ({ clinicId, onClinicChange
         />
 
         {/* Stats Strip */}
-        <div className="bg-white border-b border-slate-100 px-4 py-2.5 flex items-center gap-3 overflow-x-auto">
+        <div className="bg-white border-b border-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
           <StatBadge
             icon={<Calendar className="w-3.5 h-3.5" />}
             label={t('Σύνολο', 'Total')}

@@ -761,7 +761,7 @@ export const ManagerDashboard = () => {
  </div>
  <div>
  <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight text-gray-900">{isGreek ? 'Πίνακας Διαχείρισης' : 'Manager Dashboard'}</h1>
- <p className="text-muted-foreground font-medium mt-1">Real-time performance analytics across your clinic network</p>
+ <p className="text-muted-foreground font-medium mt-1">{isGreek ? 'Αναλυτικά στοιχεία απόδοσης σε πραγματικό χρόνο για όλο το δίκτυο κλινικών σας' : 'Real-time performance analytics across your clinic network'}</p>
  </div>
  </div>
  <div className="flex flex-wrap items-center gap-3 relative">
@@ -773,15 +773,15 @@ export const ManagerDashboard = () => {
  className="gap-2 bg-white hover:bg-gray-50 border-gray-200 shadow-sm h-10 px-4"
  >
  <Calendar className="h-4 w-4 text-[#CBFF38]" />
- <span className="font-semibold">Last {selectedPeriod} days</span>
+ <span className="font-semibold">{isGreek ? `Τελευταίες ${selectedPeriod} ημέρες` : `Last ${selectedPeriod} days`}</span>
  </Button>
  {showPeriodDropdown && (
  <div className="absolute right-0 mt-2 w-40 bg-white border border-gray-200 rounded-xl shadow-xl z-50 overflow-hidden py-1">
  {[
- { value: '7', label: 'Last 7 days' },
- { value: '30', label: 'Last 30 days' },
- { value: '90', label: 'Last 90 days' },
- { value: '365', label: 'Last year' },
+ { value: '7', label: isGreek ? 'Τελευταίες 7 ημέρες' : 'Last 7 days' },
+ { value: '30', label: isGreek ? 'Τελευταίες 30 ημέρες' : 'Last 30 days' },
+ { value: '90', label: isGreek ? 'Τελευταίες 90 ημέρες' : 'Last 90 days' },
+ { value: '365', label: isGreek ? 'Τελευταίο έτος' : 'Last year' },
  ].map((option) => (
  <button
  key={option.value}
@@ -803,7 +803,7 @@ export const ManagerDashboard = () => {
  onClick={handleExportReport}
  className="bg-white hover:bg-gray-50 border-gray-200 shadow-sm h-10 px-4"
  >
- Export Report
+ {isGreek ? 'Εξαγωγή αναφοράς' : 'Export Report'}
  </Button>
  </div>
  </div>
@@ -853,7 +853,7 @@ export const ManagerDashboard = () => {
  <Card>
  <CardHeader>
  <CardTitle>{isGreek ? 'Απόδοση ανά Κλινική' : 'Clinic Performance'}</CardTitle>
- <CardDescription>Overview of performance by clinic location</CardDescription>
+ <CardDescription>{isGreek ? 'Επισκόπηση απόδοσης ανά κλινική' : 'Overview of performance by clinic location'}</CardDescription>
  </CardHeader>
  <CardContent>
  <DataTable
@@ -869,8 +869,8 @@ export const ManagerDashboard = () => {
  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
  <Card className="md:col-span-2 lg:col-span-4">
  <CardHeader>
- <CardTitle>Revenue Overview</CardTitle>
- <CardDescription>Revenue trends over time</CardDescription>
+ <CardTitle>{isGreek ? 'Επισκόπηση εσόδων' : 'Revenue Overview'}</CardTitle>
+ <CardDescription>{isGreek ? 'Εξέλιξη εσόδων στον χρόνο' : 'Revenue trends over time'}</CardDescription>
  </CardHeader>
  <CardContent className="h-[300px] w-full mt-4">
  {revenueData && revenueData.length > 0 ? (
@@ -885,7 +885,7 @@ export const ManagerDashboard = () => {
  <Tooltip
  cursor={{ fill: 'transparent' }}
  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
- formatter={(value: number) => [formatCurrency(value), 'Revenue']}
+ formatter={(value: number) => [formatCurrency(value), isGreek ? 'Έσοδα' : 'Revenue']}
  labelFormatter={(label) => new Date(label).toLocaleDateString()}
  />
  <Bar dataKey="revenue" fill="#CBFF38" radius={[4, 4, 0, 0]} maxBarSize={50} />
@@ -893,7 +893,7 @@ export const ManagerDashboard = () => {
  </ResponsiveContainer>
  ) : (
  <div className="flex items-center justify-center h-full text-muted-foreground">
- No revenue data available for this period.
+ {isGreek ? 'Δεν υπάρχουν δεδομένα εσόδων για αυτή την περίοδο.' : 'No revenue data available for this period.'}
  </div>
  )}
  </CardContent>
@@ -901,7 +901,7 @@ export const ManagerDashboard = () => {
  <Card className="md:col-span-2 lg:col-span-3">
  <CardHeader>
  <CardTitle>{isGreek ? 'Υπηρεσίες με τα υψηλότερα έσοδα' : 'Top Performing Services'}</CardTitle>
- <CardDescription>By revenue and appointments</CardDescription>
+ <CardDescription>{isGreek ? 'Με βάση τα έσοδα και τα ραντεβού' : 'By revenue and appointments'}</CardDescription>
  </CardHeader>
  <CardContent>
  <div className="space-y-4">

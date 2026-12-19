@@ -25,8 +25,10 @@ export const DEFAULT_TEMPLATES: Array<{
   {
     trigger: NotificationTrigger.APPOINTMENT_BOOKED,
     type: NotificationType.PUSH,
-    subject: 'Το ραντεβού σας καταχωρήθηκε',
-    content: '{{serviceName}} στις {{appointmentDate}} {{appointmentTime}}, {{clinicName}}. Αναμένει επιβεβαίωση.',
+    // Sent only while the booking still waits for confirmation (a customer's own online
+    // booking): it must not read as a confirmed appointment.
+    subject: 'Λάβαμε το αίτημά σας',
+    content: 'Λάβαμε το αίτημά σας για {{serviceName}} στις {{appointmentDate}} {{appointmentTime}}, {{clinicName}}. Θα σας επιβεβαιώσουμε σύντομα.',
   },
   {
     trigger: NotificationTrigger.APPOINTMENT_CONFIRMED,
@@ -234,6 +236,8 @@ export const LEGACY_DEFAULT_SUBJECTS = new Set<string>([
   // Earlier Greek reminder defaults ("στις" wording); upgraded to "dd/mm/yyyy, ώρα HH:mm" (QA #4)
   'Υπενθύμιση: το ραντεβού σας αύριο στις {{appointmentTime}}',
   'Σήμερα στις {{appointmentTime}}: το ραντεβού σας',
+  // Pending online booking: read like a confirmed appointment; now "Λάβαμε το αίτημά σας"
+  'Το ραντεβού σας καταχωρήθηκε',
   'Welcome to Beauty & Doctors - Your Account is Ready',
   'Action Completed',
 ]);

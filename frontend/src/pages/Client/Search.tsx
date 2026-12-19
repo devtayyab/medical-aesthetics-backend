@@ -177,8 +177,8 @@ export const Search: React.FC = () => {
  }, [dispatch, query, location, category, searchDate, searchTimeWindow, userCoords, sortBy, ratingFilter, salonsFilter]);
 
  const handleSearch = (filters: any) => {
- // Merge with current state so filters the SearchBar doesn't manage
- // (category, location) survive a search instead of being dropped from the URL
+ // Merge with current state so filters the SearchBar doesn't manage (location, date)
+ // survive a search instead of being dropped from the URL.
  const merged: Record<string, any> = {
  query,
  location,
@@ -187,6 +187,10 @@ export const Search: React.FC = () => {
  search_time_window: searchTimeWindow,
  ...filters,
  };
+ // A new text search starts fresh: the category she arrived with (a home page tile) must
+ // not keep narrowing it, or "Skin Booster" finds nothing inside another category.
+ const typed = String(filters?.query ?? '').trim();
+ if (typed && typed !== String(query || '').trim()) delete merged.category;
  const params = new URLSearchParams();
  Object.keys(merged).forEach(key => {
  if (merged[key]) params.set(key === 'query' ? 'q' : key, merged[key]);

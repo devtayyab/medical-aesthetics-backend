@@ -180,6 +180,36 @@ interface TasksPageProps {
 
 
 
+// Display-only Greek labels for task status / action type (the stored values are not changed)
+const TASK_STATUS_LABELS_EL: Record<string, string> = {
+  pending: 'Εκκρεμεί',
+  in_progress: 'Σε εξέλιξη',
+  completed: 'Ολοκληρώθηκε',
+  cancelled: 'Ακυρώθηκε',
+  missed: 'Χάθηκε',
+  overdue: 'Εκπρόθεσμο',
+};
+const TASK_ACTION_TYPE_LABELS_EL: Record<string, string> = {
+  call: 'Κλήση',
+  mobile_message: 'SMS',
+  follow_up_call: 'Επαναληπτική κλήση',
+  email: 'Email',
+  appointment: 'Ραντεβού',
+  confirmation_call_reminder: 'Επιβεβαίωση ραντεβού',
+  satisfaction_check: 'Έλεγχος ικανοποίησης',
+  complaint: 'Παράπονο',
+};
+const TASK_PRIORITY_LABELS_EL: Record<string, string> = {
+  urgent: 'Επείγουσα',
+  high: 'Υψηλή',
+  medium: 'Μεσαία',
+  low: 'Χαμηλή',
+};
+const taskDisplayLabel = (map: Record<string, string>, value: unknown, greek: boolean): string => {
+  const raw = String(value ?? '');
+  return (greek && map[raw.toLowerCase()]) || raw.replace(/_/g, ' ');
+};
+
 export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
   const [isGreek, setIsGreek] = useState(
     () => typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el'
@@ -792,6 +822,74 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
     }
   };
 
+  // Shared by the desktop table and the mobile cards
+  const openEditTask = (task: CrmAction) => {
+    setSelectedTask(task);
+    setTaskFormData({
+      id: task.id,
+      customerId: task.customerId || '',
+      relatedLeadId: task.relatedLeadId || '',
+      title: task.title || '',
+      description: task.description || '',
+      actionType: task.actionType,
+      status: task.status as any,
+      dueDate: task.dueDate || '',
+      reminderDate: task.reminderDate || '',
+      salespersonId: task.salespersonId,
+      therapy: task.therapy || '',
+      clinic: task.clinic || task.metadata?.clinic || '',
+      priority: task.priority as any,
+      isRecurring: task.isRecurring || false,
+      recurrenceType: task.recurrenceType as any || 'weekly',
+      recurrenceInterval: task.recurrenceInterval || 1
+    });
+    setIsEditing(true);
+  };
+
+  const startInteraction = async (task: CrmAction) => {
+    try {
+      await dispatch(updateAction({
+        id: task.id,
+        updates: { status: 'in_progress' }
+      })).unwrap();
+
+      setInteractionTask({ ...task, status: 'in_progress' });
+      setInteractionNotes("");
+      setInterestedRemarks('');
+      setCallbackDate('');
+      setCallDuration(0);
+      setFollowUpData({ title: '', therapy: '', dueDate: '', reminderDate: '', priority: 'medium' });
+      setWorkflowStep(1);
+      setCallMade(false);
+      setInteractionOutcome("");
+      setSelectedTags([]);
+      setShowInteractionModal(true);
+
+      refreshTasks();
+    } catch (err) {
+      console.error("Failed to start interaction:", err);
+    }
+  };
+
+  const contactName = (task: CrmAction): string =>
+    (task.customer?.customer
+      ? `${task.customer.customer.firstName || ''} ${task.customer.customer.lastName || ''}`
+      : task.relatedLead
+        ? `${task.relatedLead.firstName || ''} ${task.relatedLead.lastName || ''}`
+        : '').trim();
+
+  const taskStatusLabel = (task: CrmAction, overdue: boolean): string => {
+    if (overdue) return isGreek ? 'Εκπρόθεσμη' : 'Overdue';
+    const labels: Record<string, [string, string]> = {
+      pending: ['Εκκρεμεί', 'Pending'],
+      in_progress: ['Σε εξέλιξη', 'In progress'],
+      completed: ['Ολοκληρώθηκε', 'Completed'],
+      cancelled: ['Ακυρώθηκε', 'Cancelled'],
+    };
+    const entry = labels[String(task.status || '')];
+    return entry ? (isGreek ? entry[0] : entry[1]) : String(task.status || '').replace(/_/g, ' ');
+  };
+
   return (
     <div className="space-y-3">
       {/* Header */}
@@ -825,7 +923,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
             </>
           )}
           <Button variant="primary" onClick={() => setShowCreateForm(true)} className="h-7 text-xs px-2.5 py-0 rounded-md">
-            <Plus className="h-3.5 w-3.5 mr-1" /> {isGreek ? 'Νέο Task' : 'New Task'}
+            <Plus className="h-3.5 w-3.5 mr-1" /> {isGreek ? 'Νέα εργασία' : 'New Task'}
           </Button>
         </div>
       </div>
@@ -886,7 +984,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
           <div className="relative group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-black" />
             <Input
-              placeholder="Search tasks by title, contact, type..."
+              placeholder={isGreek ? 'Αναζήτηση εργασιών με τίτλο, επαφή, τύπο...' : 'Search tasks by title, contact, type...'}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full h-10 pl-10 text-xs font-bold bg-slate-50/50 border-slate-100 rounded-xl focus:bg-white transition-all"
@@ -897,9 +995,9 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {(user?.role === 'SUPER_ADMIN' || user?.role === 'admin' || user?.role === 'manager' || user?.role === 'salesperson' || user?.role === 'clinic_owner') && (
             <Select
-              placeholder="All Salespersons"
+              placeholder={isGreek ? 'Όλοι οι πωλητές' : 'All Salespersons'}
               options={[
-                { value: 'all', label: 'Global Team' },
+                { value: 'all', label: isGreek ? 'Όλη η ομάδα' : 'Global Team' },
                 ...(salespersons || [])
                   .filter(sp => sp.isActive !== false && ['salesperson', 'SUPER_ADMIN', 'manager', 'admin'].includes(sp.role))
                   .map(sp => ({
@@ -926,7 +1024,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
           />
           <Select
             options={[
-              { value: 'all', label: 'All Action Types' },
+              { value: 'all', label: isGreek ? 'Όλοι οι τύποι ενεργειών' : 'All Action Types' },
               { value: 'call', label: isGreek ? 'Κλήσεις' : 'Calls' },
               { value: 'mobile_message', label: isGreek ? 'SMS' : 'SMS / Mobile' },
               { value: 'appointment', label: isGreek ? 'Ραντεβού' : 'Appointments' },
@@ -966,17 +1064,17 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
               <ListTodo size={18} />
             </div>
             <div>
-              <h3 className="text-base font-black tracking-tight text-slate-900">{isGreek ? 'Λίστα Tasks' : 'Task List'}</h3>
-              <p className="text-xs font-medium text-slate-500">Track and execute all CRM action items</p>
+              <h3 className="text-base font-black tracking-tight text-slate-900">{isGreek ? 'Λίστα εργασιών' : 'Task List'}</h3>
+              <p className="text-xs font-medium text-slate-500">{isGreek ? 'Παρακολουθήστε και εκτελέστε όλες τις ενέργειες του CRM' : 'Track and execute all CRM action items'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <span className="px-3 py-1 bg-slate-100 text-slate-800 rounded-xl text-xs font-black">
-              {totalTasks} {totalTasks === 1 ? 'Task' : 'Tasks'}
+              {totalTasks} {isGreek ? (totalTasks === 1 ? 'Εργασία' : 'Εργασίες') : (totalTasks === 1 ? 'Task' : 'Tasks')}
             </span>
             {isLoading && tasks.length > 0 && (
               <span className="px-2.5 py-0.5 rounded-full bg-lime-100 text-lime-800 text-[10px] font-bold animate-pulse">
-                Syncing...
+                {isGreek ? 'Συγχρονισμός...' : 'Syncing...'}
               </span>
             )}
           </div>
@@ -984,22 +1082,112 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
 
         <div>
           {isLoading && tasks.length === 0 ? (
-            <div className="text-center py-12 text-xs font-bold text-slate-500">Loading tasks...</div>
+            <div className="text-center py-12 text-xs font-bold text-slate-500">{isGreek ? 'Φόρτωση εργασιών...' : 'Loading tasks...'}</div>
           ) : filteredTasks.length === 0 ? (
-            <div className="text-center py-12 text-xs font-bold text-slate-400">No tasks found.</div>
+            <div className="text-center py-12 text-xs font-bold text-slate-400">{isGreek ? 'Δεν βρέθηκαν εργασίες.' : 'No tasks found.'}</div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Phones: one card per task (the table needs sideways scrolling there) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filteredTasks.map((task) => {
+                const overdue = isOverdue(task);
+                const sp = salespersons?.find(s => s.id === task.salespersonId);
+                const name = contactName(task);
+                return (
+                  <div key={task.id} className={`p-3 ${overdue ? 'bg-rose-50/30' : ''}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setViewingTask(task)}
+                        className="text-left font-black text-slate-900 text-sm leading-snug underline decoration-slate-300 underline-offset-2"
+                      >
+                        {task.title}
+                      </button>
+                      <span className={`shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wide border ${
+                        task.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                        overdue ? 'bg-rose-50 text-rose-600 border-rose-200' :
+                        task.status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                        task.status === 'cancelled' ? 'bg-slate-100 text-slate-600 border-slate-200' :
+                        'bg-blue-50 text-blue-700 border-blue-200'
+                      }`}>
+                        {taskStatusLabel(task, overdue)}
+                      </span>
+                    </div>
+                    {task.description && (
+                      <p className="text-[11px] text-slate-500 font-semibold line-clamp-2 mt-1 whitespace-pre-line">{task.description}</p>
+                    )}
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-slate-600">
+                      <span className={`inline-flex items-center gap-1 ${overdue ? 'text-rose-600' : ''}`}>
+                        <Clock className="w-3.5 h-3.5" />
+                        {formatDate(task.dueDate)}
+                      </span>
+                      {name && (
+                        onViewTask ? (
+                          <button type="button" onClick={() => onViewTask(task)} className="inline-flex items-center gap-1 text-blue-700 underline underline-offset-2">
+                            <Users className="w-3.5 h-3.5" />{name}
+                          </button>
+                        ) : (
+                          <Link to={`/crm/customer/${task.customerId || task.relatedLeadId}`} className="inline-flex items-center gap-1 text-blue-700 underline underline-offset-2">
+                            <Users className="w-3.5 h-3.5" />{name}
+                          </Link>
+                        )
+                      )}
+                      {sp && (
+                        <span className="inline-flex items-center gap-1 text-slate-500">
+                          <User className="w-3.5 h-3.5" />{sp.firstName} {sp.lastName}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startInteraction(task)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-900 text-[#CBFF38] text-[11px] font-black uppercase tracking-wide"
+                      >
+                        <CornerUpRight className="w-3.5 h-3.5" />
+                        {isGreek ? 'Καταγραφή' : 'Log call'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewingTask(task)}
+                        aria-label={isGreek ? 'Προβολή εργασίας' : 'View task'}
+                        className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-slate-200 text-slate-600"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditTask(task)}
+                        aria-label={isGreek ? 'Επεξεργασία εργασίας' : 'Edit task'}
+                        className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-slate-200 text-slate-600"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setAssigningTask(task); setNewOwnerId(task.salespersonId || ""); setShowAssignModal(true); }}
+                        aria-label={isGreek ? 'Ανάθεση εργασίας' : 'Assign task'}
+                        className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-slate-200 text-amber-600"
+                      >
+                        <UserPlus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/80">
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap text-center">Status</th>
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">Task Details</th>
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">Associated Contact</th>
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">Type & Therapy</th>
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">Due / Reminder</th>
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">Latest Outcome</th>
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">Owner</th>
-                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap text-right">Actions</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap text-center">{isGreek ? 'Κατάσταση' : 'Status'}</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">{isGreek ? 'Στοιχεία εργασίας' : 'Task Details'}</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">{isGreek ? 'Σχετική επαφή' : 'Associated Contact'}</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">{isGreek ? 'Τύπος & Θεραπεία' : 'Type & Therapy'}</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">{isGreek ? 'Λήξη / Υπενθύμιση' : 'Due / Reminder'}</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">{isGreek ? 'Τελευταίο αποτέλεσμα' : 'Latest Outcome'}</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap">{isGreek ? 'Υπεύθυνος' : 'Owner'}</th>
+                    <th className="px-4 py-3.5 font-black text-[10px] uppercase tracking-wider text-slate-400 whitespace-nowrap text-right">{isGreek ? 'Ενέργειες' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1025,14 +1213,20 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                 overdue ? 'bg-rose-500 animate-pulse' :
                                 task.status === 'pending' ? 'bg-amber-500' : 'bg-blue-500'
                               }`} />
-                              {overdue ? 'OVERDUE' : task.status?.replace(/_/g, ' ')}
+                              {overdue ? (isGreek ? 'Εκπρόθεσμο' : 'OVERDUE') : taskDisplayLabel(TASK_STATUS_LABELS_EL, task.status, isGreek)}
                             </span>
                           </div>
                         </td>
 
                         {/* Task Details */}
                         <td className="px-4 py-3.5 min-w-[180px]">
-                          <div className="font-black text-slate-900 text-xs tracking-tight">{task.title}</div>
+                          <button
+                            type="button"
+                            onClick={() => setViewingTask(task)}
+                            className="text-left font-black text-slate-900 text-xs tracking-tight hover:text-blue-700 hover:underline"
+                          >
+                            {task.title}
+                          </button>
                           {task.description && (
                             <div className="text-[11px] text-slate-400 font-semibold line-clamp-1 mt-0.5">{task.description}</div>
                           )}
@@ -1056,7 +1250,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                   ? `${task.customer.customer.firstName || ''} ${task.customer.customer.lastName || ''}`
                                   : task.relatedLead
                                     ? `${task.relatedLead.firstName || ''} ${task.relatedLead.lastName || ''}`
-                                    : 'View Profile'}
+                                    : (isGreek ? 'Προβολή προφίλ' : 'View Profile')}
                               </button>
                             ) : (
                               <Link
@@ -1070,11 +1264,11 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                   ? `${task.customer.customer.firstName || ''} ${task.customer.customer.lastName || ''}`
                                   : task.relatedLead
                                     ? `${task.relatedLead.firstName || ''} ${task.relatedLead.lastName || ''}`
-                                    : 'View Profile'}
+                                    : (isGreek ? 'Προβολή προφίλ' : 'View Profile')}
                               </Link>
                             )
                           ) : (
-                            <span className="text-slate-300 text-xs font-semibold">Unassigned</span>
+                            <span className="text-slate-300 text-xs font-semibold">{isGreek ? 'Χωρίς επαφή' : 'Unassigned'}</span>
                           )}
                         </td>
 
@@ -1082,11 +1276,11 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <div className="flex flex-col gap-1">
                             <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-blue-700 text-[10px] font-extrabold uppercase border border-blue-100 bg-blue-50/80 w-fit">
-                              {task.actionType?.replace(/_/g, ' ')}
+                              {taskDisplayLabel(TASK_ACTION_TYPE_LABELS_EL, task.actionType, isGreek)}
                             </span>
                             {task.therapy && (
                               <span className="text-[10px] text-slate-400 font-bold">
-                                Re: {task.therapy}
+                                {isGreek ? 'Αφορά' : 'Re'}: {task.therapy}
                               </span>
                             )}
                           </div>
@@ -1102,7 +1296,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                             {task.reminderDate && (
                               <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1">
                                 <Bell className="w-3 h-3 text-amber-500 shrink-0" />
-                                <span>Reminder:</span>
+                                <span>{isGreek ? 'Υπενθύμιση:' : 'Reminder:'}</span>
                                 <span className="text-slate-700 font-bold">{formatDate(task.reminderDate)}</span>
                               </div>
                             )}
@@ -1124,7 +1318,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                 outcome === 'call_later' ? 'bg-blue-50 text-blue-700 border-blue-200' :
                                 'bg-slate-100 text-slate-700 border-slate-200'
                               }`}>
-                                {outcome.replace(/_/g, ' ')}
+                                {isGreek ? outcomeLabel(outcome, true) : outcome.replace(/_/g, ' ')}
                               </span>
                             );
                           })()}
@@ -1140,7 +1334,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                   {sp ? sp.firstName?.charAt(0) : <User className="w-3.5 h-3.5 text-[#CBFF38]" />}
                                 </div>
                                 <span className="text-xs font-bold text-slate-800">
-                                  {sp ? `${sp.firstName} ${sp.lastName}` : 'Unknown'}
+                                  {sp ? `${sp.firstName} ${sp.lastName}` : (isGreek ? 'Άγνωστος' : 'Unknown')}
                                 </span>
                               </div>
                             );
@@ -1158,7 +1352,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                 e.stopPropagation();
                                 setViewingTask(task);
                               }}
-                              title="View Task Detail"
+                              title={isGreek ? 'Προβολή εργασίας' : 'View Task Detail'}
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
@@ -1167,29 +1361,10 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                               variant="white"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setSelectedTask(task);
-                                setTaskFormData({
-                                  id: task.id,
-                                  customerId: task.customerId || '',
-                                  relatedLeadId: task.relatedLeadId || '',
-                                  title: task.title || '',
-                                  description: task.description || '',
-                                  actionType: task.actionType,
-                                  status: task.status as any,
-                                  dueDate: task.dueDate || '',
-                                  reminderDate: task.reminderDate || '',
-                                  salespersonId: task.salespersonId,
-                                  therapy: task.therapy || '',
-                                  clinic: task.clinic || task.metadata?.clinic || '',
-                                  priority: task.priority as any,
-                                  isRecurring: task.isRecurring || false,
-                                  recurrenceType: task.recurrenceType as any || 'weekly',
-                                  recurrenceInterval: task.recurrenceInterval || 1
-                                });
-                                setIsEditing(true);
+                                openEditTask(task);
                               }}
                               className="h-8 w-8 p-0 bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-300 hover:bg-indigo-50 rounded-xl transition-all shadow-xs"
-                              title="Edit Task"
+                              title={isGreek ? 'Επεξεργασία εργασίας' : 'Edit Task'}
                             >
                               <Edit className="h-3.5 w-3.5" />
                             </Button>
@@ -1198,7 +1373,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                 size="xs"
                                 variant="white"
                                 className="h-8 w-8 p-0 bg-white border border-slate-200 text-blue-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 rounded-xl transition-all shadow-xs"
-                                title="Open Sales Plan"
+                                title={isGreek ? 'Άνοιγμα ημερολογίου πωλήσεων' : 'Open Sales Plan'}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   navigate('/crm/calendar');
@@ -1212,30 +1387,9 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                               variant="white"
                               className="h-8 w-8 p-0 bg-white border border-slate-200 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 rounded-xl transition-all shadow-xs"
                               title={isGreek ? "Καταγραφή Επικοινωνίας" : "Log Communication"}
-                              onClick={async (e) => {
+                              onClick={(e) => {
                                 e.stopPropagation();
-                                try {
-                                  await dispatch(updateAction({
-                                    id: task.id,
-                                    updates: { status: 'in_progress' }
-                                  })).unwrap();
-
-                                  setInteractionTask({ ...task, status: 'in_progress' });
-                                  setInteractionNotes("");
-                                  setInterestedRemarks('');
-                                  setCallbackDate('');
-                                  setCallDuration(0);
-                                  setFollowUpData({ title: '', therapy: '', dueDate: '', reminderDate: '', priority: 'medium' });
-                                  setWorkflowStep(1);
-                                  setCallMade(false);
-                                  setInteractionOutcome("");
-                                  setSelectedTags([]);
-                                  setShowInteractionModal(true);
-
-                                  refreshTasks();
-                                } catch (err) {
-                                  console.error("Failed to start interaction:", err);
-                                }
+                                startInteraction(task);
                               }}
                             >
                               <CornerUpRight className="h-3.5 w-3.5" />
@@ -1245,7 +1399,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                               size="xs"
                               variant="white"
                               className="h-8 w-8 p-0 bg-white border border-slate-200 text-amber-600 hover:text-amber-700 hover:bg-amber-50 hover:border-amber-300 rounded-xl transition-all shadow-xs"
-                              title="Quick Assign"
+                              title={isGreek ? 'Γρήγορη ανάθεση' : 'Quick Assign'}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setAssigningTask(task);
@@ -1260,7 +1414,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                                 size="xs"
                                 variant="white"
                                 className="h-8 w-8 p-0 bg-white border border-slate-200 text-rose-500 hover:text-rose-700 hover:bg-rose-50 hover:border-rose-300 rounded-xl transition-all shadow-xs"
-                                title="Delete Task"
+                                title={isGreek ? 'Διαγραφή εργασίας' : 'Delete Task'}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleDelete(task.id);
@@ -1277,6 +1431,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
         {totalTasks > PAGE_SIZE && (
@@ -1304,15 +1459,15 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <div>
                 <h3 className="text-lg font-black text-slate-800">
-                  {isEditing ? (isGreek ? 'Επεξεργασία Task' : 'Edit Task') : (isGreek ? 'Δημιουργία Task' : 'Create Task')}
+                  {isEditing ? (isGreek ? 'Επεξεργασία εργασίας' : 'Edit Task') : (isGreek ? 'Δημιουργία εργασίας' : 'Create Task')}
                 </h3>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isGreek ? 'Στοιχεία Task' : 'Task Details'}</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isGreek ? 'Στοιχεία εργασίας' : 'Task Details'}</p>
               </div>
               <button
                 type="button"
                 onClick={resetForm}
                 className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center cursor-pointer border border-slate-200 shadow-sm shrink-0"
-                title="Close"
+                title={isGreek ? 'Κλείσιμο' : 'Close'}
               >
                 <X className="w-5 h-5 stroke-[2.5]" />
               </button>
@@ -1347,15 +1502,15 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
               <div>
                 <h3 className="text-lg font-black text-slate-800">
-                  Task Details
+                  {isGreek ? 'Στοιχεία εργασίας' : 'Task Details'}
                 </h3>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{viewingTask.actionType.replace(/_/g, ' ')}</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{taskDisplayLabel(TASK_ACTION_TYPE_LABELS_EL, viewingTask.actionType, isGreek)}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingTask(null)}
                 className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center cursor-pointer border border-slate-200 shadow-sm shrink-0"
-                title="Close"
+                title={isGreek ? 'Κλείσιμο' : 'Close'}
               >
                 <X className="w-5 h-5 stroke-[2.5]" />
               </button>
@@ -1373,28 +1528,28 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                       isOverdue(viewingTask) ? 'bg-red-500' : 'bg-amber-500'
                   }`} />
                 <div className="flex-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Task Status</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{isGreek ? 'Κατάσταση εργασίας' : 'Task Status'}</p>
                   <p className={`text-sm font-black uppercase ${viewingTask.status === 'completed' ? 'text-green-700' :
                       viewingTask.status === 'in_progress' ? 'text-blue-700' :
                         isOverdue(viewingTask) ? 'text-red-700' : 'text-amber-700'
-                    }`}>{isOverdue(viewingTask) ? 'Overdue' : viewingTask.status.replace('_', ' ')}</p>
+                    }`}>{isOverdue(viewingTask) ? (isGreek ? 'Εκπρόθεσμο' : 'Overdue') : (isGreek ? taskDisplayLabel(TASK_STATUS_LABELS_EL, viewingTask.status, true) : viewingTask.status.replace('_', ' '))}</p>
                 </div>
                 <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-md ${viewingTask.priority === 'urgent' ? 'bg-red-500 text-white' :
                     viewingTask.priority === 'high' ? 'bg-orange-100 text-orange-700' :
                       viewingTask.priority === 'medium' ? 'bg-blue-100 text-blue-700' :
                         'bg-slate-100 text-slate-500'
-                  }`}>{viewingTask.priority} priority</span>
+                  }`}>{isGreek ? `Προτεραιότητα: ${taskDisplayLabel(TASK_PRIORITY_LABELS_EL, viewingTask.priority, true)}` : `${viewingTask.priority} priority`}</span>
               </div>
 
               {/* Title & Description */}
               <div className="space-y-1">
-                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Task Title</span>
+                <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">{isGreek ? 'Τίτλος εργασίας' : 'Task Title'}</span>
                 <p className="font-black text-slate-900 text-base leading-tight">{viewingTask.title}</p>
               </div>
 
               {viewingTask.description && (
                 <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Description / Notes</span>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{isGreek ? 'Περιγραφή / Σημειώσεις' : 'Description / Notes'}</span>
                   <p className="text-slate-700 whitespace-pre-wrap text-xs leading-relaxed">{viewingTask.description}</p>
                 </div>
               )}
@@ -1404,12 +1559,12 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
               {/* Type & Therapy */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Action Type</span>
-                  <span className="text-xs font-black text-slate-800 uppercase">{viewingTask.actionType.replace(/_/g, ' ')}</span>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isGreek ? 'Τύπος ενέργειας' : 'Action Type'}</span>
+                  <span className="text-xs font-black text-slate-800 uppercase">{taskDisplayLabel(TASK_ACTION_TYPE_LABELS_EL, viewingTask.actionType, isGreek)}</span>
                 </div>
                 {viewingTask.therapy && (
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Therapy</span>
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isGreek ? 'Θεραπεία' : 'Therapy'}</span>
                     <span className="text-xs font-black text-slate-800">{viewingTask.therapy}</span>
                   </div>
                 )}
@@ -1418,11 +1573,11 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
               {/* Dates */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Due Date</span>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isGreek ? 'Ημερομηνία λήξης' : 'Due Date'}</span>
                   <span className={`text-xs font-bold ${isOverdue(viewingTask) ? 'text-red-600' : 'text-slate-700'}`}>{formatDate(viewingTask.dueDate)}</span>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Reminder</span>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isGreek ? 'Υπενθύμιση' : 'Reminder'}</span>
                   <span className="text-xs font-black text-slate-900">{formatDate(viewingTask.reminderDate)}</span>
                 </div>
               </div>
@@ -1430,7 +1585,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
               {/* Associated Contact */}
               {(viewingTask.customer || viewingTask.relatedLead) && (
                 <div>
-                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Associated Contact</span>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{isGreek ? 'Σχετική επαφή' : 'Associated Contact'}</span>
                   {viewingTask.customerId ? (
                     <Link
                       to={`/crm/customer/${viewingTask.customerId}`}
@@ -1440,7 +1595,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                       <Users className="h-4 w-4" />
                       {viewingTask.customer?.customer
                         ? `${viewingTask.customer.customer.firstName} ${viewingTask.customer.customer.lastName}`
-                        : 'View Customer Profile'}
+                        : (isGreek ? 'Προβολή προφίλ πελάτη' : 'View Customer Profile')}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   ) : (
@@ -1452,7 +1607,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                       <Users className="h-4 w-4" />
                       {viewingTask.relatedLead
                         ? `${viewingTask.relatedLead.firstName} ${viewingTask.relatedLead.lastName}`
-                        : 'View Lead Profile'}
+                        : (isGreek ? 'Προβολή προφίλ lead' : 'View Lead Profile')}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   )}
@@ -1464,7 +1619,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                 const sp = salespersons?.find(s => s.id === viewingTask.salespersonId);
                 return sp ? (
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Assigned To</span>
+                    <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isGreek ? 'Ανατέθηκε σε' : 'Assigned To'}</span>
                     <div className="flex items-center gap-2">
                       <div className="w-6 h-6 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-[9px] font-black text-white uppercase">
                         {sp.firstName?.charAt(0)}
@@ -1482,13 +1637,13 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                       (viewingTask.metadata as any).callOutcome === 'appointment_booked' ? 'bg-green-50 border-green-200' :
                         'bg-slate-50 border-slate-200'
                   }`}>
-                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Last Interaction Outcome</span>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isGreek ? 'Αποτέλεσμα τελευταίας επικοινωνίας' : 'Last Interaction Outcome'}</span>
                   <span className={`text-sm font-black uppercase ${(viewingTask.metadata as any).callOutcome === 'interested' ? 'text-amber-700' :
                       (viewingTask.metadata as any).callOutcome === 'not_interested' ? 'text-red-700' :
                         (viewingTask.metadata as any).callOutcome === 'appointment_booked' ? 'text-green-700' :
                           'text-slate-700'
                     }`}>
-                    {(viewingTask.metadata as any).callOutcome.replace(/_/g, ' ')}
+                    {isGreek ? outcomeLabel((viewingTask.metadata as any).callOutcome, true) : (viewingTask.metadata as any).callOutcome.replace(/_/g, ' ')}
                   </span>
                 </div>
               )}
@@ -1498,7 +1653,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
                   <span className="flex items-center gap-1.5 text-[10px] font-black text-amber-700 uppercase tracking-widest mb-2">
                     <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    Why Task Was Completed
+                    {isGreek ? 'Γιατί ολοκληρώθηκε η εργασία' : 'Why Task Was Completed'}
                   </span>
                   <p className="text-sm text-amber-900 font-medium whitespace-pre-wrap leading-relaxed">{(viewingTask.metadata as any).completionReason}</p>
                 </div>
@@ -1507,10 +1662,10 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
               {/* Recurrence */}
               {viewingTask.isRecurring && (
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Recurrence</span>
+                  <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{isGreek ? 'Επανάληψη' : 'Recurrence'}</span>
                   <span className="flex items-center gap-1.5 font-bold text-slate-700 capitalize text-xs">
                     <Repeat className="h-3.5 w-3.5 text-blue-500" />
-                    {viewingTask.recurrenceType} · Every {viewingTask.recurrenceInterval}
+                    {viewingTask.recurrenceType} · {isGreek ? 'Κάθε' : 'Every'} {viewingTask.recurrenceInterval}
                   </span>
                 </div>
               )}
@@ -1518,15 +1673,15 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
               {/* Source Task */}
               {(viewingTask.metadata as any)?.sourceTaskId && (
                 <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-3">
-                  <span className="block text-[10px] font-bold text-indigo-400 uppercase tracking-widest mb-1">Created From Task</span>
-                  <span className="text-xs font-bold text-indigo-700">Follow-up from previous interaction</span>
+                  <span className="block text-[10px] font-bold text-indigo-400 uppercase tracking-widest mb-1">{isGreek ? 'Δημιουργήθηκε από εργασία' : 'Created From Task'}</span>
+                  <span className="text-xs font-bold text-indigo-700">{isGreek ? 'Συνέχεια από προηγούμενη επικοινωνία' : 'Follow-up from previous interaction'}</span>
                 </div>
               )}
 
               {/* Created At */}
               {(viewingTask as any).createdAt && (
                 <div className="pt-2 border-t border-slate-100">
-                  <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">Created: {formatDate((viewingTask as any).createdAt)}</span>
+                  <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest">{isGreek ? 'Δημιουργήθηκε' : 'Created'}: {formatDate((viewingTask as any).createdAt)}</span>
                 </div>
               )}
             </div>
@@ -1538,11 +1693,11 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                   className="h-9 px-4 rounded-xl bg-black text-[#CBFF38] text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:bg-gray-900 transition-all"
                 >
                   <Users className="h-3.5 w-3.5" />
-                  Full Profile
+                  {isGreek ? 'Πλήρες προφίλ' : 'Full Profile'}
                 </Link>
               )}
               <Button variant="outline" onClick={() => setViewingTask(null)} className="h-9 px-6 font-bold text-xs bg-white text-slate-700 shadow-sm hover:bg-slate-50 ml-auto">
-                Close
+                {isGreek ? 'Κλείσιμο' : 'Close'}
               </Button>
             </div>
           </div>
@@ -2063,7 +2218,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                 type="button"
                 onClick={() => setShowAssignModal(false)}
                 className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center cursor-pointer border border-slate-200 shadow-sm shrink-0"
-                title="Close"
+                title={isGreek ? 'Κλείσιμο' : 'Close'}
               >
                 <X className="w-4 h-4 stroke-[2.5]" />
               </button>
@@ -2115,7 +2270,7 @@ export const Tasks: React.FC<TasksPageProps> = ({ onViewTask }) => {
                 type="button"
                 onClick={() => setShowEmailModal(false)}
                 className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center cursor-pointer border border-slate-200 shadow-sm shrink-0"
-                title="Close"
+                title={isGreek ? 'Κλείσιμο' : 'Close'}
               >
                 <X className="w-5 h-5 stroke-[2.5]" />
               </button>

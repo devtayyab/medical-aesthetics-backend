@@ -880,6 +880,11 @@ export class NotificationsService implements OnModuleInit, OnApplicationBootstra
       } else if (
         LEGACY_DEFAULT_SUBJECTS.has(existing.subject) ||
         LEGACY_DEFAULT_CONTENTS.has(existing.content) ||
+        // The in-app text of a booking that still WAITS for confirmation said "Το ραντεβού σας
+        // κλείστηκε": replaced once by "Λάβαμε το αίτημά σας ..." (later edits are kept).
+        (data.trigger === NotificationTrigger.APPOINTMENT_BOOKED &&
+          data.type === NotificationType.PUSH &&
+          /κλείστηκε/i.test(`${existing.subject || ''} ${existing.content || ''}`)) ||
         (String(data.trigger).startsWith('APPOINTMENT_REMINDER') &&
           (LEGACY_REMINDER_TEXT.test(existing.subject || '') || LEGACY_REMINDER_TEXT.test(existing.content || '')))
       ) {

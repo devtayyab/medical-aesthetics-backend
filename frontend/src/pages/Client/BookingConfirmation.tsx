@@ -94,7 +94,8 @@ const BookingConfirmation: React.FC = () => {
  if (location.state?.appointment) {
  setAppointment(location.state.appointment);
  } else {
- navigate('/search');
+ // Opened without a booking (refresh, back button): her appointments, not an empty search.
+ navigate('/appointments', { replace: true });
  }
  setIsLoading(false);
  }, [location.state, navigate]);

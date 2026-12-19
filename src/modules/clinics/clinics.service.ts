@@ -151,6 +151,26 @@ export class ClinicsService {
     const sqlTranslate = (field: string) => 
       `TRANSLATE(LOWER(${field}), 'άέήίόύώϊϋΐΰς', 'αεηιουωιυιυσ')`;
 
+    // Category filter. A category ID (home page tiles) matches that category and its
+    // subcategories exactly; a name keeps the older "contains" match on the category names.
+    const categoryId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(params.category || '').trim())
+      ? String(params.category).trim()
+      : null;
+    const applyCategoryFilter = (qb: any) => {
+      if (!params.category) return;
+      if (categoryId) {
+        qb.andWhere('(treatment.categoryId = :categoryId OR categoryRef.parentId = :categoryId)', { categoryId });
+        return;
+      }
+      const normalizedCategory = normalizeGreek(params.category);
+      const categoryParam = `%${normalizedCategory}%`;
+      const categoryParamDash = `%${normalizedCategory.replace(/\s+/g, '-')}%`;
+      qb.andWhere(
+        `(${sqlTranslate('treatment.category')} ILIKE :categoryParam OR ${sqlTranslate('categoryRef.name')} ILIKE :categoryParam OR ${sqlTranslate('categoryParent.name')} ILIKE :categoryParam OR REPLACE(${sqlTranslate('treatment.category')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryRef.name')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryParent.name')}, ' ', '-') ILIKE :categoryParamDash)`,
+        { categoryParam, categoryParamDash },
+      );
+    };
+
     if (params.search) {
       const normalizedSearch = normalizeGreek(params.search);
       const searchTerm = `%${normalizedSearch}%`;
@@ -161,15 +181,7 @@ export class ClinicsService {
       );
     }
 
-    if (params.category) {
-      const normalizedCategory = normalizeGreek(params.category);
-      const categoryParam = `%${normalizedCategory}%`;
-      const categoryParamDash = `%${normalizedCategory.replace(/\s+/g, '-')}%`;
-      clinicQb.andWhere(
-        `(${sqlTranslate('treatment.category')} ILIKE :categoryParam OR ${sqlTranslate('categoryRef.name')} ILIKE :categoryParam OR ${sqlTranslate('categoryParent.name')} ILIKE :categoryParam OR REPLACE(${sqlTranslate('treatment.category')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryRef.name')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryParent.name')}, ' ', '-') ILIKE :categoryParamDash)`,
-        { categoryParam, categoryParamDash }
-      );
-    }
+    applyCategoryFilter(clinicQb);
 
     // --- Availability Filtering (Rule 2) ---
     if (params.search_date) {
@@ -226,15 +238,7 @@ export class ClinicsService {
       );
     }
 
-    if (params.category) {
-      const normalizedCategory = normalizeGreek(params.category);
-      const categoryParam = `%${normalizedCategory}%`;
-      const categoryParamDash = `%${normalizedCategory.replace(/\s+/g, '-')}%`;
-      serviceQb.andWhere(
-        `(${sqlTranslate('treatment.category')} ILIKE :categoryParam OR ${sqlTranslate('categoryRef.name')} ILIKE :categoryParam OR ${sqlTranslate('categoryParent.name')} ILIKE :categoryParam OR REPLACE(${sqlTranslate('treatment.category')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryRef.name')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryParent.name')}, ' ', '-') ILIKE :categoryParamDash)`,
-        { categoryParam, categoryParamDash }
-      );
-    }
+    applyCategoryFilter(serviceQb);
 
     if (params.location) {
       serviceQb.andWhere(
@@ -410,15 +414,7 @@ export class ClinicsService {
           );
         }
 
-        if (params.category) {
-          const normalizedCategory = normalizeGreek(params.category);
-          const categoryParam = `%${normalizedCategory}%`;
-          const categoryParamDash = `%${normalizedCategory.replace(/\s+/g, '-')}%`;
-          masterTreatmentQb.andWhere(
-            `(${sqlTranslate('treatment.category')} ILIKE :categoryParam OR ${sqlTranslate('categoryRef.name')} ILIKE :categoryParam OR ${sqlTranslate('categoryParent.name')} ILIKE :categoryParam OR REPLACE(${sqlTranslate('treatment.category')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryRef.name')}, ' ', '-') ILIKE :categoryParamDash OR REPLACE(${sqlTranslate('categoryParent.name')}, ' ', '-') ILIKE :categoryParamDash)`,
-            { categoryParam, categoryParamDash }
-          );
-        }
+        applyCategoryFilter(masterTreatmentQb);
 
         const masterTreatments = await masterTreatmentQb
           .orderBy('treatment.sortOrder', 'ASC')

@@ -49,9 +49,9 @@ const clinicLinks: SidebarItem[] = [
 
 const crmLinks: SidebarItem[] = [
   { path: "/messages", label: "Messages", labelGr: "Μηνύματα", icon: <MessageSquare className="w-5 h-5" />, group: "CRM" },
-  { path: "/crm/tasks", label: "Tasks", labelGr: "Tasks", icon: <ListChecks className="w-5 h-5" />, group: "CRM" },
+  { path: "/crm/tasks", label: "Tasks", labelGr: "Εργασίες", icon: <ListChecks className="w-5 h-5" />, group: "CRM" },
   { path: "/crm/leads", label: "Leads", labelGr: "Leads", icon: <Repeat className="w-5 h-5" />, group: "CRM" },
-  { path: "/crm/lost-leads", label: "Lost Leads", labelGr: "Lost Leads", icon: <UserX className="w-5 h-5" />, group: "CRM" },
+  { path: "/crm/lost-leads", label: "Lost Leads", labelGr: "Χαμένα leads", icon: <UserX className="w-5 h-5" />, group: "CRM" },
   { path: "/crm/customers", label: "Customers", labelGr: "Πελάτες", icon: <Users className="w-5 h-5" />, group: "CRM" },
   { path: "/crm/calendar", label: "Sales Calendar", labelGr: "Ημερολόγιο Πωλήσεων", icon: <Calendar className="w-5 h-5" />, group: "Operations" },
   { path: "/crm/repeat-management", label: "Repeat Management", labelGr: "Διαχείριση επαναληπτικών επαφών", icon: <Repeat className="w-5 h-5" />, group: "Operations" },
@@ -66,9 +66,9 @@ const crmLinks: SidebarItem[] = [
 const managerLinks: SidebarItem[] = [
   { path: "/admin/manager-dashboard", label: "Overview", labelGr: "Επισκόπηση", icon: <LayoutDashboard className="w-5 h-5" />, group: "Main" },
   { path: "/messages", label: "Messages", labelGr: "Μηνύματα", icon: <MessageSquare className="w-5 h-5" />, group: "Sales" },
-  { path: "/crm/tasks", label: "Tasks", labelGr: "Tasks", icon: <ListChecks className="w-5 h-5" />, group: "Sales" },
+  { path: "/crm/tasks", label: "Tasks", labelGr: "Εργασίες", icon: <ListChecks className="w-5 h-5" />, group: "Sales" },
   { path: "/crm/leads", label: "Leads", labelGr: "Leads", icon: <Repeat className="w-5 h-5" />, group: "Sales" },
-  { path: "/crm/lost-leads", label: "Lost Leads", labelGr: "Lost Leads", icon: <UserX className="w-5 h-5" />, group: "Sales" },
+  { path: "/crm/lost-leads", label: "Lost Leads", labelGr: "Χαμένα leads", icon: <UserX className="w-5 h-5" />, group: "Sales" },
   { path: "/crm/customers", label: "Customers", labelGr: "Πελάτες", icon: <Users className="w-5 h-5" />, group: "Sales" },
   { path: "/crm/communication", label: "Communication Flow", labelGr: "Ιστορικό Επικοινωνίας", icon: <Phone className="w-5 h-5" />, group: "Sales" },
 
@@ -120,7 +120,7 @@ const getAdminLinks = (role: string): SidebarItem[] => {
  { path:"/admin/treatments", label:"Therapy Catalog", icon: <ListChecks className="w-5 h-5" />, group:"Approvals" },
  { path:"/admin/payments", label:"Payments & Turnover", icon: <DollarSign className="w-5 h-5" />, group:"Finance" },
  { path:"/admin/gift-cards", label:"Gift Cards", icon: <Tag className="w-5 h-5" />, group:"Finance" },
- { path:"/crm/analytics", label:"Sales Analytics", icon: <BarChart2 className="w-5 h-5" />, group:"Intelligence" },
+ { path:"/crm/analytics", label:"Sales Analytics", labelGr:"Ανάλυση Πωλήσεων", icon: <BarChart2 className="w-5 h-5" />, group:"Intelligence" },
  { path:"/admin/clinic-analytics", label:"Clinic Analytics", icon: <Building2 className="w-5 h-5" />, group:"Intelligence" },
  { path:"/admin/broadcast", label:"Broadcast", icon: <Bell className="w-5 h-5" />, group:"Communication" },
  { path:"/admin/contact-messages", label:"Contact Messages", icon: <MessageSquare className="w-5 h-5" />, group:"Communication" },

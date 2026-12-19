@@ -27,6 +27,18 @@ const hasCoords = (c: Clinic) => {
   return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 };
 
+/**
+ * The clinics the map opens on. Every clinic keeps its pin, but when some are in Attica the
+ * view is fitted to those only: fitting to Athens + Thessaloniki + Cyprus together centres the
+ * map over the sea / Turkey, far from where almost all customers are.
+ */
+const clinicsToOpenOn = (located: Clinic[]): Clinic[] => {
+  const nearAthens = located.filter(
+    (c) => Math.abs(Number(c.latitude) - ATHENS_CENTER[0]) <= 0.6 && Math.abs(Number(c.longitude) - ATHENS_CENTER[1]) <= 0.75,
+  );
+  return nearAthens.length > 0 ? nearAthens : located;
+};
+
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
 
@@ -160,13 +172,14 @@ export const ClinicMap: React.FC<ClinicMapProps> = ({
         });
       });
       googleMarkersRef.current.push(marker);
-      bounds.extend(position);
     });
+    const focus = clinicsToOpenOn(located);
+    focus.forEach((clinic) => bounds.extend({ lat: Number(clinic.latitude), lng: Number(clinic.longitude) }));
 
     const fit = () => {
-      if (located.length > 1) {
+      if (focus.length > 1) {
         map.fitBounds(bounds, 48);
-      } else if (located.length === 1) {
+      } else if (focus.length === 1) {
         map.setCenter(bounds.getCenter());
         map.setZoom(14);
       } else {
@@ -208,12 +221,13 @@ export const ClinicMap: React.FC<ClinicMapProps> = ({
 
     const located = clinics.filter(hasCoords);
     const pinIcon = createClinicPinIcon();
-    const latLngs: L.LatLngExpression[] = [];
+    const latLngs: L.LatLngExpression[] = clinicsToOpenOn(located).map(
+      (c) => [Number(c.latitude), Number(c.longitude)] as L.LatLngExpression,
+    );
 
     located.forEach((clinic) => {
       const lat = Number(clinic.latitude);
       const lng = Number(clinic.longitude);
-      latLngs.push([lat, lng]);
 
       const btnId = `leaflet-map-btn-${clinic.id}`;
       const marker = L.marker([lat, lng], { icon: pinIcon, title: clinic.name || '' }).addTo(map);

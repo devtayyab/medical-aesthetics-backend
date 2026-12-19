@@ -97,14 +97,19 @@ export const CheckoutPage: React.FC = () => {
  const discountAmount = appliedGiftCard ? Math.min(totalAmount, appliedGiftCard.balance) : 0;
  const payableAmount = totalAmount - discountAmount;
 
+ // Set once the booking is saved: the wizard state is cleared on purpose then, and that must
+ // not be mistaken for "state lost" (which used to send her to an empty search page).
+ const bookingDoneRef = React.useRef(false);
+
  useEffect(() => {
+ if (bookingDoneRef.current) return;
  // Redirect if state is missing (e.g. on refresh)
  if (!selectedClinic || !selectedServices.length || !selectedDate || !selectedTimeSlot) {
  console.warn('Booking state missing, redirecting to search');
  // Allow a small delay for state to potentially hydrate if needed, 
  // but usually this means we lost the wizard state.
  const timer = setTimeout(() => {
- if (!selectedClinic) navigate('/search');
+ if (!selectedClinic && !bookingDoneRef.current) navigate('/search');
  }, 100);
  return () => clearTimeout(timer);
  }
@@ -163,6 +168,7 @@ export const CheckoutPage: React.FC = () => {
  if (result.meta.requestStatus === 'fulfilled') {
  const payload = { ...(result.payload as any) };
 
+ bookingDoneRef.current = true;
  if (payload.redirectUrl) {
  window.location.href = payload.redirectUrl;
  return;
@@ -173,8 +179,8 @@ export const CheckoutPage: React.FC = () => {
  payload.clinic = payload.clinic || selectedClinic;
  payload.startTimeDisplay = selectedTimeSlot.startTimeDisplay;
 
+ navigate('/booking-confirmation', { state: { appointment: payload }, replace: true });
  dispatch(clearBooking());
- navigate('/booking-confirmation', { state: { appointment: payload } });
  } else {
  let errorMsg = (result.payload as any) || (isGreek ? 'Η κράτηση δεν ολοκληρώθηκε. Δοκιμάστε ξανά.' : 'Failed to create appointment. Please try again.');
  if (typeof errorMsg === 'string' && errorMsg.includes('Client not found')) {

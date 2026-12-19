@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { useDispatch, useSelector } from 'react-redux';
@@ -119,8 +120,8 @@ export const CRM: React.FC = () => {
  <X className="w-5 h-5 text-gray-500" />
  </Button>
  <div>
- <h1 className="text-xl font-bold text-gray-900 leading-none">Customer Profile</h1>
- <p className="text-xs text-gray-400 mt-1 uppercase font-black tracking-widest">Selected Record</p>
+ <h1 className="text-xl font-bold text-gray-900 leading-none">{isGreek ? 'Προφίλ πελάτη' : 'Customer Profile'}</h1>
+ <p className="text-xs text-gray-400 mt-1 uppercase font-black tracking-widest">{isGreek ? 'Επιλεγμένη εγγραφή' : 'Selected Record'}</p>
  </div>
  </div>
  <OneCustomerDetail SelectedCustomer={selectedCustomer} />
@@ -142,7 +143,7 @@ export const CRM: React.FC = () => {
  <Users className="text-white w-8 h-8" />
  </div>
  <div>
- <h1 className="text-3xl font-black text-slate-900 tracking-tight">{isGreek ? 'CRM Dashboard' : 'CRM Console'}</h1>
+ <h1 className="text-3xl font-black text-slate-900 tracking-tight">{isGreek ? 'Πίνακας CRM' : 'CRM Console'}</h1>
  <p className="text-slate-500 font-bold text-sm mt-1 uppercase tracking-widest flex items-center gap-2">
  <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
  {isGreek ? 'Διαχείριση Πωλήσεων' : 'Sales Management'}
@@ -169,7 +170,7 @@ export const CRM: React.FC = () => {
  >
  <div className="flex items-center gap-3">
  <div className="p-2 bg-blue-50 rounded-lg group-hover:scale-110 transition-transform"><Plus className="h-4 w-4 text-blue-600" /></div>
- <span className="text-sm font-bold text-gray-700">Add New Lead</span>
+ <span className="text-sm font-bold text-gray-700">{isGreek ? 'Προσθήκη νέου lead' : 'Add New Lead'}</span>
  </div>
  <ArrowUpRight className="h-3.5 w-3.5 text-gray-300 transition-all" />
  </button>
@@ -179,7 +180,7 @@ export const CRM: React.FC = () => {
  >
  <div className="flex items-center gap-3">
  <div className="p-2 bg-purple-50 rounded-lg group-hover:scale-110 transition-transform"><FileText className="h-4 w-4 text-purple-600" /></div>
- <span className="text-sm font-bold text-gray-700">View Tasks</span>
+ <span className="text-sm font-bold text-gray-700">{isGreek ? 'Προβολή εργασιών' : 'View Tasks'}</span>
  </div>
  <ArrowUpRight className="h-3.5 w-3.5 text-gray-300 transition-all" />
  </button>
@@ -190,7 +191,7 @@ export const CRM: React.FC = () => {
  >
  <div className="flex items-center gap-3">
  <div className="p-2 bg-orange-50 rounded-lg group-hover:scale-110 transition-transform"><Calendar className="h-4 w-4 text-orange-600" /></div>
- <span className="text-sm font-bold text-gray-700">Meeting / Calendar</span>
+ <span className="text-sm font-bold text-gray-700">{isGreek ? 'Συνάντηση / Ημερολόγιο' : 'Meeting / Calendar'}</span>
  </div>
  <ArrowUpRight className="h-3.5 w-3.5 text-gray-300 transition-all" />
  </button>
@@ -200,7 +201,7 @@ export const CRM: React.FC = () => {
  >
  <div className="flex items-center gap-3">
  <div className="p-2 bg-rose-50 rounded-lg group-hover:scale-110 transition-transform"><Calendar className="h-4 w-4 text-rose-600" /></div>
- <span className="text-sm font-bold text-gray-700">Quick Booking</span>
+ <span className="text-sm font-bold text-gray-700">{isGreek ? 'Γρήγορη κράτηση' : 'Quick Booking'}</span>
  </div>
  <ArrowUpRight className="h-3.5 w-3.5 text-gray-300 transition-all" />
  </button>
@@ -219,16 +220,18 @@ export const CRM: React.FC = () => {
  className='w-full'
  >
  <Card className="border-none shadow-sm p-1 bg-slate-100/80 rounded-lg mb-8">
- <TabsList className="grid grid-cols-2 lg:grid-cols-8 bg-transparent h-auto gap-1">
+ <TabsList className="grid grid-cols-2 lg:grid-cols-9 bg-transparent h-auto gap-1">
  <TabsTrigger value="messages" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">{isGreek ? 'Μηνύματα' : 'Messages'}</TabsTrigger>
- <TabsTrigger value="tasks" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">Tasks</TabsTrigger>
+ <TabsTrigger value="tasks" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">{isGreek ? 'Εργασίες' : 'Tasks'}</TabsTrigger>
+ {/* Not a tab: opens the appointment calendar page */}
+ <Link to="/crm/calendar" className="rounded-md py-2 font-bold text-xs text-center text-slate-600 hover:bg-white hover:text-blue-600 hover:shadow-sm transition-all">{isGreek ? 'Ημερολόγιο' : 'Calendar'}</Link>
  <TabsTrigger value="leads" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">Leads</TabsTrigger>
- <TabsTrigger value="lost-leads" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-red-600 data-[state=active]:shadow-sm transition-all">Lost Leads</TabsTrigger>
+ <TabsTrigger value="lost-leads" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-red-600 data-[state=active]:shadow-sm transition-all">{isGreek ? 'Χαμένα leads' : 'Lost Leads'}</TabsTrigger>
  <TabsTrigger value="customers" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">{isGreek ? 'Πελάτες' : 'Customers'}</TabsTrigger>
- <TabsTrigger value="tracker" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">My Tracker</TabsTrigger>
+ <TabsTrigger value="tracker" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">{isGreek ? 'Η παρακολούθησή μου' : 'My Tracker'}</TabsTrigger>
  <TabsTrigger value="dashboard" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">{isGreek ? 'Στατιστικά' : 'Statistics'}</TabsTrigger>
  {user?.role !== 'salesperson' && (
- <TabsTrigger value="calls" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">Calls</TabsTrigger>
+ <TabsTrigger value="calls" className="rounded-md py-2 font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all">{isGreek ? 'Κλήσεις' : 'Calls'}</TabsTrigger>
  )}
  </TabsList>
  </Card>

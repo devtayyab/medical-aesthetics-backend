@@ -216,6 +216,25 @@ export class UsersService {
     } as any);
   }
 
+  /** Hash for a password that is stored later (see storePasswordHash). */
+  async hashNewPassword(newPassword: string): Promise<string> {
+    assertPasswordPolicy(newPassword);
+    return bcrypt.hash(newPassword, 12);
+  }
+
+  /** Stores a password hashed earlier by hashNewPassword; same side effects as setPassword. */
+  async storePasswordHash(id: string, passwordHash: string): Promise<void> {
+    if (!/^\$2[aby]\$\d{2}\$/.test(passwordHash || '')) return;
+    await this.usersRepository.update(id, {
+      accountSetupPending: false,
+      isEmailVerified: true,
+      passwordHash,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      refreshToken: null,
+    } as any);
+  }
+
   async updateRefreshToken(id: string, refreshToken: string): Promise<void> {
     await this.usersRepository.update(id, { refreshToken });
   }

@@ -60,6 +60,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
   const { analytics, isLoading, salespersons, lastUpdated } = useSelector((state: RootState) => state.crm);
   const { user } = useSelector((state: RootState) => state.auth);
  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   const [salespersonId, setSalespersonId] = useState<string>(initialSalespersonId || 'all');
   const [activePreset, setActivePreset] = useState<'30d' | 'thisMonth' | 'lastMonth' | 'ytd' | 'custom'>('30d');
   const [dateRange, setDateRange] = useState({
@@ -104,32 +105,32 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
       return {
         ...d,
         cumulative,
-        displayDate: new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        displayDate: new Date(d.date).toLocaleDateString(isGreek ? 'el-GR' : 'en-US', { month: 'short', day: 'numeric' }),
       };
     });
-  }, [analytics?.turnoverTimeSeries]);
+  }, [analytics?.turnoverTimeSeries, isGreek]);
 
   const appointmentDonutData = useMemo(() => {
     if (!analytics?.appointmentStats) return [];
     const stats = analytics.appointmentStats;
     const bookedPending = Math.max(0, (stats.total || 0) - (stats.completed || 0) - (stats.cancelled || 0) - (stats.noShow || 0));
     return [
-      { name: 'Completed', value: stats.completed || 0, color: '#10b981' },
-      { name: 'Booked / Pending', value: bookedPending, color: '#3b82f6' },
-      { name: 'Cancelled', value: stats.cancelled || 0, color: '#ef4444' },
-      { name: 'No-Show', value: stats.noShow || 0, color: '#f59e0b' },
+      { name: t('Ολοκληρωμένα', 'Completed'), value: stats.completed || 0, color: '#10b981' },
+      { name: t('Κλεισμένα / Σε αναμονή', 'Booked / Pending'), value: bookedPending, color: '#3b82f6' },
+      { name: t('Ακυρωμένα', 'Cancelled'), value: stats.cancelled || 0, color: '#ef4444' },
+      { name: t('Μη προσέλευση', 'No-Show'), value: stats.noShow || 0, color: '#f59e0b' },
     ].filter(d => d.value > 0);
-  }, [analytics?.appointmentStats]);
+  }, [analytics?.appointmentStats, isGreek]);
 
   const appointmentReturnData = useMemo(() => {
     if (!analytics?.appointmentStats) return [];
     const stats = analytics.appointmentStats;
     const isNew = Math.max(0, (stats.total || 0) - (stats.returned || 0));
     return [
-      { name: 'New Clients', value: isNew, color: '#8b5cf6' },
-      { name: 'Repeat Patients', value: stats.returned || 0, color: '#06b6d4' },
+      { name: t('Νέοι πελάτες', 'New Clients'), value: isNew, color: '#8b5cf6' },
+      { name: t('Επαναλαμβανόμενοι πελάτες', 'Repeat Patients'), value: stats.returned || 0, color: '#06b6d4' },
     ].filter(d => d.value > 0);
-  }, [analytics?.appointmentStats]);
+  }, [analytics?.appointmentStats, isGreek]);
 
   useEffect(() => {
     if (user?.role === 'salesperson' && user?.id) {
@@ -177,11 +178,11 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">{isGreek ? 'CRM & Αναλυτικά πωλήσεων' : 'CRM & Sales Analytics'}</h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold ring-1 ring-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Feed
+                {t('Ζωντανή ροή', 'Live Feed')}
               </span>
             </div>
             <p className="text-sm text-gray-400 font-medium mt-0.5">
-              Sales pipeline, conversion throughput &amp; agent velocity metrics
+              {t('Ροή πωλήσεων, ρυθμός μετατροπών και δείκτες απόδοσης πωλητών', 'Sales pipeline, conversion throughput & agent velocity metrics')}
             </p>
           </div>
         </div>
@@ -190,7 +191,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
         <div className="flex items-center gap-3">
           {lastUpdated && (
             <div className="text-right hidden sm:block">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Last Synced</p>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{t('Τελευταίος συγχρονισμός', 'Last Synced')}</p>
               <p className="text-xs font-mono font-semibold text-gray-700">
                 {new Date(lastUpdated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
               </p>
@@ -202,7 +203,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
             className="h-10 px-4 inline-flex items-center justify-center gap-2 bg-[#0B1120] text-white hover:bg-black font-bold text-xs rounded-xl shadow-sm active:scale-95 transition-all disabled:opacity-50"
           >
             <RefreshCw size={13} className={isLoading ? 'animate-spin' : ''} />
-            <span>Sync Data</span>
+            <span>{t('Συγχρονισμός δεδομένων', 'Sync Data')}</span>
           </button>
         </div>
 
@@ -215,7 +216,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
         {user?.role !== 'salesperson' ? (
           <div className="flex-1 min-w-[240px]">
             <label className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400 mb-1.5 block">
-              Filter by Agent
+              {t('Φίλτρο ανά πωλητή', 'Filter by Agent')}
             </label>
             <div className="relative">
               <select
@@ -223,7 +224,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                 onChange={(e) => setSalespersonId(e.target.value)}
                 className="w-full appearance-none bg-gray-50 pl-4 pr-10 py-2.5 rounded-xl text-xs font-bold text-gray-800 border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#CBFF38] focus:border-transparent transition-all cursor-pointer"
               >
-                <option value="all">All Salespeople &amp; Agents (Combined)</option>
+                <option value="all">{t('Όλοι οι πωλητές (συνολικά)', 'All Salespeople & Agents (Combined)')}</option>
                 {(salespersons || [])
                   .filter((s: any) => ['salesperson', 'SUPER_ADMIN', 'manager', 'admin'].includes(s.role))
                   .map((s: any) => (
@@ -241,7 +242,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
           <div className="flex items-center gap-2.5 bg-blue-50/70 px-4 py-3 rounded-xl border border-blue-100 text-blue-900">
             <User size={16} className="text-blue-600" />
             <span className="text-xs font-bold">
-              Active Agent View: {user?.firstName} {user?.lastName}
+              {t('Προβολή πωλητή', 'Active Agent View')}: {user?.firstName} {user?.lastName}
             </span>
           </div>
         )}
@@ -257,7 +258,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                 activePreset === '30d' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
               }`}
             >
-              Last 30D
+              {t('Τελ. 30 ημέρες', 'Last 30D')}
             </button>
             <button
               onClick={() => handlePreset('thisMonth')}
@@ -297,7 +298,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               }}
               className="bg-transparent text-xs font-semibold text-gray-700 focus:outline-none cursor-pointer w-28"
             />
-            <span className="text-[10px] text-gray-300 font-bold">TO</span>
+            <span className="text-[10px] text-gray-300 font-bold">{t('ΕΩΣ', 'TO')}</span>
             <input
               type="date"
               value={dateRange.endDate}
@@ -319,11 +320,11 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
               <Euro size={14} className="text-emerald-600" />
-              Revenue &amp; Period Target Pacing
+              {t('Έσοδα & πορεία στόχου περιόδου', 'Revenue & Period Target Pacing')}
             </h2>
             {activeSalespersonObj && (
               <span className="text-[11px] font-bold text-gray-400">
-                Target configured: {activeSalespersonObj.monthlyTarget ? `€${activeSalespersonObj.monthlyTarget.toLocaleString()}/mo` : 'No Target Set'}
+                {t('Ορισμένος στόχος', 'Target configured')}: {activeSalespersonObj.monthlyTarget ? `€${activeSalespersonObj.monthlyTarget.toLocaleString()}${t('/μήνα', '/mo')}` : t('Δεν έχει οριστεί στόχος', 'No Target Set')}
               </span>
             )}
           </div>
@@ -340,21 +341,21 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                    Gross Turnover
+                    {t('Μικτός τζίρος', 'Gross Turnover')}
                   </span>
                   <div className="p-1.5 rounded-lg bg-white/10 text-[#CBFF38]">
                     <TrendingUp size={14} />
                   </div>
                 </div>
                 <h3 className="text-2xl sm:text-3xl font-black tracking-tight text-white mt-1.5">
-                  €{(analytics?.turnoverStats?.achieved || 0).toLocaleString()}
+                  €{(analytics?.turnoverStats?.periodRevenue ?? analytics?.turnoverStats?.achieved ?? 0).toLocaleString()}
                 </h3>
               </div>
 
               <div className="pt-3 mt-2 border-t border-white/10 flex items-center justify-between text-xs">
-                <span className="text-slate-400 text-[11px]">Achieved in selected period</span>
+                <span className="text-slate-400 text-[11px]">{t('Επιτεύχθηκε στην επιλεγμένη περίοδο', 'Achieved in selected period')}</span>
                 <span className="text-[#CBFF38] font-bold text-[10px] uppercase tracking-wider">
-                  Verified
+                  {t('Επαληθευμένο', 'Verified')}
                 </span>
               </div>
             </div>
@@ -364,7 +365,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
-                    Period Target
+                    {t('Στόχος περιόδου', 'Period Target')}
                   </span>
                   <div className="p-1.5 rounded-lg bg-slate-50 text-gray-600">
                     <Target size={14} />
@@ -378,7 +379,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                   ) : (
                     <div className="flex items-center gap-1.5 text-amber-600 mt-1">
                       <AlertCircle size={18} />
-                      <span className="text-lg font-bold">Not Configured</span>
+                      <span className="text-lg font-bold">{t('Δεν έχει οριστεί', 'Not Configured')}</span>
                     </div>
                   )}
                 </div>
@@ -386,7 +387,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
 
               <div className="pt-3 mt-2 border-t border-gray-50 flex items-center justify-between text-xs">
                 <span className="text-gray-400 text-[11px]">
-                  {analytics?.turnoverStats?.targetIsSet ? 'Sales Goal for timeframe' : 'Set target in User Management'}
+                  {analytics?.turnoverStats?.targetIsSet ? t('Στόχος πωλήσεων περιόδου', 'Sales Goal for timeframe') : t('Ορίστε στόχο στη Διαχείριση χρηστών', 'Set target in User Management')}
                 </span>
               </div>
             </div>
@@ -396,7 +397,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
-                    Target Progress
+                    {t('Πρόοδος στόχου', 'Target Progress')}
                   </span>
                   <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
                     <Percent size={14} />
@@ -407,7 +408,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                     {analytics?.turnoverStats?.targetIsSet ? formatPercent(analytics?.turnoverStats?.progress) : '—'}
                   </h3>
                   {analytics?.turnoverStats?.targetIsSet && (
-                    <span className="text-xs text-gray-400 font-semibold">of Goal</span>
+                    <span className="text-xs text-gray-400 font-semibold">{t('του στόχου', 'of Goal')}</span>
                   )}
                 </div>
               </div>
@@ -427,7 +428,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">
-                    Pacing vs Timeline
+                    {t('Ρυθμός έναντι χρονοδιαγράμματος', 'Pacing vs Timeline')}
                   </span>
                   <div className={`p-1.5 rounded-lg ${
                     analytics?.turnoverStats?.pacingStatus === 'Ahead' ? 'bg-emerald-50 text-emerald-600' :
@@ -443,7 +444,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                       <span className={`text-xl sm:text-2xl font-black tracking-tight ${
                         analytics.turnoverStats.pacingStatus === 'Ahead' ? 'text-emerald-600' : 'text-red-600'
                       }`}>
-                        {analytics.turnoverStats.pacingStatus}
+                        {isGreek ? (analytics.turnoverStats.pacingStatus === 'Ahead' ? 'Μπροστά' : analytics.turnoverStats.pacingStatus === 'Behind' ? 'Πίσω' : analytics.turnoverStats.pacingStatus) : analytics.turnoverStats.pacingStatus}
                       </span>
                       <span className={`text-xs font-extrabold px-2 py-0.5 rounded-md ${
                         analytics.turnoverStats.pacingStatus === 'Ahead' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
@@ -459,8 +460,8 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
 
               <div className="pt-3 mt-2 border-t border-gray-50 text-[11px] text-gray-400 font-medium">
                 {analytics?.turnoverStats?.targetIsSet
-                  ? `Expected today: ${formatPercent(analytics?.turnoverStats?.expectedProgress)}`
-                  : 'Requires target value'}
+                  ? `${t('Αναμενόμενο σήμερα', 'Expected today')}: ${formatPercent(analytics?.turnoverStats?.expectedProgress)}`
+                  : t('Απαιτείται τιμή στόχου', 'Requires target value')}
               </div>
             </div>
 
@@ -472,7 +473,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
       <div className="space-y-3">
         <h2 className="text-xs font-extrabold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
           <Calendar size={14} className="text-blue-600" />
-          Appointments Throughput &amp; Funnel
+          {t('Ροή & διοχέτευση ραντεβού', 'Appointments Throughput & Funnel')}
         </h2>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -480,61 +481,61 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
           {/* 1. Booked */}
           <div className="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-gray-100 hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">Total Booked</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">{t('Σύνολο κρατήσεων', 'Total Booked')}</span>
               <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
                 <Calendar size={14} />
               </div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-gray-900">{analytics?.appointmentStats?.total || 0}</p>
-            <p className="text-[10px] text-gray-400 mt-1 font-medium">Created in period</p>
+            <p className="text-[10px] text-gray-400 mt-1 font-medium">{t('Δημιουργήθηκαν στην περίοδο', 'Created in period')}</p>
           </div>
 
           {/* 2. Completed */}
           <div className="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-gray-100 hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">Completed</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">{t('Ολοκληρωμένα', 'Completed')}</span>
               <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
                 <CheckCircle2 size={14} />
               </div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-emerald-600">{analytics?.appointmentStats?.completed || 0}</p>
-            <p className="text-[10px] text-emerald-700 mt-1 font-semibold">Done appointments</p>
+            <p className="text-[10px] text-emerald-700 mt-1 font-semibold">{t('Ολοκληρωμένα ραντεβού', 'Done appointments')}</p>
           </div>
 
           {/* 3. Cancelled */}
           <div className="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-gray-100 hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-500">Cancelled</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-500">{t('Ακυρωμένα', 'Cancelled')}</span>
               <div className="p-1.5 rounded-lg bg-red-50 text-red-500">
                 <XCircle size={14} />
               </div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-red-600">{analytics?.appointmentStats?.cancelled || 0}</p>
-            <p className="text-[10px] text-red-500 mt-1 font-medium">Cancelled in period</p>
+            <p className="text-[10px] text-red-500 mt-1 font-medium">{t('Ακυρώθηκαν στην περίοδο', 'Cancelled in period')}</p>
           </div>
 
           {/* 4. No-Show */}
           <div className="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-gray-100 hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-500">No-Show</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-500">{t('Μη προσέλευση', 'No-Show')}</span>
               <div className="p-1.5 rounded-lg bg-amber-50 text-amber-500">
                 <AlertCircle size={14} />
               </div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-amber-600">{analytics?.appointmentStats?.noShow || 0}</p>
-            <p className="text-[10px] text-amber-600 mt-1 font-medium">Missed attendance</p>
+            <p className="text-[10px] text-amber-600 mt-1 font-medium">{t('Ο πελάτης δεν προσήλθε', 'Missed attendance')}</p>
           </div>
 
           {/* 5. Repeat Patients */}
           <div className="bg-white rounded-2xl p-4 shadow-sm ring-1 ring-gray-100 hover:shadow-md transition-all col-span-2 sm:col-span-1">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-cyan-600">Repeat Patients</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-cyan-600">{t('Επαναλαμβανόμενοι πελάτες', 'Repeat Patients')}</span>
               <div className="p-1.5 rounded-lg bg-cyan-50 text-cyan-600">
                 <RefreshCw size={14} />
               </div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-cyan-600">{analytics?.appointmentStats?.returned || 0}</p>
-            <p className="text-[10px] text-cyan-700 mt-1 font-semibold">Returning clients</p>
+            <p className="text-[10px] text-cyan-700 mt-1 font-semibold">{t('Πελάτες που επέστρεψαν', 'Returning clients')}</p>
           </div>
 
         </div>
@@ -547,45 +548,45 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
       <div className="space-y-3">
         <h2 className="text-xs font-extrabold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
           <Activity size={14} className="text-violet-600" />
-          Lead Velocity &amp; Action Performance
+          {t('Ρυθμός leads & απόδοση ενεργειών', 'Lead Velocity & Action Performance')}
         </h2>
 
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           
           <div className="bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">Total Leads</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">{t('Σύνολο leads', 'Total Leads')}</span>
               <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600"><Users size={14} /></div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-gray-900">{analytics?.totalLeads || 0}</p>
-            <p className="text-[10px] text-gray-400 mt-1">Accumulated in database</p>
+            <p className="text-[10px] text-gray-400 mt-1">{t('Συνολικά στη βάση δεδομένων', 'Accumulated in database')}</p>
           </div>
 
           <div className="bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">Converted Leads</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">{t('Leads που μετατράπηκαν', 'Converted Leads')}</span>
               <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><UserCheck size={14} /></div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-emerald-600">{analytics?.convertedLeads || 0}</p>
-            <p className="text-[10px] text-emerald-700 mt-1 font-medium">Successful bookings</p>
+            <p className="text-[10px] text-emerald-700 mt-1 font-medium">{t('Επιτυχημένες κρατήσεις', 'Successful bookings')}</p>
           </div>
 
           <div className="bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Conversion Rate</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">{t('Ποσοστό μετατροπής', 'Conversion Rate')}</span>
               <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><TrendingUp size={14} /></div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-indigo-600">{formatPercent(analytics?.conversionRate)}</p>
-            <p className="text-[10px] text-gray-400 mt-1">Lead-to-client throughput</p>
+            <p className="text-[10px] text-gray-400 mt-1">{t('Μετατροπή lead σε πελάτη', 'Lead-to-client throughput')}</p>
           </div>
 
           <div className="bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-purple-600">Completed Actions</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-purple-600">{t('Ολοκληρωμένες ενέργειες', 'Completed Actions')}</span>
               <div className="p-1.5 rounded-lg bg-purple-50 text-purple-600"><Activity size={14} /></div>
             </div>
             <p className="text-2xl sm:text-3xl font-black text-purple-600">{analytics?.completedActions || 0}</p>
-            <p className="text-[10px] text-gray-400 mt-1">out of {analytics?.totalActions || 0} total tasks</p>
+            <p className="text-[10px] text-gray-400 mt-1">{t('από', 'out of')} {analytics?.totalActions || 0} {t('συνολικές εργασίες', 'total tasks')}</p>
           </div>
 
         </div>
@@ -604,10 +605,10 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               </div>
               <div>
                 <h3 className="text-base font-bold text-gray-900">
-                  {salespersonId === 'all' ? 'Agent Performance Leaderboard' : 'Daily Activity & Revenue Timeline'}
+                  {salespersonId === 'all' ? t('Κατάταξη απόδοσης πωλητών', 'Agent Performance Leaderboard') : t('Ημερήσια δραστηριότητα & έσοδα', 'Daily Activity & Revenue Timeline')}
                 </h3>
                 <p className="text-xs text-gray-400">
-                  {salespersonId === 'all' ? 'Comparing sales velocity across all active agents' : 'Daily tracked financial throughput'}
+                  {salespersonId === 'all' ? t('Σύγκριση ρυθμού πωλήσεων όλων των ενεργών πωλητών', 'Comparing sales velocity across all active agents') : t('Ημερήσια καταγραφή εσόδων', 'Daily tracked financial throughput')}
                 </p>
               </div>
             </div>
@@ -625,8 +626,8 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                       <>
                         <YAxis yAxisId="left" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `€${v}`} />
                         <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `€${v}`} />
-                        <Bar yAxisId="left" dataKey="amount" name="Daily Revenue" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={28} />
-                        <Line yAxisId="right" type="monotone" dataKey="cumulative" name="Cumulative" stroke="#0B1120" strokeWidth={2.5} dot={{ r: 3, fill: '#CBFF38' }} />
+                        <Bar yAxisId="left" dataKey="amount" name={t('Ημερήσια έσοδα', 'Daily Revenue')} fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                        <Line yAxisId="right" type="monotone" dataKey="cumulative" name={t('Σωρευτικά', 'Cumulative')} stroke="#0B1120" strokeWidth={2.5} dot={{ r: 3, fill: '#CBFF38' }} />
                       </>
                     ) : (
                       <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8' }} />
@@ -634,7 +635,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                     <Tooltip
                       contentStyle={{ backgroundColor: '#0B1120', borderRadius: '12px', border: 'none', color: '#fff', fontSize: '11px' }}
                       formatter={(value: any, name: string) => [
-                        name.includes('Revenue') || name.includes('Cumulative') ? `€${Number(value).toLocaleString()}` : value,
+                        name.includes('Revenue') || name.includes('Cumulative') || name === t('Ημερήσια έσοδα', 'Daily Revenue') || name === t('Σωρευτικά', 'Cumulative') ? `€${Number(value).toLocaleString()}` : value,
                         name,
                       ]}
                     />
@@ -643,7 +644,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 gap-2">
                   <Activity size={32} />
-                  <p className="text-xs font-semibold text-gray-400">No activity logged for this agent in selected dates</p>
+                  <p className="text-xs font-semibold text-gray-400">{t('Δεν υπάρχει δραστηριότητα για αυτόν τον πωλητή στις επιλεγμένες ημερομηνίες', 'No activity logged for this agent in selected dates')}</p>
                 </div>
               )
             ) : (
@@ -655,7 +656,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                     <YAxis dataKey="agent" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#0f172a', fontWeight: 'bold' }} width={90} />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#0B1120', borderRadius: '12px', border: 'none', color: '#fff', fontSize: '11px' }}
-                      formatter={(value: any) => [canSeeFinancials ? `€${Number(value).toLocaleString()}` : value, 'Gross Volume']}
+                      formatter={(value: any) => [canSeeFinancials ? `€${Number(value).toLocaleString()}` : value, t('Μικτός όγκος', 'Gross Volume')]}
                     />
                     <Bar dataKey="amount" fill="#0B1120" radius={[0, 6, 6, 0]} maxBarSize={26} />
                   </BarChart>
@@ -663,7 +664,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 gap-2">
                   <Users size={32} />
-                  <p className="text-xs font-semibold text-gray-400">No agent performance entries found</p>
+                  <p className="text-xs font-semibold text-gray-400">{t('Δεν βρέθηκαν στοιχεία απόδοσης πωλητών', 'No agent performance entries found')}</p>
                 </div>
               )
             )}
@@ -672,21 +673,21 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
           {/* Telemetry Chips (Calls & Duration) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-gray-100">
             <div className="bg-gray-50 p-3 rounded-2xl border border-gray-100/80">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Assigned Leads</span>
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">{t('Ανατεθειμένα leads', 'Assigned Leads')}</span>
               <span className="text-lg font-black text-gray-900 mt-0.5 block">{analytics?.leadsAssigned || 0}</span>
             </div>
             <div className="bg-emerald-50/60 p-3 rounded-2xl border border-emerald-100/60">
-              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">Answered Calls</span>
+              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">{t('Απαντημένες κλήσεις', 'Answered Calls')}</span>
               <span className="text-lg font-black text-emerald-800 mt-0.5 block">{analytics?.communicationStats?.answeredCalls || 0}</span>
             </div>
             <div className="bg-red-50/60 p-3 rounded-2xl border border-red-100/60">
-              <span className="text-[10px] font-bold text-red-700 uppercase tracking-wider block">Missed Calls</span>
+              <span className="text-[10px] font-bold text-red-700 uppercase tracking-wider block">{t('Αναπάντητες κλήσεις', 'Missed Calls')}</span>
               <span className="text-lg font-black text-red-800 mt-0.5 block">{analytics?.communicationStats?.missedCalls || 0}</span>
             </div>
             <div className="bg-indigo-50/60 p-3 rounded-2xl border border-indigo-100/60">
-              <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider block">Total Talk Time</span>
+              <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider block">{t('Συνολικός χρόνος ομιλίας', 'Total Talk Time')}</span>
               <span className="text-lg font-black text-indigo-900 mt-0.5 block">
-                {analytics?.communicationStats?.totalDurationSeconds ? Math.floor(analytics.communicationStats.totalDurationSeconds / 60) : 0} mins
+                {analytics?.communicationStats?.totalDurationSeconds ? Math.floor(analytics.communicationStats.totalDurationSeconds / 60) : 0} {t('λεπτά', 'mins')}
               </span>
             </div>
           </div>
@@ -698,9 +699,9 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
           
           <div>
             <div className="flex items-center justify-between border-b border-gray-50 pb-3 mb-4">
-              <h3 className="text-sm font-bold text-gray-900">Appointments Overview</h3>
+              <h3 className="text-sm font-bold text-gray-900">{t('Επισκόπηση ραντεβού', 'Appointments Overview')}</h3>
               <span className="text-[10px] font-bold text-gray-400 bg-gray-50 px-2 py-0.5 rounded">
-                Distribution
+                {t('Κατανομή', 'Distribution')}
               </span>
             </div>
 
@@ -729,26 +730,26 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                     <span className="text-xl font-black text-gray-900">{analytics?.appointmentStats?.total || 0}</span>
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400">Total</span>
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400">{t('Σύνολο', 'Total')}</span>
                   </div>
                 </>
               ) : (
-                <div className="text-xs text-gray-400">No appointments recorded</div>
+                <div className="text-xs text-gray-400">{t('Δεν έχουν καταγραφεί ραντεβού', 'No appointments recorded')}</div>
               )}
             </div>
           </div>
 
           {/* Customer Base & Lifetime Value Box */}
           <div className="pt-4 border-t border-gray-100 space-y-3">
-            <h4 className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">Patient Database</h4>
+            <h4 className="text-[10px] font-extrabold uppercase tracking-wider text-gray-400">{t('Βάση πελατών', 'Patient Database')}</h4>
             
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-gray-50 p-3 rounded-2xl">
-                <span className="text-[10px] text-gray-400 font-bold block">Total Patients</span>
+                <span className="text-[10px] text-gray-400 font-bold block">{t('Σύνολο πελατών', 'Total Patients')}</span>
                 <span className="text-lg font-black text-gray-900">{analytics?.customerStats?.totalCustomers || 0}</span>
               </div>
               <div className="bg-blue-50 p-3 rounded-2xl">
-                <span className="text-[10px] text-blue-600 font-bold block">Repeat Ratio</span>
+                <span className="text-[10px] text-blue-600 font-bold block">{t('Επαναλαμβανόμενοι', 'Repeat Ratio')}</span>
                 <span className="text-lg font-black text-blue-700">{analytics?.customerStats?.repeatCustomers || 0}</span>
               </div>
             </div>
@@ -756,7 +757,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
             {canSeeFinancials && (
               <div className="bg-emerald-50/80 p-3.5 rounded-2xl border border-emerald-100 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">Customer Lifetime Value</span>
+                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">{t('Συνολική αξία πελατών', 'Customer Lifetime Value')}</span>
                   <span className="text-xl font-black text-emerald-900 mt-0.5 block">
                     €{(analytics?.customerStats?.totalRevenue || 0).toLocaleString()}
                   </span>
@@ -780,8 +781,8 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
               <Target size={18} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-gray-900">Leads by Interest Form</h3>
-              <p className="text-xs text-gray-400">Total volume of leads separated by form or source</p>
+              <h3 className="text-base font-bold text-gray-900">{t('Leads ανά φόρμα ενδιαφέροντος', 'Leads by Interest Form')}</h3>
+              <p className="text-xs text-gray-400">{t('Συνολικός όγκος leads ανά φόρμα ή πηγή', 'Total volume of leads separated by form or source')}</p>
             </div>
           </div>
         </div>
@@ -801,7 +802,7 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center text-gray-300 gap-2">
               <Users size={32} />
-              <p className="text-xs font-semibold text-gray-400">No leads found for selected dates</p>
+              <p className="text-xs font-semibold text-gray-400">{t('Δεν βρέθηκαν leads για τις επιλεγμένες ημερομηνίες', 'No leads found for selected dates')}</p>
             </div>
           )}
         </div>
@@ -813,6 +814,8 @@ export const Analytics: React.FC<AnalyticsProps> = ({ initialSalespersonId }) =>
 
 // ── AI Quick Insights Component ─────────────────────────────
 const QuickInsights = ({ analytics }: { analytics: any }) => {
+  const { isGreek } = useLanguage();
+  const t = (el: string, en: string) => (isGreek ? el : en);
   if (!analytics) return null;
 
   const insights = [];
@@ -824,7 +827,7 @@ const QuickInsights = ({ analytics }: { analytics: any }) => {
   if (noShowRate > 10) {
     insights.push({
       type: 'warning',
-      text: `No-show rate is ${noShowRate.toFixed(1)}%. Add confirmation WhatsApp/call reminder 24h prior.`,
+      text: t(`Το ποσοστό μη προσέλευσης είναι ${noShowRate.toFixed(1)}%. Προσθέστε υπενθύμιση επιβεβαίωσης μέσω WhatsApp/κλήσης 24 ώρες πριν.`, `No-show rate is ${noShowRate.toFixed(1)}%. Add confirmation WhatsApp/call reminder 24h prior.`),
       icon: <AlertCircle className="w-4 h-4 text-amber-600" />
     });
   }
@@ -834,7 +837,7 @@ const QuickInsights = ({ analytics }: { analytics: any }) => {
   if (conversionRate < 70 && stats.total > 0) {
     insights.push({
       type: 'info',
-      text: `Booked-to-done conversion rate is ${conversionRate.toFixed(1)}%. Review cancellation reasons.`,
+      text: t(`Το ποσοστό ολοκλήρωσης των κλεισμένων ραντεβού είναι ${conversionRate.toFixed(1)}%. Ελέγξτε τους λόγους ακύρωσης.`, `Booked-to-done conversion rate is ${conversionRate.toFixed(1)}%. Review cancellation reasons.`),
       icon: <Activity className="w-4 h-4 text-blue-600" />
     });
   }
@@ -846,7 +849,7 @@ const QuickInsights = ({ analytics }: { analytics: any }) => {
     const expectedPercent = (Number(turnover.expectedProgress) || 0) * 100;
     insights.push({
       type: isBehind ? 'warning' : 'success',
-      text: `Currently at ${progressPercent.toFixed(1)}% of target (expected by today: ${expectedPercent.toFixed(1)}%).`,
+      text: t(`Αυτή τη στιγμή στο ${progressPercent.toFixed(1)}% του στόχου (αναμενόμενο έως σήμερα: ${expectedPercent.toFixed(1)}%).`, `Currently at ${progressPercent.toFixed(1)}% of target (expected by today: ${expectedPercent.toFixed(1)}%).`),
       icon: isBehind ? <Zap className="w-4 h-4 text-red-600" /> : <CheckCircle2 className="w-4 h-4 text-emerald-600" />
     });
   }
@@ -854,7 +857,7 @@ const QuickInsights = ({ analytics }: { analytics: any }) => {
   if (insights.length === 0) {
     insights.push({
       type: 'success',
-      text: 'Portfolio performing optimally with high attendance velocity and conversion rate.',
+      text: t('Το χαρτοφυλάκιο αποδίδει άριστα, με υψηλή προσέλευση και υψηλό ποσοστό μετατροπής.', 'Portfolio performing optimally with high attendance velocity and conversion rate.'),
       icon: <Lightbulb className="w-4 h-4 text-emerald-600" />
     });
   }
@@ -867,10 +870,10 @@ const QuickInsights = ({ analytics }: { analytics: any }) => {
             <Sparkles size={13} />
           </div>
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-600">
-            Intelligent Operational Insights
+            {t('Έξυπνες λειτουργικές επισημάνσεις', 'Intelligent Operational Insights')}
           </h3>
         </div>
-        <span className="text-[10px] font-bold text-gray-400">Automated Audit</span>
+        <span className="text-[10px] font-bold text-gray-400">{t('Αυτόματος έλεγχος', 'Automated Audit')}</span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

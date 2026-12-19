@@ -181,7 +181,7 @@ export class AuthService {
     return !user.isEmailVerified && process.env.ENABLE_EMAIL_VERIFICATION !== "false";
   }
 
-  private async issueLoginCode(user: User) {
+  private async issueLoginCode(user: User, forcePurpose?: "verify_email") {
     const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
     await this.usersService.update(user.id, {
       loginCodeHash: this.hashCode(user.id, code),
@@ -189,7 +189,7 @@ export class AuthService {
       loginCodeSentAt: new Date(),
       loginCodeAttempts: 0,
     } as any);
-    await this.accountLinks.sendLoginCode(user, code, this.needsEmailVerification(user) ? "verify_email" : "login");
+    await this.accountLinks.sendLoginCode(user, code, forcePurpose || (this.needsEmailVerification(user) ? "verify_email" : "login"));
   }
 
   /** POST /auth/login: password is correct, now send the email code. */
@@ -205,10 +205,17 @@ export class AuthService {
   }
 
   async resendLoginCode(challengeToken: string) {
-    const { sub } = this.accountLinks.verifyLoginChallenge(challengeToken);
+    const { sub, pph } = this.accountLinks.verifyLoginChallenge(challengeToken);
     const user = await this.usersService.findById(sub);
     this.assertNotLocked(user);
     if (!user.isActive) throw new UnauthorizedException("This account has been deactivated.");
+    if (pph) {
+      if (user.loginCodeSentAt && Date.now() - new Date(user.loginCodeSentAt).getTime() < LOGIN_CODE_RESEND_SECONDS * 1000) {
+        throw new BadRequestException(`Please wait a minute before requesting a new code.`);
+      }
+      await this.issueLoginCode(user, "verify_email");
+      return { message: "A new code was sent to your email.", codeExpiresInSeconds: LOGIN_CODE_TTL_MINUTES * 60 };
+    }
     if (user.loginCodeSentAt && Date.now() - new Date(user.loginCodeSentAt).getTime() < LOGIN_CODE_RESEND_SECONDS * 1000) {
       throw new BadRequestException(`Please wait a minute before requesting a new code.`);
     }
@@ -217,7 +224,7 @@ export class AuthService {
   }
 
   async verifyLoginCode(challengeToken: string, code: string): Promise<IssuedSession> {
-    const { sub } = this.accountLinks.verifyLoginChallenge(challengeToken);
+    const { sub, pph: pendingPasswordHash } = this.accountLinks.verifyLoginChallenge(challengeToken);
     const user = await this.usersService.findById(sub);
     this.assertNotLocked(user);
     if (!user.isActive) throw new UnauthorizedException("This account has been deactivated.");
@@ -254,6 +261,11 @@ export class AuthService {
       failedLoginAttempts: 0,
       lockedUntil: null,
     } as any);
+    // Existing customer without a password who "registered": the code proved the mailbox is
+    // hers, so the password she typed on the form becomes her password now (never before).
+    if (pendingPasswordHash && String(user.role).toLowerCase() === UserRole.CLIENT) {
+      await this.usersService.storePasswordHash(user.id, pendingPasswordHash);
+    }
     // The code reached the mailbox: that is the email verification.
     if (!user.isEmailVerified) {
       await this.usersService.markEmailVerified(user.id);
@@ -432,8 +444,31 @@ export class AuthService {
       // claim it instead of creating a second account. The password is only set through
       // the emailed link, so nobody can take over an account without owning the mailbox.
       if (existing.role === UserRole.CLIENT && (existing.accountSetupPending || !existing.lastLoginAt) && existing.isActive) {
-        // The customer asked for this email themselves, so it goes out even while automatic
-        // invitations are switched off. Only promise an email that was really sent.
+        // Same experience as a new registration: a 6-digit code by email, typed on this page.
+        // The password from the form is kept (hashed) inside the signed challenge and is only
+        // stored once the code proves the mailbox is hers, so nobody can take over an account
+        // by "registering" with someone else's email.
+        if (await this.accountLinks.canEmail(existing)) {
+          const recentlySent =
+            existing.loginCodeSentAt && Date.now() - new Date(existing.loginCodeSentAt).getTime() < LOGIN_CODE_RESEND_SECONDS * 1000;
+          const pendingPasswordHash = await this.usersService.hashNewPassword(registerDto.password);
+          try {
+            // Pressing "Register" twice within a minute keeps the code already in her inbox.
+            if (!recentlySent) await this.issueLoginCode(existing, "verify_email");
+            return {
+              requiresVerification: true,
+              requiresCode: true,
+              existingAccount: true,
+              challengeToken: this.accountLinks.signLoginChallenge(existing, pendingPasswordHash),
+              codeExpiresInSeconds: LOGIN_CODE_TTL_MINUTES * 60,
+              email,
+              message: "We sent a 6-digit code to your email: enter it to verify your address.",
+            };
+          } catch (error) {
+            console.error("[AuthService] Verification code for an existing account failed:", error?.message);
+          }
+        }
+        // No code could be sent: fall back to the emailed "set your password" link.
         const result = await this.accountLinks.deliverClientInvitation(existing, { requestedBy: "customer" });
         if (!result.sent && result.reason !== "just_sent") {
           console.warn(`Set-password email for existing account ${existing.id} not sent: ${result.reason}`);

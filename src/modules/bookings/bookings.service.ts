@@ -786,6 +786,17 @@ export class BookingsService {
       }
     }
 
+    // Booked by anyone other than the customer herself (salesperson, admin, manager, clinic
+    // owner, doctor, secretary): the appointment is CONFIRMED from the start. PENDING is only
+    // for a booking the customer makes online; whatever the form sent does not change that.
+    const bookedByStaff = [
+      UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER, UserRole.SALESPERSON,
+      UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SECRETARIAT,
+    ].map((r) => String(r).toLowerCase()).includes(String(actor?.role || '').toLowerCase());
+    if (bookedByStaff && (!appointmentData.status || appointmentData.status === AppointmentStatus.PENDING)) {
+      appointmentData.status = AppointmentStatus.CONFIRMED;
+    }
+
     const appointment: Appointment = this.appointmentsRepository.create(appointmentData);
 
     // Default status in entity is CONFIRMED, no need to manually set to PENDING

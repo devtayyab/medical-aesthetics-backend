@@ -425,6 +425,12 @@ function AppContent() {
  !isLoading &&
  (location.pathname ==="/login" || location.pathname ==="/register" || location.pathname ==="/")
  ) {
+ // Came from a page (treatment, booking) through login OR registration: go back there.
+ const back = new URLSearchParams(location.search).get("redirect");
+ if (location.pathname !=="/" && isSafeRedirect(back)) {
+ navigate(back, { replace: true });
+ return;
+ }
  if (user?.role ==="SUPER_ADMIN" || user?.role ==="manager") {
  navigate("/admin/manager-dashboard", { replace: true });
  } else if (user?.role ==="admin") {
@@ -439,7 +445,7 @@ function AppContent() {
  navigate("/", { replace: true });
  }
  }
- }, [isAuthenticated, isLoading, location.pathname, navigate, hasRestoredSession, user?.role]);
+ }, [isAuthenticated, isLoading, location.pathname, location.search, navigate, hasRestoredSession, user?.role]);
 
  // Show loader ONLY until initial session restoration finishes.
  // Do NOT gate on `isLoading`, because login/register/profile actions set `isLoading = true`
@@ -539,7 +545,7 @@ function AppContent() {
  !isAuthenticated ? (
  <Register />
  ) : (
- <Navigate to={getRoleHomePath(user?.role)} replace />
+ <Navigate to={postLoginTarget(location.search, user?.role)} replace />
  )
  }
  />

@@ -367,6 +367,8 @@ export interface CrmAnalytics {
  monthlyTarget: number;
  targetIsSet: boolean;
  achieved: number;
+ /** Payments received in the selected period (same figure as the admin Overview). */
+ periodRevenue?: number;
  progress: number | null;
  expectedProgress: number;
  pacingDelta: number;

@@ -245,14 +245,33 @@ const mainCategories = [
   // Memoized 9 categories for Popular Categories (guarantees 9 visually differentiated items matching Image 2)
   const popularCategoriesList = React.useMemo(() => {
     return REFERENCE_POPULAR_CATEGORIES.map((refCat) => {
-      const matched = dynamicCategories?.find(dc => {
-        const dcn = dc.name.toLowerCase();
-        return dcn.includes(refCat.nameEn.toLowerCase()) || 
-               refCat.nameEl.toLowerCase().includes(dcn) ||
-               (refCat.nameEn.toLowerCase().includes('skincare') && dcn.includes('aesthetic')) ||
-               (refCat.nameEn.toLowerCase().includes('dermatology') && dcn.includes('derma'));
-      });
+      // Accents and case never decide a match («Πρόσωπο» = «ΠΡΟΣΩΠΟ»); the real categories are
+      // short names («ΠΡΟΣΩΠΟ», «ΣΩΜΑ»), so each tile also knows the word that identifies it.
+      const norm = (v: string) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ').trim();
+      const TILE_KEYWORDS: Record<string, string[]> = {
+        'cat-face': ['προσωπ', 'face', 'facial'],
+        'cat-body': ['σωμα', 'body'],
+        'cat-gyn': ['γυναικολογ', 'gynec'],
+        'cat-derma': ['δερματολογ', 'derma'],
+        'cat-longevity': ['μακροζω', 'ευεξια', 'longevity', 'wellness'],
+        'cat-hair': ['αποτριχωσ', 'hair removal'],
+        'cat-dentist': ['οδοντ', 'dent'],
+        'cat-surgery': ['πλαστικ', 'χειρουργ', 'surgery'],
+        'cat-spa': ['περιποιησ', 'spa', 'care'],
+      };
+      const refEl = norm(refCat.nameEl);
+      const refEn = norm(refCat.nameEn);
+      const keywords = TILE_KEYWORDS[refCat.id] || [];
+      const names = (dynamicCategories || []).map(dc => ({ dc, n: norm(dc.name) })).filter(x => x.n);
+      const matched = (
+        names.find(x => x.n === refEl || x.n === refEn) ||
+        names.find(x => x.n.includes(refEn) || refEl.includes(x.n)) ||
+        names.find(x => keywords.some(k => x.n.includes(k)))
+      )?.dc;
       return {
+        // The search opens the category by its ID; the name is only a fallback when no real
+        // category matches this tile.
+        categoryId: matched ? matched.id : undefined,
         id: matched ? matched.id : refCat.id,
         name: isGreek ? refCat.nameEl : refCat.nameEn,
         icon: refCat.icon,
@@ -271,6 +290,7 @@ const mainCategories = [
     if (dynamicCategories && dynamicCategories.length >= 3) {
       return dynamicCategories.slice(0, 3).map((c, i) => ({
         id: c.id,
+        categoryId: c.id,
         name: isGreek ? getCategoryLabel(c.name) : c.name,
         icon: getCategoryDistinctIcon(c.name, c.icon) || defaultCols[i % defaultCols.length].icon,
         children: c.children || [],
@@ -279,6 +299,7 @@ const mainCategories = [
     }
     return defaultCols.map(c => ({
       ...c,
+      categoryId: undefined as string | undefined,
       children: [],
       rawName: c.name,
     }));
@@ -456,7 +477,7 @@ const mainCategories = [
  {popularCategoriesList.map((category, index) => (
  <button
  key={category.id}
- onClick={() => handleCategoryClick(category.rawName || category.name)}
+ onClick={() => handleCategoryClick(category.categoryId || category.rawName || category.name)}
  className="relative flex flex-col items-center justify-between p-5 bg-white border border-gray-100 rounded-3xl shadow-sm hover:shadow-md hover:border-[#CBFF38] transition-all group min-h-[175px] overflow-hidden"
  >
  {index === 0 && (
@@ -733,7 +754,7 @@ const mainCategories = [
  <div key={category.id} className="space-y-3">
  <div
  className="flex items-center gap-3 border-b border-gray-200 pb-3 cursor-pointer group"
- onClick={() => handleCategoryClick(category.rawName || category.name)}
+ onClick={() => handleCategoryClick(category.categoryId || category.rawName || category.name)}
  >
  <div className="size-[56px] bg-[#CBFF38] rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform text-[#0B1120] shadow-sm flex-shrink-0">
  <img src={category.icon} alt={category.name} className="size-10 object-contain p-1" />
@@ -745,13 +766,13 @@ const mainCategories = [
  <ul className="space-y-1.5 text-gray-600 text-sm">
  {subs.length > 0
  ? subs.map((sub: any) => (
- <li key={sub.id} className="hover:text-lime-600 cursor-pointer transition-colors" onClick={() => handleCategoryClick(sub.name)}><span className="notranslate" translate="no">{getCategoryLabel(sub.name)}</span></li>
+ <li key={sub.id} className="hover:text-lime-600 cursor-pointer transition-colors" onClick={() => handleCategoryClick(sub.id || sub.name)}><span className="notranslate" translate="no">{getCategoryLabel(sub.name)}</span></li>
  ))
  : citiesToShow.map((city, i) => (
  <li
  key={i}
  className="flex items-center gap-2 hover:text-lime-600 cursor-pointer group/city transition-colors duration-150 py-0.5"
- onClick={() => navigate(`/search?category=${encodeURIComponent(category.rawName || category.name)}&location=${encodeURIComponent(city)}`)}
+ onClick={() => navigate(`/search?category=${encodeURIComponent(category.categoryId || category.rawName || category.name)}&location=${encodeURIComponent(city)}`)}
  >
  <FaMapMarkerAlt className="w-2.5 h-2.5 text-gray-300 group-hover/city:text-lime-500 flex-shrink-0 transition-colors" />
  <span className="hover:underline">{city}</span>

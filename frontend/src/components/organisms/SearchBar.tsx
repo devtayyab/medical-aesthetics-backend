@@ -187,11 +187,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
  </div>
  ) : query.length > 0 ? (
  <div className="p-4 text-center text-sm text-gray-500">
- No matching treatments found
+ {isGreek ? "Δεν βρέθηκαν θεραπείες" : "No matching treatments found"}
  </div>
  ) : (
  <div className="p-4 text-center text-sm text-gray-500">
- Type to see treatment suggestions...
+ {isGreek ? "Πληκτρολογήστε για προτάσεις θεραπειών..." : "Type to see treatment suggestions..."}
  </div>
  )}
  </div>
@@ -200,7 +200,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
  onClick={() => handleSearchClick()}
  className="w-full bg-[#CBFF38] text-black h-12 rounded-xl font-black uppercase text-[10px] tracking-widest flex items-center justify-center gap-2 mt-2"
  >
- Search Now <Search size={14} />
+ {isGreek ? "Αναζήτηση" : "Search Now"} <Search size={14} />
  </button>
  </motion.div>
  )}
@@ -258,7 +258,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
  }}
  className="h-10 text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-red-500 transition-colors"
  >
- Clear
+ {isGreek ? "Καθαρισμός" : "Clear"}
  </button>
  <button 
  onClick={() => {
@@ -271,7 +271,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
  }}
  className="h-10 bg-black text-[#CBFF38] rounded-xl text-[10px] font-black uppercase tracking-widest"
  >
- Apply
+ {isGreek ? "Εφαρμογή" : "Apply"}
  </button>
  </div>
  </motion.div>

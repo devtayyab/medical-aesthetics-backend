@@ -214,7 +214,7 @@ export const Customers: React.FC = () => {
  <ArrowRight className="w-4 h-4 rotate-180" /> Back to Customers
  </Button>
  <div className="flex items-center gap-2">
- <Badge className="bg-emerald-50 text-emerald-600 border-emerald-100 font-bold px-3 py-1">Active Customer</Badge>
+ <Badge className="bg-emerald-50 text-emerald-600 border-emerald-100 font-bold px-3 py-1">{isGreek ? 'Ενεργός πελάτης' : 'Active Customer'}</Badge>
  </div>
  </div>
  <OneCustomerDetail SelectedCustomer={selectedCustomer} />
@@ -231,10 +231,10 @@ export const Customers: React.FC = () => {
       <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
         {isGreek ? 'Βάση πελατών' : 'Customer Database'}
             <Badge className="bg-[#CBFF38] text-slate-900 border-[#b3d81b] px-3 py-1 rounded-xl text-xs font-black shadow-xs">
-              {stats?.converted ?? leads.filter(l => l.status === 'converted').length} Converted Customers
+              {stats?.converted ?? leads.filter(l => l.status === 'converted').length} {isGreek ? 'Πελάτες από μετατροπή' : 'Converted Customers'}
             </Badge>
       </h1>
-      <p className="text-gray-500 text-xs font-medium">Manage your active clients and their interactions</p>
+      <p className="text-gray-500 text-xs font-medium">{isGreek ? 'Διαχειριστείτε τους ενεργούς πελάτες σας και τις επικοινωνίες τους' : 'Manage your active clients and their interactions'}</p>
     </div>
 
     <div className="flex flex-wrap items-center gap-2">
@@ -244,7 +244,7 @@ export const Customers: React.FC = () => {
         className={`h-10 text-[11px] font-bold border-gray-200 hover:bg-gray-50 transition-all ${showFilters ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-gray-600'}`}
       >
         <Filter className={`w-3.5 h-3.5 mr-1.5 ${showFilters ? 'text-white' : 'text-gray-400'}`} />
-        {showFilters ? 'Hide Filters' : 'Show Filters'}
+        {showFilters ? (isGreek ? 'Απόκρυψη φίλτρων' : 'Hide Filters') : (isGreek ? 'Εμφάνιση φίλτρων' : 'Show Filters')}
         {Object.keys(leadFilters).filter(k => leadFilters[k] !== undefined && leadFilters[k] !== '' && k !== 'search').length > 0 && (
           <span className="ml-1.5 px-1.5 py-0.5 bg-blue-500 text-white rounded-full text-[9px] min-w-[18px]">
             {Object.keys(leadFilters).filter(k => leadFilters[k] !== undefined && leadFilters[k] !== '' && k !== 'search').length}
@@ -252,7 +252,7 @@ export const Customers: React.FC = () => {
         )}
       </Button>
       <Button onClick={() => setShowCreateForm(true)} className="h-9 px-4 bg-slate-900 text-white hover:bg-slate-800 shadow-sm border-none rounded-xl font-bold text-[10px] transition-all hover:scale-[1.02] active:scale-[0.98]">
-        <Plus className="w-3.5 h-3.5 mr-1.5" /> Add Customer
+        <Plus className="w-3.5 h-3.5 mr-1.5" /> {isGreek ? 'Προσθήκη πελάτη' : 'Add Customer'}
       </Button>
     </div>
   </div>
@@ -261,7 +261,7 @@ export const Customers: React.FC = () => {
   <div className="relative w-full" ref={searchRef}>
     <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none z-10" />
     <Input
-      placeholder="Search by name, email or phone..."
+      placeholder={isGreek ? 'Αναζήτηση με όνομα, email ή τηλέφωνο...' : 'Search by name, email or phone...'}
       value={searchTerm}
       onChange={(e) => setSearchTerm(e.target.value)}
       onFocus={() => setSearchFocused(true)}
@@ -297,7 +297,7 @@ export const Customers: React.FC = () => {
           {/* Quick Filters — shown only when empty */}
           {!q && (
             <div className="px-4 pt-3 pb-2 border-b border-gray-100">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Quick Filters</p>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">{isGreek ? 'Γρήγορα φίλτρα' : 'Quick Filters'}</p>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { label: '📞 Called Today', key: 'lastContactedFrom', value: new Date().toISOString().split('T')[0] },
@@ -308,7 +308,7 @@ export const Customers: React.FC = () => {
                     onMouseDown={(e) => { e.preventDefault(); dispatch(setLeadFilters({ ...leadFilters, [chip.key]: chip.value })); setSearchFocused(false); }}
                     className="px-3 py-1 bg-gray-100 hover:bg-[#CBFF38] hover:text-slate-900 text-gray-600 text-[11px] font-semibold rounded-full transition-colors"
                   >
-                    {chip.label}
+                    {isGreek && chip.key === 'lastContactedFrom' ? '📞 Κλήση σήμερα' : chip.label}
                   </button>
                 ))}
               </div>
@@ -319,10 +319,10 @@ export const Customers: React.FC = () => {
           <div className="py-1">
             {suggestions.length === 0 && q && (
               <div className="px-4 py-5 text-center text-sm text-gray-400">
-                No customers found for &ldquo;<span className="font-semibold text-gray-600">{searchTerm}</span>&rdquo;
+                {isGreek ? 'Δεν βρέθηκαν πελάτες για' : 'No customers found for'} &ldquo;<span className="font-semibold text-gray-600">{searchTerm}</span>&rdquo;
               </div>
             )}
-            {!q && <p className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Recent Customers</p>}
+            {!q && <p className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest">{isGreek ? 'Πρόσφατοι πελάτες' : 'Recent Customers'}</p>}
             {suggestions.map((lead) => {
               const name = `${lead.firstName ?? ''} ${lead.lastName ?? ''}`.trim() || lead.email || 'Unknown';
               const initials = name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
@@ -357,7 +357,7 @@ export const Customers: React.FC = () => {
                 onMouseDown={(e) => { e.preventDefault(); handleSearch(); setSearchFocused(false); }}
                 className="w-full text-center text-xs font-bold text-[#5a8a00] hover:text-[#3d6200] py-1 transition-colors"
               >
-                See all results for &ldquo;{searchTerm}&rdquo; →
+                {isGreek ? 'Δείτε όλα τα αποτελέσματα για' : 'See all results for'} &ldquo;{searchTerm}&rdquo; →
               </button>
             </div>
           )}
@@ -372,13 +372,13 @@ export const Customers: React.FC = () => {
  {Object.entries(leadFilters).map(([key, value]) => {
  if (!value || key === 'search') return null;
  let label = key;
- if (key === 'status') label = 'Status';
- if (key === 'source') label = 'Source';
- if (key === 'metaFormName') label = 'Form';
- if (key === 'submissionDateFrom') label = 'Created From';
- if (key === 'submissionDateTo') label = 'Created To';
- if (key === 'lastContactedFrom') label = 'Last Contact From';
- if (key === 'lastContactedTo') label = 'Last Contact To';
+ if (key === 'status') label = isGreek ? 'Κατάσταση' : 'Status';
+ if (key === 'source') label = isGreek ? 'Πηγή' : 'Source';
+ if (key === 'metaFormName') label = isGreek ? 'Φόρμα' : 'Form';
+ if (key === 'submissionDateFrom') label = isGreek ? 'Δημιουργία από' : 'Created From';
+ if (key === 'submissionDateTo') label = isGreek ? 'Δημιουργία έως' : 'Created To';
+ if (key === 'lastContactedFrom') label = isGreek ? 'Τελευταία επικοινωνία από' : 'Last Contact From';
+ if (key === 'lastContactedTo') label = isGreek ? 'Τελευταία επικοινωνία έως' : 'Last Contact To';
  const displayValue = Array.isArray(value)
  ? value.filter(Boolean).join(', ').toUpperCase()
  : String(value || '').toUpperCase();
@@ -408,7 +408,7 @@ export const Customers: React.FC = () => {
  }}
  className="h-7 px-2 text-[10px] font-bold text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
  >
- Clear All
+ {isGreek ? 'Καθαρισμός όλων' : 'Clear All'}
  </Button>
  </div>
  )}
@@ -423,15 +423,15 @@ export const Customers: React.FC = () => {
             <Filter size={18} />
           </div>
           <div>
-            <h3 className="text-base font-black text-slate-900 tracking-tight">Filter Database</h3>
-            <p className="text-xs font-semibold text-slate-400">Specify dates, Meta forms, or salesperson assignments</p>
+            <h3 className="text-base font-black text-slate-900 tracking-tight">{isGreek ? 'Φίλτρα βάσης πελατών' : 'Filter Database'}</h3>
+            <p className="text-xs font-semibold text-slate-400">{isGreek ? 'Ορίστε ημερομηνίες, φόρμες Meta ή αναθέσεις πωλητών' : 'Specify dates, Meta forms, or salesperson assignments'}</p>
           </div>
         </div>
         <button
           onClick={() => dispatch(setLeadFilters({ status: 'converted' }))}
           className="text-xs font-extrabold text-rose-500 hover:text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5"
         >
-          <RotateCcw size={14} /> Reset Filters
+          <RotateCcw size={14} /> {isGreek ? 'Επαναφορά φίλτρων' : 'Reset Filters'}
         </button>
       </div>
 
@@ -441,14 +441,14 @@ export const Customers: React.FC = () => {
         <div className="space-y-4">
           <div>
             <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-2">
-              <FileText className="size-3.5 text-slate-400" /> Meta Form Name
+              <FileText className="size-3.5 text-slate-400" /> {isGreek ? 'Όνομα φόρμας Meta' : 'Meta Form Name'}
             </label>
             <select
               value={Array.isArray(leadFilters.formNames) ? leadFilters.formNames[0] || '' : ''}
               onChange={(e) => handleFilterChange('formNames', e.target.value ? [e.target.value] : [])}
               className="w-full h-11 px-3.5 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-[#CBFF38] focus:ring-2 focus:ring-[#CBFF38]/20 transition-all cursor-pointer"
             >
-              <option value="">All Forms</option>
+              <option value="">{isGreek ? 'Όλες οι φόρμες' : 'All Forms'}</option>
               {Array.from(new Set(leads.map(l => (l as any).lastMetaFormName).filter(Boolean))).map((f, i) => (
                 <option key={i} value={f as string}>{f as string}</option>
               ))}
@@ -457,14 +457,14 @@ export const Customers: React.FC = () => {
 
           <div>
             <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-2">
-              <UserCheck className="size-3.5 text-slate-400" /> Assigned Salesperson
+              <UserCheck className="size-3.5 text-slate-400" /> {isGreek ? 'Υπεύθυνος πωλητής' : 'Assigned Salesperson'}
             </label>
             <select
               value={leadFilters.assignedSalesId || ''}
               onChange={(e) => handleFilterChange('assignedSalesId', e.target.value)}
               className="w-full h-11 px-3.5 bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-[#CBFF38] focus:ring-2 focus:ring-[#CBFF38]/20 transition-all cursor-pointer"
             >
-              <option value="">All Salespersons</option>
+              <option value="">{isGreek ? 'Όλοι οι πωλητές' : 'All Salespersons'}</option>
               {salespersons
                 .filter(s => s.role?.toLowerCase() === 'salesperson')
                 .map(s => (
@@ -478,12 +478,12 @@ export const Customers: React.FC = () => {
         {/* Column 2: Submission Date Range */}
         <div className="space-y-2">
           <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-2">
-            <Calendar className="size-3.5 text-slate-400" /> Submission Date (Meta Form)
+            <Calendar className="size-3.5 text-slate-400" /> {isGreek ? 'Ημερομηνία υποβολής (φόρμα Meta)' : 'Submission Date (Meta Form)'}
           </label>
           <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-100 space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">From</span>
+                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">{isGreek ? 'Από' : 'From'}</span>
                 <input
                   type="date"
                   value={leadFilters.submissionDateFrom || ''}
@@ -492,7 +492,7 @@ export const Customers: React.FC = () => {
                 />
               </div>
               <div>
-                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">To</span>
+                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">{isGreek ? 'Έως' : 'To'}</span>
                 <input
                   type="date"
                   value={leadFilters.submissionDateTo || ''}
@@ -526,7 +526,7 @@ export const Customers: React.FC = () => {
                         : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/60'
                     }`}
                   >
-                    {preset.label}
+                    {isGreek ? (({ 'Today': 'Σήμερα', 'Yesterday': 'Χθες', 'Last 7 Days': 'Τελευταίες 7 ημέρες', 'Last 30 Days': 'Τελευταίες 30 ημέρες' } as Record<string, string>)[preset.label] || preset.label) : preset.label}
                   </button>
                 );
               })}
@@ -537,12 +537,12 @@ export const Customers: React.FC = () => {
         {/* Column 3: Last Contacted Date Range */}
         <div className="space-y-2">
           <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-2">
-            <Clock className="size-3.5 text-slate-400" /> Last Contacted Date
+            <Clock className="size-3.5 text-slate-400" /> {isGreek ? 'Ημερομηνία τελευταίας επικοινωνίας' : 'Last Contacted Date'}
           </label>
           <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-100 space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">From</span>
+                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">{isGreek ? 'Από' : 'From'}</span>
                 <input
                   type="date"
                   value={leadFilters.lastContactedFrom || ''}
@@ -551,7 +551,7 @@ export const Customers: React.FC = () => {
                 />
               </div>
               <div>
-                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">To</span>
+                <span className="text-[10px] font-extrabold text-slate-400 block mb-1 uppercase tracking-wider">{isGreek ? 'Έως' : 'To'}</span>
                 <input
                   type="date"
                   value={leadFilters.lastContactedTo || ''}
@@ -583,7 +583,7 @@ export const Customers: React.FC = () => {
                         : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/60'
                     }`}
                   >
-                    {preset.label}
+                    {isGreek ? (({ 'Today': 'Σήμερα', 'Yesterday': 'Χθες', 'Last 7 Days': 'Τελευταίες 7 ημέρες', 'Last 30 Days': 'Τελευταίες 30 ημέρες' } as Record<string, string>)[preset.label] || preset.label) : preset.label}
                   </button>
                 );
               })}
@@ -598,14 +598,14 @@ export const Customers: React.FC = () => {
           onClick={() => dispatch(setLeadFilters({ status: 'converted' }))}
           className="text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors"
         >
-          Clear All Filters
+          {isGreek ? 'Καθαρισμός όλων των φίλτρων' : 'Clear All Filters'}
         </button>
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => setShowFilters(false)} className="h-10 px-5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl">
-            Close
+            {isGreek ? 'Κλείσιμο' : 'Close'}
           </Button>
           <Button size="sm" onClick={handleSearch} className="h-10 px-6 text-xs font-black bg-slate-900 text-white hover:bg-slate-800 rounded-xl shadow-lg shadow-slate-900/10 flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98] transition-all">
-            <Sparkles size={14} className="text-[#CBFF38]" /> Apply Filters
+            <Sparkles size={14} className="text-[#CBFF38]" /> {isGreek ? 'Εφαρμογή φίλτρων' : 'Apply Filters'}
           </Button>
         </div>
       </div>
@@ -616,8 +616,8 @@ export const Customers: React.FC = () => {
  {selectedLeads.length > 0 && isAdmin && (
  <div className="bg-slate-900 text-white px-6 py-4 rounded-2xl flex items-center justify-between shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-300">
  <div className="flex items-center gap-4">
- <Badge className="bg-blue-500 text-white border-none px-2 py-1 font-bold">{selectedLeads.length} Selected</Badge>
- <span className="text-xs font-medium text-slate-300">Records ready for batch processing</span>
+ <Badge className="bg-blue-500 text-white border-none px-2 py-1 font-bold">{selectedLeads.length} {isGreek ? 'επιλεγμένοι' : 'Selected'}</Badge>
+ <span className="text-xs font-medium text-slate-300">{isGreek ? 'Εγγραφές έτοιμες για μαζική επεξεργασία' : 'Records ready for batch processing'}</span>
  </div>
  <div className="flex items-center gap-2">
  <Button
@@ -625,13 +625,13 @@ export const Customers: React.FC = () => {
  onClick={() => setSelectedLeads([])}
  className="text-white hover:bg-white/10 h-9 font-bold text-[10px]"
  >
- Deselect All
+ {isGreek ? 'Αποεπιλογή όλων' : 'Deselect All'}
  </Button>
  <Button
  onClick={handleBulkDelete}
  className="bg-red-500 hover:bg-red-600 text-white h-9 px-6 rounded-xl font-bold text-[10px] flex items-center gap-2 shadow-lg shadow-red-500/20"
  >
- <Trash2 className="w-3.5 h-3.5" /> Delete Selected
+ <Trash2 className="w-3.5 h-3.5" /> {isGreek ? 'Διαγραφή επιλεγμένων' : 'Delete Selected'}
  </Button>
  </div>
  </div>
@@ -641,11 +641,11 @@ export const Customers: React.FC = () => {
  <Card className="border-none shadow-md overflow-hidden bg-white rounded-2xl">
  <CardContent className="p-0">
  {isLoading ? (
- <div className="p-8 text-center text-xs text-gray-500">Loading customers...</div>
+ <div className="p-8 text-center text-xs text-gray-500">{isGreek ? 'Φόρτωση πελατών...' : 'Loading customers...'}</div>
  ) : leads.filter(l => l.status === 'converted').length === 0 ? (
  <div className="p-8 text-center flex flex-col items-center justify-center text-gray-400">
  <Users className="w-8 h-8 mb-2 opacity-20" />
- <p className="text-xs">No records found.</p>
+ <p className="text-xs">{isGreek ? 'Δεν βρέθηκαν εγγραφές.' : 'No records found.'}</p>
  </div>
  ) : (
  (() => {
@@ -675,11 +675,11 @@ export const Customers: React.FC = () => {
  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5"
  />
  </TableHead>
- <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">Customer</TableHead>
- <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">Contact Info</TableHead>
- <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">Status</TableHead>
- <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">Created</TableHead>
- <TableHead className="text-right text-[10px] uppercase font-bold tracking-wider px-3">Actions</TableHead>
+ <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">{isGreek ? 'Πελάτης' : 'Customer'}</TableHead>
+ <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">{isGreek ? 'Στοιχεία επικοινωνίας' : 'Contact Info'}</TableHead>
+ <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">{isGreek ? 'Κατάσταση' : 'Status'}</TableHead>
+ <TableHead className="text-[10px] uppercase font-bold tracking-wider px-3">{isGreek ? 'Δημιουργήθηκε' : 'Created'}</TableHead>
+ <TableHead className="text-right text-[10px] uppercase font-bold tracking-wider px-3">{isGreek ? 'Ενέργειες' : 'Actions'}</TableHead>
  </TableRow>
  </TableHeader>
  <TableBody>
@@ -707,7 +707,7 @@ export const Customers: React.FC = () => {
  <Link
  to={`/crm/customer/${lead.id}`}
  className="font-bold text-gray-900 text-xs hover:text-blue-600 hover:underline block"
- title={`View Customer: ${lead.firstName} ${lead.lastName}`}
+ title={`${isGreek ? 'Προβολή πελάτη' : 'View Customer'}: ${lead.firstName} ${lead.lastName}`}
  >
  {lead.firstName} {lead.lastName}
  </Link>
@@ -731,7 +731,7 @@ export const Customers: React.FC = () => {
  </TableCell>
  <TableCell className="py-2 px-3">
  <Badge className={`bg-emerald-50 text-emerald-700 border-emerald-100 border px-2 py-0.5 rounded-full capitalize font-bold text-[9px]`}>
- {lead.status}
+ {isGreek && lead.status === 'converted' ? 'Πελάτης' : lead.status}
  </Badge>
  </TableCell>
  <TableCell className="py-2 px-3 text-gray-400 text-[10px] font-semibold">
@@ -742,15 +742,15 @@ export const Customers: React.FC = () => {
  <Link
  to={`/crm/customer/${lead.id}`}
  className="h-8 px-3 text-[10px] font-bold text-blue-600 hover:bg-blue-50 inline-flex items-center rounded-lg transition-colors"
- title="View Customer Details"
+ title={isGreek ? 'Προβολή στοιχείων πελάτη' : 'View Customer Details'}
  >
- View Details <ArrowRight className="w-3 h-3 ml-1" />
+ {isGreek ? 'Λεπτομέρειες' : 'View Details'} <ArrowRight className="w-3 h-3 ml-1" />
  </Link>
  {isAdmin && (
  <button
  onClick={() => handleDeleteCustomer(lead.id, `${lead.firstName} ${lead.lastName}`)}
  className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
- title="Delete Customer"
+ title={isGreek ? 'Διαγραφή πελάτη' : 'Delete Customer'}
  >
  <Trash2 className="w-3.5 h-3.5" />
  </button>
@@ -766,7 +766,7 @@ export const Customers: React.FC = () => {
  {totalCustomers > 0 && (
  <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-white">
  <div className="flex items-center gap-2">
- <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">Customers per page:</span>
+ <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">{isGreek ? 'Πελάτες ανά σελίδα:' : 'Customers per page:'}</span>
  <select
  value={customersPerPage}
  onChange={(e) => {
@@ -780,7 +780,7 @@ export const Customers: React.FC = () => {
  <option value={100}>100</option>
  </select>
  <span className="text-[10px] text-gray-400 font-medium ml-4 uppercase tracking-widest hidden sm:inline">
- Showing {indexOfFirstCustomer + 1} to {indexOfLastCustomer} of {totalCustomers.toLocaleString()}
+ {isGreek ? 'Εμφάνιση' : 'Showing'} {indexOfFirstCustomer + 1} {isGreek ? 'έως' : 'to'} {indexOfLastCustomer} {isGreek ? 'από' : 'of'} {totalCustomers.toLocaleString()}
  </span>
  </div>
  <div className="flex items-center gap-1.5">
@@ -791,7 +791,7 @@ export const Customers: React.FC = () => {
  disabled={currentPage === 1}
  className="h-8 px-3 text-[10px] font-bold uppercase tracking-widest border-gray-200 hover:bg-gray-50 text-gray-600 disabled:opacity-50"
  >
- Prev
+ {isGreek ? 'Προηγ.' : 'Prev'}
  </Button>
  <div className="flex items-center gap-1 mx-2 hidden sm:flex">
  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -820,7 +820,7 @@ export const Customers: React.FC = () => {
  disabled={currentPage === totalPages}
  className="h-8 px-3 text-[10px] font-bold uppercase tracking-widest border-gray-200 hover:bg-gray-50 text-gray-600 disabled:opacity-50"
  >
- Next
+ {isGreek ? 'Επόμ.' : 'Next'}
  </Button>
  </div>
  </div>

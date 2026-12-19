@@ -35,6 +35,13 @@ export const SalesAnalyticsDashboard = () => {
    };
  }, []);
 
+ const t = (el: string, en: string) => (isGreek ? el : en);
+ const statusLabelsEl: Record<string, string> = {
+   completed: 'Ολοκληρώθηκε', confirmed: 'Επιβεβαιωμένο', arrived: 'Προσήλθε', pending: 'Σε αναμονή',
+   in_progress: 'Σε εξέλιξη', cancelled: 'Ακυρώθηκε', no_show: 'Δεν προσήλθε', missed: 'Αναπάντητη',
+ };
+ const statusLabel = (value: any) => (isGreek && statusLabelsEl[String(value || '').toLowerCase()]) || value;
+
  const [isLoading, setIsLoading] = useState(true);
  const [data, setData] = useState<any>(null);
  const [loadError, setLoadError] = useState<string | null>(null);
@@ -79,7 +86,7 @@ export const SalesAnalyticsDashboard = () => {
  setData(res.data);
  } catch (error) {
  console.error('Failed to fetch performance dashboard data', error);
- setLoadError('Failed to load the performance dashboard. Please try again.');
+ setLoadError(t('Αποτυχία φόρτωσης του πίνακα απόδοσης. Δοκιμάστε ξανά.', 'Failed to load the performance dashboard. Please try again.'));
  setData(null);
  } finally {
  setIsLoading(false);
@@ -155,7 +162,7 @@ export const SalesAnalyticsDashboard = () => {
  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
  <div>
  <h1 className="text-2xl font-black text-gray-900 tracking-tight">{isGreek ? 'Πίνακας πωλήσεων' : 'Sales Analytics & Performance'}</h1>
- <p className="text-sm text-gray-500 font-medium">Analyze bookings, tasks, and team conversions.</p>
+ <p className="text-sm text-gray-500 font-medium">{t('Ανάλυση κρατήσεων, εργασιών και μετατροπών της ομάδας.', 'Analyze bookings, tasks, and team conversions.')}</p>
  </div>
 
  <div className="flex flex-wrap items-center gap-3">
@@ -165,7 +172,7 @@ export const SalesAnalyticsDashboard = () => {
  onChange={(e) => setDateRange(prev => ({ ...prev, startDate: e.target.value }))}
  className="p-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-700"
  />
- <span className="text-gray-400 font-black">TO</span>
+ <span className="text-gray-400 font-black">{t('ΕΩΣ', 'TO')}</span>
  <input
  type="date"
  value={dateRange.endDate}
@@ -179,7 +186,7 @@ export const SalesAnalyticsDashboard = () => {
  onChange={(e) => setSelectedSalesPerson(e.target.value)}
  className="p-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 min-w-[150px] shadow-sm"
  >
- <option value="">All Agents</option>
+ <option value="">{t('Όλοι οι πωλητές', 'All Agents')}</option>
  {salespersons.filter(sp => sp.role?.toLowerCase() === 'salesperson').map(sp => (
  <option key={sp.id} value={sp.id}>{sp.firstName} {sp.lastName}</option>
  ))}
@@ -191,14 +198,14 @@ export const SalesAnalyticsDashboard = () => {
  onChange={(e) => setSelectedClinic(e.target.value)}
  className="p-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 min-w-[150px] shadow-sm"
  >
- <option value="">All Clinics</option>
+ <option value="">{t('Όλες οι κλινικές', 'All Clinics')}</option>
  {clinics.map(clinic => (
  <option key={clinic.id} value={clinic.id}>{clinic.name}</option>
  ))}
  </select>
 
  <Button onClick={fetchDashboardData} className="bg-blue-600 hover:bg-blue-700 text-white shadow">
- <Filter className="w-4 h-4 mr-2" /> Apply
+ <Filter className="w-4 h-4 mr-2" /> {t('Εφαρμογή', 'Apply')}
  </Button>
  </div>
  </div>
@@ -206,16 +213,16 @@ export const SalesAnalyticsDashboard = () => {
  {isLoading ? (
  <div className="flex flex-col items-center justify-center p-20 gap-4">
  <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
- <span className="text-sm font-black uppercase tracking-widest text-blue-600">Gathering Intelligence...</span>
+ <span className="text-sm font-black uppercase tracking-widest text-blue-600">{t('Φόρτωση δεδομένων...', 'Gathering Intelligence...')}</span>
  </div>
  ) : loadError ? (
  <div className="flex flex-col items-center justify-center p-20 gap-4">
  <span className="text-sm font-black uppercase tracking-widest text-red-600">{loadError}</span>
- <button onClick={fetchDashboardData} className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-black uppercase tracking-widest">Retry</button>
+ <button onClick={fetchDashboardData} className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-black uppercase tracking-widest">{t('Επανάληψη', 'Retry')}</button>
  </div>
  ) : !data ? (
  <div className="flex flex-col items-center justify-center p-20 gap-4">
- <span className="text-sm font-black uppercase tracking-widest text-slate-400">No data for the selected period.</span>
+ <span className="text-sm font-black uppercase tracking-widest text-slate-400">{t('Δεν υπάρχουν δεδομένα για την επιλεγμένη περίοδο.', 'No data for the selected period.')}</span>
  </div>
  ) : (
  <div className="space-y-12">
@@ -224,7 +231,7 @@ export const SalesAnalyticsDashboard = () => {
  <div className="space-y-4 shadow-sm pb-2">
  <div className="flex items-center gap-2 mb-2">
  <Target className="w-4 h-4 text-slate-800" />
- <h2 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">01. Revenue Control</h2>
+ <h2 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">{t('01. Έλεγχος εσόδων', '01. Revenue Control')}</h2>
  </div>
  <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
  {/* 1. Monthly Target */}
@@ -234,14 +241,14 @@ export const SalesAnalyticsDashboard = () => {
  </div>
  <CardContent className="p-5 flex flex-col justify-between h-full">
  <div>
- <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Monthly Target</p>
+ <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">{t('Μηνιαίος στόχος', 'Monthly Target')}</p>
  <div className="flex items-baseline gap-1">
  <span className="text-xl font-bold opacity-60">€</span>
  <h3 className="text-3xl font-black tracking-tighter">{(data.monthlyTarget || 125000).toLocaleString()}</h3>
  </div>
  </div>
  <div>
- <span className="text-[8px] font-black uppercase tracking-widest bg-white/10 px-2.5 py-1 rounded">Quota Active</span>
+ <span className="text-[8px] font-black uppercase tracking-widest bg-white/10 px-2.5 py-1 rounded">{t('Ενεργός στόχος', 'Quota Active')}</span>
  </div>
  </CardContent>
  </Card>
@@ -250,7 +257,7 @@ export const SalesAnalyticsDashboard = () => {
  <Card className="border-none shadow-sm bg-white overflow-hidden border border-slate-100 rounded-xl h-36">
  <CardContent className="p-5 flex flex-col justify-between h-full">
  <div>
- <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Revenue MTD</p>
+ <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">{t('Έσοδα μήνα', 'Revenue MTD')}</p>
  <div className="flex items-baseline gap-1 flex-wrap">
  <span className="text-xl font-bold text-slate-400">€</span>
  <h3 className="text-3xl font-black tracking-tighter text-slate-900">
@@ -260,7 +267,7 @@ export const SalesAnalyticsDashboard = () => {
  </div>
  <div>
  <span className="bg-emerald-500 text-white border-none font-black text-[8px] uppercase tracking-widest px-2.5 py-1 rounded">
- Live Collections
+ {t('Εισπράξεις σε πραγματικό χρόνο', 'Live Collections')}
  </span>
  </div>
  </CardContent>
@@ -271,7 +278,7 @@ export const SalesAnalyticsDashboard = () => {
  <CardContent className="p-5 flex flex-col justify-between h-full">
  <div>
  <div className="flex justify-between items-start">
- <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Target Achievement</p>
+ <p className="text-[9px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">{t('Επίτευξη στόχου', 'Target Achievement')}</p>
  <Activity className="w-3 h-3 text-blue-500" />
  </div>
  <h3 className="text-3xl font-black tracking-tighter text-blue-600">
@@ -286,7 +293,7 @@ export const SalesAnalyticsDashboard = () => {
  />
  </div>
  <p className="text-[8px] text-slate-400 font-bold mt-1.5 uppercase tracking-widest">
- €{amountRemaining.toLocaleString()} to Goal
+ {isGreek ? `Απομένουν €${amountRemaining.toLocaleString()} έως τον στόχο` : `€${amountRemaining.toLocaleString()} to Goal`}
  </p>
  </div>
  </CardContent>
@@ -296,7 +303,7 @@ export const SalesAnalyticsDashboard = () => {
  <Card className="border-none shadow-sm bg-[#3b82f6] text-white overflow-hidden relative rounded-xl h-36">
  <CardContent className="p-5 flex flex-col justify-between h-full">
  <div>
- <p className="text-[9px] font-black uppercase tracking-[0.2em] text-blue-200 mb-1">Conversion Ratio</p>
+ <p className="text-[9px] font-black uppercase tracking-[0.2em] text-blue-200 mb-1">{t('Ποσοστό μετατροπής', 'Conversion Ratio')}</p>
  <h3 className="text-3xl font-black tracking-tighter">
  {data.salesConversionAnalytics?.leads > 0
  ? ((Number(data.salesConversionAnalytics.confirmedBookings || 0) / Number(data.salesConversionAnalytics.leads)) * 100).toFixed(0)
@@ -305,7 +312,7 @@ export const SalesAnalyticsDashboard = () => {
  </div>
  <div className="flex items-center justify-between text-[10px] font-black mt-2">
  <div className="flex flex-col text-left">
- <span className="text-blue-200 text-[7px] uppercase tracking-widest">Bookings</span>
+ <span className="text-blue-200 text-[7px] uppercase tracking-widest">{t('Κρατήσεις', 'Bookings')}</span>
  <span className="text-base leading-none">{data.salesConversionAnalytics?.confirmedBookings || 0}</span>
  </div>
  <div className="flex flex-col text-right">
@@ -323,7 +330,7 @@ export const SalesAnalyticsDashboard = () => {
  <div className="space-y-4">
  <div className="flex items-center gap-2 mb-2">
  <Zap className="w-4 h-4 text-slate-800" />
- <h2 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">02. Sales Intelligence</h2>
+ <h2 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">{t('02. Εικόνα πωλήσεων', '02. Sales Intelligence')}</h2>
  </div>
  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
  {/* 1. Hot Leads */}
@@ -333,7 +340,7 @@ export const SalesAnalyticsDashboard = () => {
  <TrendingUp className="w-5 h-5" />
  </div>
  <div className="flex flex-col">
- <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Hot Leads</p>
+ <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">{t('Θερμά leads', 'Hot Leads')}</p>
  <h3 className="text-lg font-black text-slate-900 leading-none mt-1">{data.actionCenter?.hotLeads || 0}</h3>
  </div>
  </CardContent>
@@ -346,7 +353,7 @@ export const SalesAnalyticsDashboard = () => {
  <Clock className="w-5 h-5" />
  </div>
  <div className="flex flex-col">
- <p className="text-[9px] font-black uppercase tracking-widest text-blue-600">Follow-up Today</p>
+ <p className="text-[9px] font-black uppercase tracking-widest text-blue-600">{t('Επανεπικοινωνίες σήμερα', 'Follow-up Today')}</p>
  <h3 className="text-lg font-black text-slate-900 leading-none mt-1">{data.actionCenter?.followupsDueToday || 0}</h3>
  </div>
  </CardContent>
@@ -359,7 +366,7 @@ export const SalesAnalyticsDashboard = () => {
  <AlertTriangle className="w-5 h-5" />
  </div>
  <div className="flex flex-col">
- <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">No Contact 7 Days</p>
+ <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">{t('Χωρίς επικοινωνία 7 ημέρες', 'No Contact 7 Days')}</p>
  <h3 className="text-lg font-black text-slate-900 leading-none mt-1">{data.actionCenter?.noContact7Days || 0}</h3>
  </div>
  </CardContent>
@@ -372,7 +379,7 @@ export const SalesAnalyticsDashboard = () => {
  <Activity className="w-5 h-5" />
  </div>
  <div className="flex flex-col">
- <p className="text-[9px] font-black uppercase tracking-widest text-red-600">Overdue Tasks</p>
+ <p className="text-[9px] font-black uppercase tracking-widest text-red-600">{t('Εκπρόθεσμες εργασίες', 'Overdue Tasks')}</p>
  <h3 className="text-lg font-black text-slate-900 leading-none mt-1">{data.actionCenter?.overdueTasks || 0}</h3>
  </div>
  </CardContent>
@@ -384,14 +391,14 @@ export const SalesAnalyticsDashboard = () => {
  <div className="space-y-8">
  <div className="flex items-center gap-2 mb-2">
  <TrendingUp className="w-4 h-4 text-slate-800" />
- <h2 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">03. Pipeline & Distribution</h2>
+ <h2 className="text-[11px] font-black text-slate-800 uppercase tracking-[0.2em]">{t('03. Ροή πωλήσεων & κατανομή', '03. Pipeline & Distribution')}</h2>
  </div>
 
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
  {/* 1. Leads by Status */}
  <Card className="border-none shadow-sm bg-white overflow-hidden rounded-xl">
  <CardHeader className="pt-6 px-6 pb-2">
- <CardTitle className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-400">Leads by Status Pipeline</CardTitle>
+ <CardTitle className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-400">{t('Leads ανά κατάσταση', 'Leads by Status Pipeline')}</CardTitle>
  </CardHeader>
  <CardContent className="p-6 h-72">
  {data.pipeline?.leadsByStatus?.length > 0 ? (
@@ -407,7 +414,7 @@ export const SalesAnalyticsDashboard = () => {
  ) : (
  <div className="w-full h-full flex flex-col items-center justify-center text-slate-300">
  <TrendingUp className="w-8 h-8 mb-2 opacity-50" />
- <span className="text-[10px] uppercase font-black tracking-widest">No Pipeline Data</span>
+ <span className="text-[10px] uppercase font-black tracking-widest">{t('Δεν υπάρχουν δεδομένα', 'No Pipeline Data')}</span>
  </div>
  )}
  </CardContent>
@@ -416,7 +423,7 @@ export const SalesAnalyticsDashboard = () => {
  {/* 2. Source Breakdown */}
  <Card className="border-none shadow-sm bg-white overflow-hidden rounded-xl">
  <CardHeader className="pt-6 px-6 pb-2">
- <CardTitle className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-400">Meta Form Source Intelligence</CardTitle>
+ <CardTitle className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-400">{t('Ανάλυση πηγών (φόρμες Meta)', 'Meta Form Source Intelligence')}</CardTitle>
  </CardHeader>
  <CardContent className="p-6 h-72">
  {data.pipeline?.sourceBreakdown?.length > 0 ? (
@@ -443,7 +450,7 @@ export const SalesAnalyticsDashboard = () => {
  ) : (
  <div className="w-full h-full flex flex-col items-center justify-center text-slate-300">
  <PieChartIcon className="w-8 h-8 mb-2 opacity-50" />
- <span className="text-[10px] uppercase font-black tracking-widest">No Source Data</span>
+ <span className="text-[10px] uppercase font-black tracking-widest">{t('Δεν υπάρχουν δεδομένα πηγών', 'No Source Data')}</span>
  </div>
  )}
  </CardContent>
@@ -453,7 +460,7 @@ export const SalesAnalyticsDashboard = () => {
  {canSeeFinancials && (
  <Card className="border-none shadow-sm bg-white overflow-hidden rounded-xl">
  <CardHeader className="pt-6 px-6 pb-2">
- <CardTitle className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-400">Clinic Attribution (Revenue)</CardTitle>
+ <CardTitle className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-400">{t('Κατανομή ανά κλινική (έσοδα)', 'Clinic Attribution (Revenue)')}</CardTitle>
  </CardHeader>
  <CardContent className="p-6 h-72">
  {data.clinicPerformance?.length > 0 ? (
@@ -463,13 +470,13 @@ export const SalesAnalyticsDashboard = () => {
  <XAxis type="number" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
  <YAxis dataKey="name" type="category" tick={{ fontSize: 9, fontWeight: 'bold' }} width={80} axisLine={false} tickLine={false} />
  <RechartsTooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} formatter={(val: any) => `€${val.toLocaleString()}`} />
- <Bar dataKey="revenue" name="MTD Revenue" fill="#10b981" radius={[0, 4, 4, 0]} maxBarSize={30} />
+ <Bar dataKey="revenue" name={t('Έσοδα μήνα', 'MTD Revenue')} fill="#10b981" radius={[0, 4, 4, 0]} maxBarSize={30} />
  </BarChart>
  </ResponsiveContainer>
  ) : (
  <div className="w-full h-full flex flex-col items-center justify-center text-slate-300">
  <Building className="w-8 h-8 mb-2 opacity-50" />
- <span className="text-[10px] uppercase font-black tracking-widest">No Clinic Data</span>
+ <span className="text-[10px] uppercase font-black tracking-widest">{t('Δεν υπάρχουν δεδομένα κλινικών', 'No Clinic Data')}</span>
  </div>
  )}
  </CardContent>
@@ -489,14 +496,14 @@ export const SalesAnalyticsDashboard = () => {
  <XAxis dataKey="salesPersonName" tick={{ fontSize: 9, fontWeight: 'bold' }} axisLine={false} tickLine={false} />
  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 9 }} />
  <RechartsTooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
- {canSeeFinancials && <Bar dataKey="totalRevenue" name="Revenue Contributed" fill="#6366f1" radius={[4, 4, 0, 0]} maxBarSize={60} />}
- <Bar dataKey="calls" name="Calls Made" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={60} />
+ {canSeeFinancials && <Bar dataKey="totalRevenue" name={t('Συνεισφορά εσόδων', 'Revenue Contributed')} fill="#6366f1" radius={[4, 4, 0, 0]} maxBarSize={60} />}
+ <Bar dataKey="calls" name={t('Κλήσεις', 'Calls Made')} fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={60} />
  </BarChart>
  </ResponsiveContainer>
  ) : (
  <div className="w-full h-full flex flex-col items-center justify-center text-slate-300">
  <User className="w-8 h-8 mb-2 opacity-50" />
- <span className="text-[10px] uppercase font-black tracking-widest">No Agent Data</span>
+ <span className="text-[10px] uppercase font-black tracking-widest">{t('Δεν υπάρχουν δεδομένα πωλητών', 'No Agent Data')}</span>
  </div>
  )}
  </CardContent>
@@ -511,21 +518,21 @@ export const SalesAnalyticsDashboard = () => {
  <Filter className="w-4 h-4 text-blue-600" />
  {isGreek ? 'Ημερήσια δραστηριότητα και έσοδα' : 'Daily Activity & Revenue'}
  </h3>
- <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">Real-time Daily Record</p>
+ <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">{t('Ημερήσια καταγραφή σε πραγματικό χρόνο', 'Real-time Daily Record')}</p>
  </div>
  <div className="flex flex-wrap gap-3">
  <div className="relative">
  <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
  <input
  type="text"
- placeholder="Quick Search..."
+ placeholder={t('Γρήγορη αναζήτηση...', 'Quick Search...')}
  className="pl-9 pr-4 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold w-full max-w-[16rem] sm:w-64 shadow-sm"
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
  />
  </div>
  <Button onClick={handleExport} variant="outline" className="border-slate-200 hover:bg-white text-slate-700 font-bold bg-white text-[9px] rounded-lg h-8 shadow-sm">
- <Download className="w-3 h-3 mr-2" /> Export
+ <Download className="w-3 h-3 mr-2" /> {t('Εξαγωγή', 'Export')}
  </Button>
  </div>
  </div>
@@ -534,12 +541,12 @@ export const SalesAnalyticsDashboard = () => {
  <table className="w-full text-left text-sm whitespace-nowrap">
  <thead className="bg-slate-50/80 text-[10px] uppercase font-black tracking-widest text-slate-400 border-b border-slate-100">
  <tr>
- <th className="p-4">Customer Details</th>
- <th className="p-4">Agent</th>
- <th className="p-4">Type / Action</th>
- <th className="p-4">Status</th>
- {canSeeFinancials && <th className="p-4">Revenue</th>}
- <th className="p-4">Date</th>
+ <th className="p-4">{t('Στοιχεία πελάτη', 'Customer Details')}</th>
+ <th className="p-4">{t('Πωλητής', 'Agent')}</th>
+ <th className="p-4">{t('Τύπος / Ενέργεια', 'Type / Action')}</th>
+ <th className="p-4">{t('Κατάσταση', 'Status')}</th>
+ {canSeeFinancials && <th className="p-4">{t('Έσοδα', 'Revenue')}</th>}
+ <th className="p-4">{t('Ημερομηνία', 'Date')}</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-slate-50 bg-white">
@@ -564,7 +571,7 @@ export const SalesAnalyticsDashboard = () => {
  ['cancelled', 'no_show', 'missed'].includes(row.bookingStatus?.toLowerCase()) ? 'bg-red-100 text-red-700' :
  'bg-amber-100 text-amber-700'
  }`}>
- {row.bookingStatus !== 'N/A' ? row.bookingStatus : row.taskResult}
+ {statusLabel(row.bookingStatus !== 'N/A' ? row.bookingStatus : row.taskResult)}
  </span>
  </td>
  {canSeeFinancials && (
@@ -588,7 +595,7 @@ export const SalesAnalyticsDashboard = () => {
 
  <div className="p-4 border-t border-slate-100 flex justify-between items-center bg-slate-50/20">
  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
- Log entries: {filteredReport.length} records found
+ {isGreek ? `Εγγραφές: βρέθηκαν ${filteredReport.length}` : `Log entries: ${filteredReport.length} records found`}
  </span>
  <div className="flex gap-2">
  <Button
@@ -597,7 +604,7 @@ export const SalesAnalyticsDashboard = () => {
  disabled={currentPage === 1}
  className="text-[10px] h-8 bg-white font-bold px-4"
  >
- Previous
+ {t('Προηγούμενο', 'Previous')}
  </Button>
  <Button
  variant="outline" size="sm"
@@ -605,7 +612,7 @@ export const SalesAnalyticsDashboard = () => {
  disabled={currentPage * itemsPerPage >= filteredReport.length}
  className="text-[10px] h-8 bg-white font-bold px-4"
  >
- Next
+ {t('Επόμενο', 'Next')}
  </Button>
  </div>
  </div>

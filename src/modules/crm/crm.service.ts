@@ -3505,8 +3505,10 @@ export class CrmService implements OnModuleInit {
       if (filters?.dateRange === 'today_overdue') {
         // Default view of the Tasks page: everything open that is already late, plus today's tasks
         const today = this.taskDateRange('today') as { start: Date; end: Date };
+        // Cancelled tasks are not work for today: they only show when "Cancelled" is asked for.
+        const todayStatus = String(filters?.status || '').toLowerCase() === 'cancelled' ? '' : " AND action.status <> 'cancelled'";
         qb.andWhere(
-          "((action.status IN ('pending', 'in_progress') AND action.dueDate < CURRENT_TIMESTAMP) OR (action.dueDate >= :rangeStart AND action.dueDate < :rangeEnd))",
+          `((action.status IN ('pending', 'in_progress') AND action.dueDate < CURRENT_TIMESTAMP) OR (action.dueDate >= :rangeStart AND action.dueDate < :rangeEnd${todayStatus}))`,
           { rangeStart: today.start, rangeEnd: today.end },
         );
       } else if (filters?.dateRange && filters.dateRange !== 'all') {
@@ -4093,10 +4095,21 @@ export class CrmService implements OnModuleInit {
       .orderBy("date", "ASC");
 
     const tsStats = await timeSeriesQ.getRawMany();
-    const turnoverTimeSeries = tsStats.map(t => ({
+    let turnoverTimeSeries = tsStats.map(t => ({
       date: t.date?.toISOString ? t.date.toISOString().split('T')[0] : t.date,
       amount: parseFloat(t.amount || 0)
     }));
+
+    // Revenue of the SELECTED period, with the one shared definition (payments received, whole
+    // Athens days), so this page shows the same amount as the admin Overview and the Payments
+    // ledger for the same dates. The monthly target figures above stay month-to-date.
+    const periodRevenueRange = revenueDayRange(startOfPeriod, endOfPeriod);
+    const periodRevenueFilters = { ...periodRevenueRange, salespersonId: isAll ? undefined : salespersonId };
+    const periodRevenue = await getPaidRevenueTotal(this.appointmentsRepository.manager, periodRevenueFilters);
+    const paidByDay = await getPaidRevenueByDay(this.appointmentsRepository.manager, periodRevenueFilters);
+    turnoverTimeSeries = Array.from(paidByDay.entries())
+      .map(([date, amount]) => ({ date, amount }))
+      .sort((a, b) => a.date.localeCompare(b.date));
     let agentLeaderboard = [];
     if (isAll) {
       const leaderboardQ = this.appointmentsRepository
@@ -4140,6 +4153,7 @@ export class CrmService implements OnModuleInit {
         monthlyTarget: Math.round(monthlyTarget),
         targetIsSet,
         achieved: achievedMtd,
+        periodRevenue,
         progress: targetIsSet ? parseFloat(progress.toFixed(4)) : null,
         expectedProgress: parseFloat(expectedProgress.toFixed(4)),
         pacingDelta: parseFloat(pacingDelta.toFixed(4)),

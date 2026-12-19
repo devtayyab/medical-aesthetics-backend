@@ -140,14 +140,24 @@ export class AccountLinksService {
   }
 
   /** Short-lived token that ties step 2 of the login (email code) to step 1 (password). */
-  signLoginChallenge(user: User): string {
+  /**
+   * `pendingPasswordHash`: the (already hashed) password an existing customer without a password
+   * typed on the registration form. It only becomes her password once the emailed code proves
+   * the mailbox is hers (AuthService.verifyLoginCode); until then it lives in this signed token.
+   */
+  signLoginChallenge(user: User, pendingPasswordHash?: string): string {
     return this.jwtService.sign(
-      { sub: user.id, purpose: 'login_challenge' },
+      { sub: user.id, purpose: 'login_challenge', ...(pendingPasswordHash ? { pph: pendingPasswordHash } : {}) },
       { secret: this.secret, expiresIn: '15m' },
     );
   }
 
-  verifyLoginChallenge(token: string): { sub: string } {
+  /** Whether an email can be delivered to this user at all (real, not bounced address). */
+  async canEmail(user: User): Promise<boolean> {
+    return !(await this.isBlockedRecipient(user));
+  }
+
+  verifyLoginChallenge(token: string): { sub: string; pph?: string } {
     let payload: any;
     try {
       payload = this.jwtService.verify(token, { secret: this.secret });

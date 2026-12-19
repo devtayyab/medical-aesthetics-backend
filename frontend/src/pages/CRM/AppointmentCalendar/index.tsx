@@ -44,7 +44,10 @@ export const AppointmentCalendar: React.FC = () => {
 
   // ── View State ──────────────────────────────────────────────────────────────
   const [viewDate, setViewDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<CalendarView>('week');
+  const [viewMode, setViewMode] = useState<CalendarView>(() =>
+    // Phones open in Day view: a week of columns cuts the names off.
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week',
+  );
   // A salesperson opens on one clinic (the last one they viewed), not "All Clinics"; they can
   // still widen the view. Everyone sees every salesperson's row: all appointments are visible
   // to the whole team, each in the row of the salesperson it belongs to.
@@ -52,6 +55,8 @@ export const AppointmentCalendar: React.FC = () => {
   const lastClinicKey = `calendar.lastClinicId:${user?.id || ''}`;
   const [filters, setFilters] = useState<CalendarFilters>(() => {
     if (!isSalesperson) return DEFAULT_FILTERS;
+    // On a phone the calendar opens on all clinics (one tap less before the day's work).
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return DEFAULT_FILTERS;
     let last = '';
     try {
       last = localStorage.getItem(lastClinicKey) || '';
@@ -461,7 +466,7 @@ export const AppointmentCalendar: React.FC = () => {
         />
 
         {/* Stats Strip */}
-        <div className="bg-white border-b border-slate-100 px-4 py-2.5 flex items-center gap-3 overflow-x-auto">
+        <div className="bg-white border-b border-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
           <StatBadge
             icon={<Calendar className="w-3.5 h-3.5" />}
             label={t('Σύνολο', 'Total')}

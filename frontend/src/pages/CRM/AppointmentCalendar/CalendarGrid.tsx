@@ -4,7 +4,7 @@ import { format, isToday, startOfWeek, endOfWeek, eachDayOfInterval, startOfDay 
 import { Trash2, Lock, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminAPI } from '@/services/api';
-import { HOUR_HEIGHT_PX, SLOT_INTERVAL_MIN } from './constants';
+import { HOUR_HEIGHT_PX, SLOT_INTERVAL_MIN, localizeBlockReason } from './constants';
 import { AppointmentCard, AppointmentPopover } from './AppointmentCard';
 import { getClinicLocalDate, getClinicLocalTime } from './useCalendarData';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -224,13 +224,17 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   // Day view opens around the current hour (or 08:00 outside working hours)
   useEffect(() => {
     if (viewMode !== 'day') return;
-    const timer = setTimeout(() => {
-      if (!scrollContainerRef.current) return;
+    // Tried a few times: on a slow phone the grid is not laid out yet at the first attempt and
+    // the day stayed at 00:00. A later attempt never undoes a scroll the user already made.
+    const apply = (first: boolean) => {
+      const el = scrollContainerRef.current;
+      if (!el || (!first && el.scrollTop > 10)) return;
       const currentHour = new Date().getHours();
       const target = currentHour >= 8 && currentHour <= 20 ? Math.max(0, (currentHour - 1) * HOUR_HEIGHT_PX) : 8 * HOUR_HEIGHT_PX;
-      scrollContainerRef.current.scrollTop = target;
-    }, 120);
-    return () => clearTimeout(timer);
+      el.scrollTop = target;
+    };
+    const timers = [120, 600, 1500].map((delay, i) => setTimeout(() => apply(i === 0), delay));
+    return () => timers.forEach(clearTimeout);
   }, [viewDate, viewMode]);
 
   // ── Overlap lanes inside one day-view column ─────────────────────────────────
@@ -412,7 +416,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                               onClick={e => e.stopPropagation()}
                               className="group/block w-full min-w-0 flex items-center gap-1.5 px-1.5 rounded-md border border-slate-300 bg-slate-200 text-slate-600 cursor-default"
                               style={{ minHeight: 24 }}
-                              title={[item.block.label, item.block.slot.reason || t('Δεσμευμένο', 'Blocked')].filter(Boolean).join(' · ')}
+                              title={[item.block.label, localizeBlockReason(item.block.slot.reason, isGreek) || t('Δεσμευμένο', 'Blocked')].filter(Boolean).join(' · ')}
                             >
                               <Lock className="w-3 h-3 text-slate-500 flex-shrink-0" />
                               <span className="text-[11px] font-bold tabular-nums flex-shrink-0">{item.block.label.split(' · ')[0]}</span>
@@ -420,6 +424,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                                 {item.block.slot.providerId && salespersonIds.has(item.block.slot.providerId)
                                   ? t('Δεσμευμένο', 'Blocked')
                                   : item.block.slot.wholeClinic || item.block.isFullDay
+                                    || (Number(clinics.find(c => c.id === item.block.slot.clinicId)?.treatmentRooms) || 1) < 2
                                     ? t('Μη διαθέσιμο', 'Unavailable')
                                     : t('Δεσμευμένη αίθουσα', 'Room blocked')}{item.block.label.includes(' · ') ? ` · ${item.block.label.split(' · ').slice(1).join(' · ')}` : ''}
                               </span>
@@ -533,7 +538,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         }}
                       >
                         <div className="absolute top-0.5 right-0.5 flex items-center gap-1 pointer-events-auto" onClick={e => e.stopPropagation()}>
-                          <span className="text-[8px] font-bold uppercase text-slate-400 flex items-center gap-0.5" title={b.slot.reason || t('Δεσμευμένο', 'Blocked')}>
+                          <span className="text-[8px] font-bold uppercase text-slate-400 flex items-center gap-0.5" title={localizeBlockReason(b.slot.reason, isGreek) || t('Δεσμευμένο', 'Blocked')}>
                             <Lock className="w-2.5 h-2.5" /> {t('Δεσμευμένο', 'Blocked')}
                           </span>
                           <button

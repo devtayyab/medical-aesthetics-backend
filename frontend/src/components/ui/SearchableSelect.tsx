@@ -24,6 +24,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   disabled = false,
   className = '',
 }) => {
+  const isGreek = typeof window !== 'undefined' && localStorage.getItem('preferredLang') === 'el';
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
@@ -81,7 +82,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               <input
                 type="text"
                 autoFocus
-                placeholder="Search..."
+                placeholder={isGreek ? 'Αναζήτηση...' : 'Search...'}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-[12px] focus:outline-none focus:ring-2 focus:ring-indigo-400"
@@ -90,7 +91,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           </div>
           <div className="overflow-y-auto p-1 flex-1">
             {filteredOptions.length === 0 ? (
-              <div className="p-3 text-center text-[12px] text-slate-400">No results found</div>
+              <div className="p-3 text-center text-[12px] text-slate-400">{isGreek ? 'Δεν βρέθηκαν αποτελέσματα' : 'No results found'}</div>
             ) : (
               filteredOptions.map(option => (
                 <button
