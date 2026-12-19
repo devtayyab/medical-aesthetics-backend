@@ -143,6 +143,12 @@ const messagesSlice = createSlice({
  ];
  }
  },
+ // Someone opened the conversation: their "read up to" time moves (the read ticks).
+ conversationRead: (state, action: PayloadAction<{ conversationId: string; userId: string; lastReadAt: string }>) => {
+ const conv = state.conversations.find(c => c.id === action.payload.conversationId);
+ const participant = conv?.participants?.find((p: any) => String(p.user?.id ?? p.userId) === String(action.payload.userId));
+ if (participant) participant.lastReadAt = action.payload.lastReadAt;
+ },
  newConversation: (state, action: PayloadAction<Conversation>) => {
  if (!state.conversations.find(c => c.id === action.payload.id)) {
  state.conversations.unshift({ ...action.payload, unreadCount: 1 }); // Assume 1 unread if new
@@ -197,6 +203,6 @@ const messagesSlice = createSlice({
  },
 });
 
-export const { setActiveConversation, receiveMessage, newConversation } = messagesSlice.actions;
+export const { setActiveConversation, receiveMessage, newConversation, conversationRead } = messagesSlice.actions;
 const messagesReducer: Reducer<MessagesState> = messagesSlice.reducer;
 export default messagesReducer;

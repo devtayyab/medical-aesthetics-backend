@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Send, ShieldCheck, Clock, ArrowLeft, Lock } from 'lucide-react';
+import { Send, ShieldCheck, Clock, ArrowLeft, Lock, Check, CheckCheck } from 'lucide-react';
 import type { RootState, AppDispatch } from '../../store';
 import { sendMessage, fetchMessages } from '../../store/slices/messagesSlice';
+import { api } from '../../services/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { conversationName, conversationInitials, personName } from './chatNames';
 
@@ -47,6 +48,43 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId, onBack }
       messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
     }
   }, [activeConversationMessages, conversationId]);
+
+  // A message that arrives while this conversation is open is read at once: tell the server,
+  // so the sender sees it as read (opening the conversation already does this).
+  const lastMessage = activeConversationMessages[activeConversationMessages.length - 1];
+  const lastIncomingId = lastMessage && lastMessage.senderId !== user?.id && lastMessage.conversationId === conversationId ? lastMessage.id : null;
+  const markedReadRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!lastIncomingId || isMessagesLoading) return;
+    if (markedReadRef.current === null) {
+      // First render with messages: fetchMessages has just marked them read.
+      markedReadRef.current = lastIncomingId;
+      return;
+    }
+    if (markedReadRef.current === lastIncomingId) return;
+    markedReadRef.current = lastIncomingId;
+    if (document.visibilityState !== 'visible') return;
+    api.post(`/messages/conversations/${conversationId}/read`).catch(() => undefined);
+  }, [lastIncomingId, conversationId, isMessagesLoading]);
+
+  // Day label between messages: "Σήμερα", "Χθες" or the date.
+  const dayKey = (value: string) => new Date(value).toDateString();
+  const dayLabel = (value: string) => {
+    const d = new Date(value);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return isGreek ? 'Σήμερα' : 'Today';
+    if (d.toDateString() === yesterday.toDateString()) return isGreek ? 'Χθες' : 'Yesterday';
+    return d.toLocaleDateString(isGreek ? 'el-GR' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  };
+
+  // "Read" = everyone else in the conversation has opened it after the message was sent.
+  const otherParticipants = (conversations.find(c => c.id === conversationId)?.participants || [])
+    .filter((p: any) => String(p.user?.id ?? p.userId) !== String(user?.id));
+  const isReadByOthers = (msg: any) =>
+    otherParticipants.length > 0 &&
+    otherParticipants.every((p: any) => p.lastReadAt && new Date(p.lastReadAt).getTime() >= new Date(msg.createdAt).getTime());
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,12 +199,22 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId, onBack }
           ) : (
             activeConversationMessages.map((msg, idx) => {
               const isMe = msg.senderId === user?.id;
+              const previous = activeConversationMessages[idx - 1];
+              const showDay = !previous || dayKey(previous.createdAt) !== dayKey(msg.createdAt);
+              const read = isMe && isReadByOthers(msg);
               return (
+                <React.Fragment key={msg.id || idx}>
+                {showDay && (
+                  <div className="flex justify-center py-1">
+                    <span className="px-3 py-1 rounded-full bg-white/80 border border-gray-200 text-[10px] font-black uppercase tracking-wider text-gray-500 shadow-2xs">
+                      {dayLabel(msg.createdAt)}
+                    </span>
+                  </div>
+                )}
                 <motion.div
                   initial={{ opacity: 0, y: 15, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ delay: idx * 0.03 }}
-                  key={msg.id || idx}
                   className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}
                 >
                   <div className="flex flex-col space-y-1 max-w-[85%] sm:max-w-[75%]">
@@ -190,9 +238,19 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ conversationId, onBack }
                       <span className="text-[9px] font-bold uppercase tracking-wider text-gray-400">
                         {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
                       </span>
+                      {isMe && (
+                        <span
+                          className={`flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider ${read ? 'text-emerald-600' : 'text-gray-400'}`}
+                          title={read ? (isGreek ? 'Διαβάστηκε' : 'Read') : (isGreek ? 'Εστάλη' : 'Sent')}
+                        >
+                          {read ? <CheckCheck size={12} /> : <Check size={12} />}
+                          {read ? (isGreek ? 'Διαβάστηκε' : 'Read') : (isGreek ? 'Εστάλη' : 'Sent')}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </motion.div>
+                </React.Fragment>
               );
             })
           )}

@@ -30,7 +30,7 @@ import { Toaster, toast } from"react-hot-toast";
 import { ConfirmDialogHost } from "@/components/molecules/ConfirmDialog";
 import { initializeFirebase, showBrowserNotification } from"@/services/firebase";
 import { addNotification, fetchUnreadCount, setUnreadCount } from "@/store/slices/notificationsSlice";
-import { receiveMessage, newConversation } from "@/store/slices/messagesSlice";
+import { receiveMessage, newConversation, conversationRead } from "@/store/slices/messagesSlice";
 import { socketService } from "@/services/socket";
 import { playMessageSound, playNotificationSound } from "@/utils/notificationSound";
 import { isSafeRedirect } from "@/services/client";
@@ -349,6 +349,9 @@ function AppContent() {
  );
  }
  }
+ });
+ msgSocket.on('conversation-read', (payload: any) => {
+ if (payload?.conversationId && payload?.userId) dispatch(conversationRead(payload));
  });
  msgSocket.on('new-conversation', (conversation: any) => {
  dispatch(newConversation(conversation));

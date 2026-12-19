@@ -1,3 +1,4 @@
+import { foldedNameMatch } from '../../common/utils/name-search.util';
 import { Injectable, NotFoundException, ConflictException, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -110,7 +111,7 @@ export class UsersService {
     if (query?.search && query.search.trim()) {
       const searchTrimmed = query.search.trim();
       queryBuilder.andWhere(
-        '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR CONCAT(COALESCE(user.firstName, \'\'), \' \', COALESCE(user.lastName, \'\')) ILIKE :search OR CONCAT(COALESCE(user.lastName, \'\'), \' \', COALESCE(user.firstName, \'\')) ILIKE :search OR user.email ILIKE :search OR user.phone ILIKE :search)',
+        '(user.firstName ILIKE :search OR user.lastName ILIKE :search OR CONCAT(COALESCE(user.firstName, \'\'), \' \', COALESCE(user.lastName, \'\')) ILIKE :search OR CONCAT(COALESCE(user.lastName, \'\'), \' \', COALESCE(user.firstName, \'\')) ILIKE :search OR user.email ILIKE :search OR user.phone ILIKE :search OR ' + foldedNameMatch('user.firstName', 'user.lastName', ':search') + ')',
         { search: `%${searchTrimmed}%` },
       );
     }

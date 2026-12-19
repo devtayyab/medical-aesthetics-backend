@@ -8,6 +8,12 @@ import { User } from '../users/entities/user.entity';
 import { CreateConversationDto, SendMessageDto } from './dto/messages.dto';
 import { MessagesGateway } from './gateways/messages.gateway';
 import { stripUserPersonalData } from '../../common/utils/privacy.util';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+
+/** A new chat message for someone who does not have the site / app open (bell + push). */
+export const CHAT_MESSAGE_NOTIFY_EVENT = 'chat.message.notify';
+/** One reminder per conversation and person in this time, however many messages arrive. */
+const CHAT_NOTIFY_GAP_MS = 2 * 60 * 1000;
 
 @Injectable()
 export class MessagesService {
@@ -21,7 +27,24 @@ export class MessagesService {
         @InjectRepository(User)
         private userRepo: Repository<User>,
         private readonly gateway: MessagesGateway,
+        private readonly eventEmitter: EventEmitter2,
     ) { }
+
+    private readonly lastChatNotifyAt = new Map<string, number>();
+
+    /** Marks the conversation read for this user and tells the other side (the "read" ticks). */
+    async markConversationRead(userId: string, conversationId: string) {
+        const lastReadAt = new Date();
+        const result = await this.participantRepo.update({ userId, conversationId }, { lastReadAt });
+        if (!result.affected) throw new NotFoundException('Conversation not found or access denied');
+        const participants = await this.participantRepo.find({ where: { conversationId }, select: ['userId'] });
+        this.gateway.notifyParticipants(
+            participants.map((p) => p.userId),
+            'conversation-read',
+            { conversationId, userId, lastReadAt: lastReadAt.toISOString() },
+        );
+        return { conversationId, lastReadAt };
+    }
 
     async createConversation(userId: string, dto: CreateConversationDto) {
         const participantIds = [...new Set([...dto.participantIds, userId])];
@@ -113,6 +136,29 @@ export class MessagesService {
             sender: stripUserPersonalData(fullMessage.sender),
         });
 
+        // Whoever does not have the site / app open gets a notification (bell + push with sound).
+        try {
+            const now = Date.now();
+            const offline = participantIds.filter((pid) => {
+                if (pid === userId || this.gateway.isOnline(pid)) return false;
+                const key = `${conversationId}:${pid}`;
+                if (now - (this.lastChatNotifyAt.get(key) || 0) < CHAT_NOTIFY_GAP_MS) return false;
+                this.lastChatNotifyAt.set(key, now);
+                return true;
+            });
+            if (offline.length) {
+                const senderName = `${fullMessage?.sender?.firstName || ''} ${fullMessage?.sender?.lastName || ''}`.trim();
+                this.eventEmitter.emit(CHAT_MESSAGE_NOTIFY_EVENT, {
+                    recipientIds: offline,
+                    senderName,
+                    preview: String(dto.content || '').slice(0, 140),
+                    conversationId,
+                });
+            }
+        } catch {
+            // The message itself is already saved and delivered.
+        }
+
         return fullMessage;
     }
 
@@ -162,11 +208,8 @@ export class MessagesService {
             relations: ['sender'],
         });
 
-        // Mark as read
-        await this.participantRepo.update(
-            { userId, conversationId },
-            { lastReadAt: new Date() },
-        );
+        // Mark as read (and tell the other side)
+        await this.markConversationRead(userId, conversationId);
 
         return messages.reverse();
     }

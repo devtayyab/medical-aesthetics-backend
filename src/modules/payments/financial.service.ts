@@ -1,3 +1,4 @@
+import { foldedNameMatch } from '../../common/utils/name-search.util';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -146,7 +147,8 @@ export class FinancialService {
             qb.andWhere(
                 `(u.firstName ILIKE :q OR u.lastName ILIKE :q OR u.email ILIKE :q OR u.phone ILIKE :q
                   OR CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, '')) ILIKE :q
-                  OR CONCAT(COALESCE(u.lastName, ''), ' ', COALESCE(u.firstName, '')) ILIKE :q)`,
+                  OR CONCAT(COALESCE(u.lastName, ''), ' ', COALESCE(u.firstName, '')) ILIKE :q
+                  OR ${foldedNameMatch('u.firstName', 'u.lastName', ':q')})`,
                 { q: `%${term}%` },
             );
         }

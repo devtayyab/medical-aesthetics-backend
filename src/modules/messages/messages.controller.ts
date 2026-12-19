@@ -57,6 +57,12 @@ export class MessagesController {
         return isClient(req.user) && message ? { ...message, sender: stripUserPersonalData(message.sender) } : message;
     }
 
+    @Post('conversations/:id/read')
+    @ApiOperation({ summary: 'Mark a conversation as read' })
+    async markRead(@Req() req, @Param('id') id: string) {
+        return this.messagesService.markConversationRead(req.user.id, id);
+    }
+
     @Get('conversations/:id/messages')
     @ApiOperation({ summary: 'Get messages for a conversation' })
     async getMessages(

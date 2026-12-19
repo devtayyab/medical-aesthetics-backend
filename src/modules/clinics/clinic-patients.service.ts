@@ -1,3 +1,4 @@
+import { foldedNameMatch } from '../../common/utils/name-search.util';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -173,7 +174,7 @@ export class ClinicPatientsService {
     if (query.search && query.search.trim()) {
       params.push(`%${query.search.trim()}%`);
       const p = `$${params.length}`;
-      searchSql = ` AND (CONCAT(u."firstName", ' ', u."lastName") ILIKE ${p} OR u.email ILIKE ${p} OR u.phone ILIKE ${p})`;
+      searchSql = ` AND (CONCAT(u."firstName", ' ', u."lastName") ILIKE ${p} OR u.email ILIKE ${p} OR u.phone ILIKE ${p} OR ${foldedNameMatch('u."firstName"', 'u."lastName"', p)})`;
     }
 
     // Page in SQL (a search with a limit must not load every client, e.g. all clients for admins)

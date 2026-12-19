@@ -1,3 +1,4 @@
+import { foldedNameMatch } from '../../common/utils/name-search.util';
 import { Injectable, NotFoundException,
   BadRequestException,
   ForbiddenException,
@@ -290,7 +291,7 @@ export class AdminService {
         ? searchTrimmed.replace(/\D/g, '').replace(/^(00)?30(?=\d{3})/, '')
         : '';
       queryBuilder.andWhere(
-        '(' + (searchDigits.length >= 3 ? "regexp_replace(COALESCE(user.phone, ''), '[^0-9]', '', 'g') LIKE :searchDigits OR " : '') + 'user.firstName ILIKE :search OR user.lastName ILIKE :search OR CONCAT(COALESCE(user.firstName, \'\'), \' \', COALESCE(user.lastName, \'\')) ILIKE :search OR CONCAT(COALESCE(user.lastName, \'\'), \' \', COALESCE(user.firstName, \'\')) ILIKE :search OR user.email ILIKE :search)',
+        '(' + (searchDigits.length >= 3 ? "regexp_replace(COALESCE(user.phone, ''), '[^0-9]', '', 'g') LIKE :searchDigits OR " : '') + 'user.firstName ILIKE :search OR user.lastName ILIKE :search OR CONCAT(COALESCE(user.firstName, \'\'), \' \', COALESCE(user.lastName, \'\')) ILIKE :search OR CONCAT(COALESCE(user.lastName, \'\'), \' \', COALESCE(user.firstName, \'\')) ILIKE :search OR user.email ILIKE :search OR ' + foldedNameMatch('user.firstName', 'user.lastName', ':search') + ')',
         { search: `%${searchTrimmed}%`, searchDigits: `%${searchDigits}%` }
       );
     }

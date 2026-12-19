@@ -1,7 +1,7 @@
 import { Injectable, forwardRef, Inject, OnModuleInit, OnApplicationBootstrap, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bull';
-import { EventEmitter2 } from '@nestjs/event-emitter';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { In, Repository } from 'typeorm';
 import { Queue } from 'bull';
 import { Notification } from './entities/notification.entity';
@@ -302,6 +302,24 @@ export class NotificationsService implements OnModuleInit, OnApplicationBootstra
 
   async notifyAdmins(title: string, message: string, data?: any, excludeIds: string[] = []): Promise<{ sentTo: number }> {
     return this.notifyUsers(await this.getAdminIds(), title, message, data, excludeIds);
+  }
+
+  /** New chat message for people who do not have the site / app open: bell + push. */
+  @OnEvent('chat.message.notify', { async: true })
+  async onChatMessageNotify(payload: { recipientIds: string[]; senderName?: string; preview?: string; conversationId?: string }) {
+    try {
+      const title = payload?.senderName ? `Νέο μήνυμα από ${payload.senderName}` : 'Νέο μήνυμα';
+      for (const recipientId of payload?.recipientIds || []) {
+        await this.create(recipientId, NotificationType.PUSH, title, payload.preview || '', {
+          type: 'message',
+          category: 'message',
+          conversationId: payload.conversationId,
+          link: '/messages',
+        });
+      }
+    } catch (err: any) {
+      this.logger.warn(`Chat message notification failed: ${err?.message || err}`);
+    }
   }
 
   /** Admins and salespeople, once each. */

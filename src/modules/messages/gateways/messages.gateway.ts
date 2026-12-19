@@ -72,6 +72,16 @@ export class MessagesGateway implements OnGatewayConnection, OnGatewayDisconnect
         }
     }
 
+    /** True while the user has the site / app open (at least one live socket). */
+    isOnline(userId: string): boolean {
+        try {
+            const rooms: Map<string, Set<string>> | undefined = (this.server as any)?.adapter?.rooms;
+            return (rooms?.get(`user:${userId}`)?.size || 0) > 0;
+        } catch {
+            return false;
+        }
+    }
+
     notifyParticipants(participantIds: string[], event: string, payload: any) {
         participantIds.forEach((pid) => {
             this.server.to(`user:${pid}`).emit(event, payload);

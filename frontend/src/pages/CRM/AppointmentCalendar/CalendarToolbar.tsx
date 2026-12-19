@@ -190,7 +190,7 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = ({
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>{t('Μόνο σε αναμονή', 'Pending Only (PENDING)')}</span>
+            <span>{pendingOnly ? t('Πίσω στο ημερολόγιο', 'Back to calendar') : t('Μόνο σε αναμονή', 'Pending Only (PENDING)')}</span>
             {pendingCount > 0 && (
               <span className={`min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-black flex items-center justify-center ${
                 pendingOnly ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'

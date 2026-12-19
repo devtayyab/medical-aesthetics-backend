@@ -1,3 +1,4 @@
+import { foldedNameMatch } from '../../common/utils/name-search.util';
 import { RecordPaymentDto } from '../clinics/dto/clinic.dto';
 import { ConflictException, Injectable, NotFoundException, BadRequestException, ForbiddenException, HttpException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -3375,7 +3376,7 @@ export class BookingsService {
 
     if (query.search) {
       baseQuery = baseQuery.andWhere(
-        '(CONCAT(client.firstName, \' \', client.lastName) ILIKE :search OR client.email ILIKE :search)',
+        '(CONCAT(client.firstName, \' \', client.lastName) ILIKE :search OR client.email ILIKE :search OR ' + foldedNameMatch('client.firstName', 'client.lastName', ':search') + ')',
         { search: `%${query.search}%` }
       );
     }

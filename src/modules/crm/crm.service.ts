@@ -1,3 +1,4 @@
+import { foldedNameMatch } from '../../common/utils/name-search.util';
 import { Injectable, NotFoundException, BadRequestException, Logger, ForbiddenException, OnModuleInit, Inject, forwardRef, HttpException } from '@nestjs/common';
 import { buildPaidRevenueQuery, getPaidRevenueBy, getPaidRevenueByDay, getPaidRevenueTotal, netPaidExpression, revenueDayRange } from '../payments/revenue.util';
 import { ConfigService } from '@nestjs/config';
@@ -1749,12 +1750,12 @@ export class CrmService implements OnModuleInit {
       if (tokens.length > 1) {
         tokenConditions = ' OR (' + tokens.map((t, idx) => {
           params[`w_${idx}`] = `%${t}%`;
-          return `(lead.firstName ILIKE :w_${idx} OR lead.lastName ILIKE :w_${idx} OR lead.email ILIKE :w_${idx} OR lead.phone ILIKE :w_${idx})`;
+          return `(lead.firstName ILIKE :w_${idx} OR lead.lastName ILIKE :w_${idx} OR lead.email ILIKE :w_${idx} OR lead.phone ILIKE :w_${idx} OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':w_' + idx)})`;
         }).join(' AND ') + ')';
       }
 
       qb.andWhere(
-        `(lead.firstName ILIKE :search OR lead.lastName ILIKE :search OR CONCAT(COALESCE(lead.firstName, ''), ' ', COALESCE(lead.lastName, '')) ILIKE :search OR CONCAT(COALESCE(lead.lastName, ''), ' ', COALESCE(lead.firstName, '')) ILIKE :search OR lead.email ILIKE :search OR lead.phone ILIKE :search OR CAST(lead.id AS TEXT) ILIKE :search OR lead.lastMetaFormName ILIKE :search OR lead.facebookAdName ILIKE :search${tokenConditions})`,
+        `(lead.firstName ILIKE :search OR lead.lastName ILIKE :search OR CONCAT(COALESCE(lead.firstName, ''), ' ', COALESCE(lead.lastName, '')) ILIKE :search OR CONCAT(COALESCE(lead.lastName, ''), ' ', COALESCE(lead.firstName, '')) ILIKE :search OR lead.email ILIKE :search OR lead.phone ILIKE :search OR CAST(lead.id AS TEXT) ILIKE :search OR lead.lastMetaFormName ILIKE :search OR lead.facebookAdName ILIKE :search OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':search')}${tokenConditions})`,
         params,
       );
     }
@@ -1896,12 +1897,12 @@ export class CrmService implements OnModuleInit {
       if (tokens.length > 1) {
         tokenConditions = ' OR (' + tokens.map((t, idx) => {
           params[`w_${idx}`] = `%${t}%`;
-          return `(lead.firstName ILIKE :w_${idx} OR lead.lastName ILIKE :w_${idx} OR lead.email ILIKE :w_${idx} OR lead.phone ILIKE :w_${idx})`;
+          return `(lead.firstName ILIKE :w_${idx} OR lead.lastName ILIKE :w_${idx} OR lead.email ILIKE :w_${idx} OR lead.phone ILIKE :w_${idx} OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':w_' + idx)})`;
         }).join(' AND ') + ')';
       }
 
       qb.andWhere(
-        `(lead.firstName ILIKE :search OR lead.lastName ILIKE :search OR CONCAT(COALESCE(lead.firstName, ''), ' ', COALESCE(lead.lastName, '')) ILIKE :search OR CONCAT(COALESCE(lead.lastName, ''), ' ', COALESCE(lead.firstName, '')) ILIKE :search OR lead.email ILIKE :search OR lead.phone ILIKE :search OR CAST(lead.id AS TEXT) ILIKE :search OR lead.lastMetaFormName ILIKE :search OR lead.facebookAdName ILIKE :search${tokenConditions})`,
+        `(lead.firstName ILIKE :search OR lead.lastName ILIKE :search OR CONCAT(COALESCE(lead.firstName, ''), ' ', COALESCE(lead.lastName, '')) ILIKE :search OR CONCAT(COALESCE(lead.lastName, ''), ' ', COALESCE(lead.firstName, '')) ILIKE :search OR lead.email ILIKE :search OR lead.phone ILIKE :search OR CAST(lead.id AS TEXT) ILIKE :search OR lead.lastMetaFormName ILIKE :search OR lead.facebookAdName ILIKE :search OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':search')}${tokenConditions})`,
         params,
       );
     }
@@ -2529,12 +2530,12 @@ export class CrmService implements OnModuleInit {
       if (tokens.length > 1) {
         tokenConditions = ' OR (' + tokens.map((t, idx) => {
           params[`w_${idx}`] = `%${t}%`;
-          return `(customer.firstName ILIKE :w_${idx} OR customer.lastName ILIKE :w_${idx} OR customer.email ILIKE :w_${idx} OR customer.phone ILIKE :w_${idx})`;
+          return `(customer.firstName ILIKE :w_${idx} OR customer.lastName ILIKE :w_${idx} OR customer.email ILIKE :w_${idx} OR customer.phone ILIKE :w_${idx} OR ${foldedNameMatch('customer.firstName', 'customer.lastName', ':w_' + idx)})`;
         }).join(' AND ') + ')';
       }
 
       query.andWhere(
-        `(customer.firstName ILIKE :search OR customer.lastName ILIKE :search OR CONCAT(COALESCE(customer.firstName, ''), ' ', COALESCE(customer.lastName, '')) ILIKE :search OR CONCAT(COALESCE(customer.lastName, ''), ' ', COALESCE(customer.firstName, '')) ILIKE :search OR customer.email ILIKE :search OR customer.phone ILIKE :search OR CAST(record.id AS TEXT) ILIKE :search${tokenConditions})`,
+        `(customer.firstName ILIKE :search OR customer.lastName ILIKE :search OR CONCAT(COALESCE(customer.firstName, ''), ' ', COALESCE(customer.lastName, '')) ILIKE :search OR CONCAT(COALESCE(customer.lastName, ''), ' ', COALESCE(customer.firstName, '')) ILIKE :search OR customer.email ILIKE :search OR customer.phone ILIKE :search OR CAST(record.id AS TEXT) ILIKE :search OR ${foldedNameMatch('customer.firstName', 'customer.lastName', ':search')}${tokenConditions})`,
         params,
       );
     }
@@ -5338,7 +5339,7 @@ export class CrmService implements OnModuleInit {
     if (query.search && query.search.trim()) {
       const searchTrimmed = query.search.trim();
       qb = qb.where(
-        '(customer.firstName ILIKE :search OR customer.lastName ILIKE :search OR CONCAT(COALESCE(customer.firstName, \'\'), \' \', COALESCE(customer.lastName, \'\')) ILIKE :search OR CONCAT(COALESCE(customer.lastName, \'\'), \' \', COALESCE(customer.firstName, \'\')) ILIKE :search)',
+        '(customer.firstName ILIKE :search OR customer.lastName ILIKE :search OR CONCAT(COALESCE(customer.firstName, \'\'), \' \', COALESCE(customer.lastName, \'\')) ILIKE :search OR CONCAT(COALESCE(customer.lastName, \'\'), \' \', COALESCE(customer.firstName, \'\')) ILIKE :search OR ' + foldedNameMatch('customer.firstName', 'customer.lastName', ':search') + ')',
         { search: `%${searchTrimmed}%` },
       );
     }

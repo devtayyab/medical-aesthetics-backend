@@ -452,12 +452,14 @@ export const AppointmentCalendar: React.FC = () => {
           onViewDateChange={d => { setPendingOnly(false); setViewDate(d); }}
           onViewModeChange={m => { setPendingOnly(false); setViewMode(m); }}
           onTodayClick={() => { setPendingOnly(false); setViewDate(new Date()); }}
-          onFilterClinicChange={clinicId => setFilters(prev => ({ ...prev, clinicId }))}
+          // Choosing a clinic, the filters or refresh always brings the calendar back: with the
+          // pending list left open the page looked empty although appointments existed.
+          onFilterClinicChange={clinicId => { setPendingOnly(false); setFilters(prev => ({ ...prev, clinicId })); }}
           onNewAppointment={handleNewAppointment}
           onBlockSlot={handleBlockSlot}
           onBlockDay={handleBlockDay}
-          onOpenFilters={() => setIsFiltersOpen(true)}
-          onRefresh={handleRefresh}
+          onOpenFilters={() => { setPendingOnly(false); setIsFiltersOpen(true); }}
+          onRefresh={() => { setPendingOnly(false); handleRefresh(); }}
           pendingOnly={pendingOnly}
           pendingCount={pendingAppointments.length}
           onTogglePendingOnly={() => setPendingOnly(v => !v)}
@@ -465,8 +467,8 @@ export const AppointmentCalendar: React.FC = () => {
           isExporting={isExporting}
         />
 
-        {/* Stats Strip */}
-        <div className="bg-white border-b border-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
+        {/* Stats Strip (calendar only: beside the pending list the totals looked like missing appointments) */}
+        <div className={`bg-white border-b border-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex-wrap items-center gap-2 sm:gap-3 ${pendingOnly ? 'hidden' : 'flex'}`}>
           <StatBadge
             icon={<Calendar className="w-3.5 h-3.5" />}
             label={t('Σύνολο', 'Total')}
