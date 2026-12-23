@@ -2584,6 +2584,9 @@ export class BookingsService {
     },
     serviceId?: string,
     giftCardCode?: string,
+    // amountReceivedNow: what the customer pays at this moment (earlier payments stay as they are).
+    // settleBalance: the customer pays whatever is still open. totalAmount: an explicitly agreed price.
+    paymentOptions?: { amountReceivedNow?: number; settleBalance?: boolean; totalAmount?: number },
   ): Promise<Appointment> {
     console.log('[BookingsService] completeAppointmentWithPayment HIT!', { appointmentId, serviceId, hasGiftCard: !!giftCardCode });
     const appointment = await this.findAppointmentForClinic(appointmentId, userId, userRole);
@@ -2613,14 +2616,13 @@ export class BookingsService {
     }
 
     if (paymentData) {
-      // For a normal (non-advance) payment `amount` is the visit total; only the open balance
-      // (total minus earlier partial payments) is recorded as a new payment below.
+      // The amount typed at completion is a PAYMENT, never the price: the agreed price of the
+      // appointment is kept, so a part payment leaves its balance open (client report 22/12:
+      // price 150, 100 paid earlier, 100 typed again -> the price became 100 and the 50 vanished).
       const visitTotal = Number(paymentData.amount || 0);
       appointment.paymentMethod = paymentData.paymentMethod;
       if (paymentData.isAdvancePayment) {
         appointment.advancePaymentAmount = paymentData.amount;
-      } else {
-        appointment.totalAmount = paymentData.amount;
       }
       if (paymentData.notes && paymentData.notes.trim()) {
         const newNote = paymentData.notes.trim();
@@ -2683,9 +2685,29 @@ export class BookingsService {
         let toRecord = Number(paymentData.amount || 0);
         let isZeroSettlement = false;
         if (!paymentData.isAdvancePayment) {
+          const round2 = (v: number) => Math.round(v * 100) / 100;
+          const amountOrNull = (v: any) => (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? round2(Number(v)) : null);
           const summary = await this.financialService.getAppointmentPaymentSummary(appointment.id);
-          toRecord = Math.round((visitTotal - summary.paid - summary.giftCardRedeemed) * 100) / 100;
-          isZeroSettlement = visitTotal === 0 && summary.paid === 0 && summary.giftCardRedeemed === 0 && !summary.isFullyPaid;
+          const alreadyPaid = round2(Number(summary.paid || 0) + Number(summary.giftCardRedeemed || 0));
+          const receivedNow = amountOrNull(paymentOptions?.amountReceivedNow);
+          const settleBalance = paymentOptions?.settleBalance === true;
+          // A price is only taken from screens that send it on purpose (together with one of the new fields).
+          const explicitTotal = receivedNow !== null || settleBalance ? amountOrNull(paymentOptions?.totalAmount) : null;
+          let total = explicitTotal !== null ? explicitTotal : oldTotal;
+
+          if (settleBalance) {
+            toRecord = Math.max(0, round2(total - alreadyPaid));
+          } else if (receivedNow !== null) {
+            toRecord = receivedNow;
+          } else {
+            // Older screens send the amount paid so far for the visit: only what is not in the ledger yet is new.
+            toRecord = Math.max(0, round2(visitTotal - alreadyPaid));
+          }
+          // No price yet, or more collected than the price: the price follows what was paid. It is never lowered.
+          const paidAfter = round2(alreadyPaid + toRecord);
+          if (paidAfter > total) total = paidAfter;
+          appointment.totalAmount = total;
+          isZeroSettlement = toRecord === 0 && total === 0 && alreadyPaid === 0 && !summary.isFullyPaid;
         }
         if (toRecord > 0 || isZeroSettlement) {
           await this.financialService.recordPayment({
@@ -2740,7 +2762,8 @@ export class BookingsService {
       };
 
       // Price from the report; amountPaid stays ledger-derived (never set without a payment record).
-      if (completionReport.amountPaid !== undefined && completionReport.amountPaid !== null && !paymentData) {
+      // Only when the appointment has no price yet: an agreed price is never replaced by an amount paid.
+      if (completionReport.amountPaid !== undefined && completionReport.amountPaid !== null && !paymentData && !(oldTotal > 0)) {
         appointment.totalAmount = completionReport.amountPaid;
       }
     }

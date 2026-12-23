@@ -1,3 +1,4 @@
+import { AppointmentBalanceBox } from '@/components/crm/AppointmentBalanceBox';
 import { confirmDialog } from '@/components/molecules/ConfirmDialog';
 import React, { useState, useEffect, useMemo } from 'react';
 import { PhoneInput } from '@/components/atoms/PhoneInput/PhoneInput';
@@ -559,7 +560,7 @@ export const SalesWeekCalendar: React.FC = () => {
         id: selectedApt.id,
         data: {
           amountPaid: amountValue,
-          totalAmount: amountValue,
+          amountReceivedNow: amountValue,
           paymentMethod: 'cash', // Cash collected in person — always lowercase for DB enum
           serviceExecuted: true,
           treatmentDetails: {
@@ -586,7 +587,7 @@ export const SalesWeekCalendar: React.FC = () => {
         id: selectedApt.id,
         data: {
           amountPaid: amountValue,
-          totalAmount: amountValue,
+          amountReceivedNow: amountValue,
           paymentMethod: 'card',
           serviceExecuted: true,
           treatmentDetails: {
@@ -1639,9 +1640,14 @@ export const SalesWeekCalendar: React.FC = () => {
                       <CreditCard size={18} /> <h3 className="font-black">Collect Payment</h3>
                     </div>
 
+                    <AppointmentBalanceBox
+                      appointmentId={selectedApt.id}
+                      onLoaded={(s) => { if (s.total > 0 || s.paid > 0) setPaymentAmt(s.balance.toFixed(2)); }}
+                    />
+
                     {/* Amount */}
                     <div>
-                      <label className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">Amount (€)</label>
+                      <label className="text-[10px] font-black uppercase text-emerald-600 tracking-widest">{isGreek ? 'Ποσό που εισπράττεται τώρα (€)' : 'Amount received now (€)'}</label>
                       <input
                         type="number"
                         value={paymentAmt}

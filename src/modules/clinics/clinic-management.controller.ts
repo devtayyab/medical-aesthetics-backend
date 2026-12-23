@@ -365,6 +365,8 @@ export class ClinicManagementController {
       paymentMethod?: string;
       totalAmount?: number;
       giftCardCode?: string;
+      amountReceivedNow?: number;
+      settleBalance?: boolean;
     },
     @Request() req,
   ) {
@@ -392,6 +394,7 @@ export class ClinicManagementController {
       completionReport,
       body.serviceId,
       body.giftCardCode,
+      { amountReceivedNow: body.amountReceivedNow, settleBalance: body.settleBalance === true, totalAmount: body.totalAmount },
     );
   }
 

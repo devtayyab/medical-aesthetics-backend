@@ -241,6 +241,9 @@ export interface RecordPaymentDto {
 }
 
 export interface CompleteAppointmentDto {
+ /** What the customer pays now; earlier payments and the agreed price stay as they are. */
+ amountReceivedNow?: number;
+ settleBalance?: boolean;
  amountPaid?: number;
  totalAmount?: number;
  paymentMethod?: string;

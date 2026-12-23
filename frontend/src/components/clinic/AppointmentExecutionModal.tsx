@@ -1,3 +1,4 @@
+import { AppointmentBalanceBox, AppointmentBalance } from '@/components/crm/AppointmentBalanceBox';
 import React from 'react';
 import { PaymentMethod, Appointment, AppointmentStatus } from '../../types/clinic.types';
 import { X, Euro, CreditCard, Banknote, Building2, Gift, RefreshCw, AlertTriangle, CheckCircle } from 'lucide-react';
@@ -303,6 +304,9 @@ const AppointmentExecutionModal: React.FC<AppointmentExecutionModalProps> = ({
  </div>
  )}
  </div>
+
+ {/* Live price / paid / balance from the server (the list this modal opened from can be stale) */}
+ <AppointmentBalanceBox appointmentId={appointment.id} />
 
  {/* Total Summary */}
  <div className="bg-[#0f172a] rounded-xl p-5 text-white">

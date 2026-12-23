@@ -25,7 +25,7 @@ export const Execution: React.FC = () => {
  id: selectedAppointmentId,
  data: {
  amountPaid: finalAmount,
- totalAmount: finalAmount,
+ amountReceivedNow: finalAmount,
  paymentMethod: paymentMethod as any,
  serviceExecuted: true,
  treatmentDetails: {}

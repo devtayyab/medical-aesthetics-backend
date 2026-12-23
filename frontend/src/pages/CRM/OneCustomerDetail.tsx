@@ -1,3 +1,4 @@
+import { AppointmentBalanceBox } from '@/components/crm/AppointmentBalanceBox';
 import { confirmDialog } from '@/components/molecules/ConfirmDialog';
 import { leadStatusLabel } from '@/constants/leadStatus';
 import React, { useEffect, useState } from"react";
@@ -893,7 +894,7 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  id: pendingAptId,
  data: {
  amountPaid: amountValue,
- totalAmount: amountValue,
+ amountReceivedNow: amountValue,
  paymentMethod: paymentMethod,
  serviceExecuted: true,
  treatmentDetails: completionReport
@@ -2043,8 +2044,13 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  </div>
  </div>
 
+ <AppointmentBalanceBox
+ appointmentId={pendingAptId}
+ onLoaded={(s) => { if (s.total > 0 || s.paid > 0) setPaymentAmt(String(s.balance)); }}
+ />
+
  <div className="space-y-1.5">
- <label className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] px-1">Amount Captured (€)</label>
+ <label className="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] px-1">{isGreek ? 'Ποσό που εισπράττεται τώρα (€)' : 'Amount received now (€)'}</label>
  <div className="relative group">
  <div className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">€</div>
  <Input

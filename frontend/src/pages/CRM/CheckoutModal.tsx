@@ -1,3 +1,4 @@
+import { AppointmentBalanceBox, AppointmentBalance } from '@/components/crm/AppointmentBalanceBox';
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, RootState } from '@/store';
@@ -18,8 +19,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ appointment, isOpe
  const dispatch = useDispatch<AppDispatch>();
  const { isLoading } = useSelector((state: RootState) => state.booking);
 
-  const totalAmount = Number(appointment?.totalAmount ?? appointment?.service?.price ?? 0);
-  const alreadyPaid = Number((appointment as any)?.amountPaid ?? 0);
+  // Live figures from the server: the appointment passed in can be stale (another user took a payment).
+  const [live, setLive] = useState<AppointmentBalance | null>(null);
+  const totalAmount = live && live.total > 0 ? live.total : Number(appointment?.totalAmount ?? appointment?.service?.price ?? 0);
+  const alreadyPaid = live ? live.paid : Number((appointment as any)?.amountPaid ?? 0);
   const remainingBalance = Math.max(0, Number((totalAmount - alreadyPaid).toFixed(2)));
 
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'gift_card'>('card');
@@ -28,13 +31,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ appointment, isOpe
 
   // Update amount if appointment changes: ask only for remaining balance (QA #43), preserving €0 totals
   React.useEffect(() => {
+    setLive(null);
     if (appointment) {
       const tot = Number(appointment.totalAmount ?? appointment.service?.price ?? 0);
       const paid = Number((appointment as any).amountPaid ?? 0);
       const bal = Math.max(0, Number((tot - paid).toFixed(2)));
       setAmountPaid(paid > 0 ? bal : tot);
     }
-  }, [appointment]);
+    // Only when another appointment is opened: a refreshed copy of the same one keeps the live figures.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appointment?.id]);
 
  if (!isOpen || !appointment) return null;
 
@@ -99,21 +105,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ appointment, isOpe
  <div className="font-bold text-gray-900">{appointment.client?.firstName} {appointment.client?.lastName}</div>
  </div>
 
- {/* Total - Paid - Balance Breakup (QA #43) */}
- <div className="grid grid-cols-3 gap-2 text-center bg-slate-50 p-3 rounded-xl border border-slate-200">
- <div>
- <div className="text-[10px] font-bold uppercase text-slate-400">Total</div>
- <div className="font-bold text-slate-900">€{totalAmount.toFixed(2)}</div>
- </div>
- <div>
- <div className="text-[10px] font-bold uppercase text-emerald-600">Paid</div>
- <div className="font-bold text-emerald-700">€{alreadyPaid.toFixed(2)}</div>
- </div>
- <div>
- <div className="text-[10px] font-bold uppercase text-amber-600">Balance</div>
- <div className="font-bold text-amber-700">€{remainingBalance.toFixed(2)}</div>
- </div>
- </div>
+ {/* Total - Paid - Balance (QA #43), read live from the server */}
+ <AppointmentBalanceBox
+ appointmentId={appointment.id}
+ onLoaded={(s) => {
+ setLive(s);
+ if (s.total > 0 || s.paid > 0) setAmountPaid(s.balance);
+ }}
+ />
 
  {/* Amount */}
  <div className="space-y-1.5">
