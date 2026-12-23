@@ -51,6 +51,7 @@ import GynecologyIcon from "@/assets/Icons/TreatmentIcons/GynecologyIcon.svg";
 import LongevityIcon from "@/assets/Icons/TreatmentIcons/LongevityIcon.svg";
 import { useCategoryTree, useTopTreatments } from "@/hooks/useCategoryTree";
 import { getImageUrl } from "@/utils/imageUrl";
+import { categoryDisplayName } from "@/utils/greekText";
 import SiteLogoWhite from "@/assets/BeautyDoctors_logo_white.svg";
 import { Search as LucideSearch, Calendar as LucideCalendar } from "lucide-react";
 
@@ -214,13 +215,7 @@ const mainCategories = [
    () => typeof window === 'undefined' || localStorage.getItem('preferredLang') !== 'en'
  );
 
- const getCategoryLabel = (name: string) => {
-   const lower = (name || '').toLowerCase().trim();
-   if (lower === 'hair removal' || lower === 'μόνιμη αποτρίχωση' || lower === 'αποτρίχωση') {
-     return isGreek ? 'Αποτρίχωση' : 'Hair Removal';
-   }
-   return name;
- };
+ const getCategoryLabel = (name: string) => categoryDisplayName(name, isGreek);
 
  useEffect(() => {
    const handleLang = () => {
@@ -244,7 +239,7 @@ const mainCategories = [
  // Prefer the curated"Top Treatments"; fall back to live search results when none are featured.
   // Memoized 9 categories for Popular Categories (guarantees 9 visually differentiated items matching Image 2)
   const popularCategoriesList = React.useMemo(() => {
-    return REFERENCE_POPULAR_CATEGORIES.map((refCat) => {
+    const tiles = REFERENCE_POPULAR_CATEGORIES.map((refCat) => {
       // Accents and case never decide a match («Πρόσωπο» = «ΠΡΟΣΩΠΟ»); the real categories are
       // short names («ΠΡΟΣΩΠΟ», «ΣΩΜΑ»), so each tile also knows the word that identifies it.
       const norm = (v: string) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ').trim();
@@ -273,11 +268,16 @@ const mainCategories = [
         // category matches this tile.
         categoryId: matched ? matched.id : undefined,
         id: matched ? matched.id : refCat.id,
-        name: isGreek ? refCat.nameEl : refCat.nameEn,
+        // The tile shows the category's own name (as saved in the admin panel), so the home page,
+        // the menu, /treatments and /search all name a category the same way.
+        name: matched && isGreek ? categoryDisplayName(matched.name, true) : (isGreek ? refCat.nameEl : refCat.nameEn),
         icon: refCat.icon,
         rawName: matched ? matched.name : (isGreek ? refCat.nameEl : refCat.nameEn),
+        // Same order as everywhere else: the one set in the admin panel; unmatched tiles last.
+        order: matched ? (dynamicCategories || []).findIndex(dc => dc.id === matched.id) : 1000,
       };
     });
+    return tiles.sort((a, b) => a.order - b.order);
   }, [dynamicCategories, isGreek]);
 
   // Browse by treatment categories (3 distinct columns with separate icons matching Image 1)
@@ -414,7 +414,7 @@ const mainCategories = [
   <div className="absolute top-5 left-4 w-[52%] max-w-[210px] sm:max-w-[300px] md:static md:w-auto md:max-w-none md:mb-6">
    <h1 className="max-w-[172px] sm:max-w-none text-gray-950 text-[22px] sm:text-3xl md:text-[44px] lg:text-[48px] font-black mb-2 md:mb-3 !leading-[1.12] uppercase tracking-tight notranslate" translate="no">
    <span className="md:block">{isGreek ? 'ΒΡΕΙΤΕ ΤΗ ΣΩΣΤΗ' : 'FIND THE RIGHT'}</span>{' '}
-   <span className="text-[#A3E635] md:block">{isGreek ? 'ΘΕΡΑΠΕΙΑ ΓΙΑ ΕΣΑΣ' : 'TREATMENT FOR YOU'}</span>
+   <span className="inline-block md:table mt-1 bg-black text-[#CBFF38] px-2 py-1 md:px-3 md:py-1.5 rounded-lg md:rounded-xl">{isGreek ? 'ΘΕΡΑΠΕΙΑ ΓΙΑ ΕΣΑΣ' : 'TREATMENT FOR YOU'}</span>
    </h1>
 
   <p className="text-gray-800 md:text-gray-700 text-[11.5px] sm:text-sm md:text-[15px] max-w-[178px] sm:max-w-[260px] md:max-w-lg leading-snug md:leading-relaxed font-medium">
@@ -951,7 +951,7 @@ const mainCategories = [
             <div className="absolute top-3 left-3 w-[112px]">
               <p className="text-[12px] font-black uppercase leading-[1.12] tracking-tight text-gray-950 notranslate" translate="no">
                 {isGreek ? 'ΒΡΕΙΤΕ ΤΗ ΣΩΣΤΗ' : 'FIND THE RIGHT'}{' '}
-                <span className="text-[#A3E635]">{isGreek ? 'ΘΕΡΑΠΕΙΑ ΓΙΑ ΕΣΑΣ' : 'TREATMENT FOR YOU'}</span>
+                <span className="inline-block mt-0.5 bg-black text-[#CBFF38] px-1.5 py-0.5 rounded-md">{isGreek ? 'ΘΕΡΑΠΕΙΑ ΓΙΑ ΕΣΑΣ' : 'TREATMENT FOR YOU'}</span>
               </p>
             </div>
           </div>

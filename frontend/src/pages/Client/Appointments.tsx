@@ -332,7 +332,7 @@ export const Appointments: React.FC = () => {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 }}
-            className="text-gray-600 mt-3 sm:mt-5 font-bold text-xs sm:text-base max-w-xl leading-relaxed"
+            className="text-gray-600 mt-3 sm:mt-5 font-bold text-xs sm:text-base max-w-[15rem] sm:max-w-md text-left leading-relaxed"
           >
             {isGreek ? "Δείτε τα προγραμματισμένα ραντεβού σας, παρακολουθήστε το ιστορικό σας και προγραμματίστε την επόμενη επίσκεψή σας." : "Manage your active reservations, track your aesthetic journey, and secure your next time slot."}
           </motion.p>
@@ -395,7 +395,7 @@ export const Appointments: React.FC = () => {
                           <MapPin size={18} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs sm:text-[14px] font-black uppercase tracking-tight text-gray-900 leading-none mb-1 truncate">
+                          <p className="text-xs sm:text-[14px] font-black uppercase tracking-tight text-gray-900 leading-snug mb-1 break-words">
                             {apt.clinic?.name || "-"}
                           </p>
                         </div>

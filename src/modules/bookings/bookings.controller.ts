@@ -111,6 +111,26 @@ export class BookingsController {
   }
 
   @Public()
+  @Get('availability/month')
+  @ApiOperation({ summary: 'Which days of a month have at least one free slot (public)' })
+  @ApiQuery({ name: 'clinicId', required: true })
+  @ApiQuery({ name: 'serviceId', required: true })
+  @ApiQuery({ name: 'month', required: true, example: '2026-12' })
+  @ApiQuery({ name: 'providerId', required: false })
+  async getMonthAvailability(@Query() query: any) {
+    const serviceIds = [
+      ...(Array.isArray(query.serviceId) ? query.serviceId : String(query.serviceId || '').split(',')),
+      ...(Array.isArray(query.additionalServiceIds) ? query.additionalServiceIds : String(query.additionalServiceIds || '').split(',')),
+    ].map((v: string) => String(v).trim()).filter(Boolean);
+    return this.availabilityService.getMonthAvailability(
+      query.clinicId,
+      serviceIds.length > 1 ? serviceIds : serviceIds[0],
+      String(query.month || ''),
+      query.providerId || null,
+    );
+  }
+
+  @Public()
   @Get('availability') // Ensures this is treated as /bookings/availability or root level depending on controller mounting
   @ApiOperation({ summary: 'Get available slots (public)' })
   @ApiQuery({ name: 'clinicId', required: true })
@@ -425,6 +445,11 @@ export class BookingsController {
   @ApiOperation({ summary: 'Soft-delete appointment (status=DELETED, revenue voided)' })
   async softDelete(@Param('id') id: string, @Request() req) {
     this.assertStaff(req.user);
+    // Salespeople may cancel an appointment but never delete it. Admins, the Super Admin and
+    // the clinic (owner, doctor, secretary) keep the delete.
+    if (String(req.user?.role || '').toLowerCase() === UserRole.SALESPERSON) {
+      throw new ForbiddenException('Οι πωλητές δεν μπορούν να διαγράψουν ραντεβού, μόνο να το ακυρώσουν. / Salespeople cannot delete appointments, only cancel them.');
+    }
     const appointment = await this.assertCanAccess(id, req.user);
     this.assertNotLockedForSales(appointment, req.user);
     return this.bookingsService.softDeleteAppointment(id, req.user.id, req.user.role);

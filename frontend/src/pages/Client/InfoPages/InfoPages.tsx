@@ -158,8 +158,8 @@ export const SupportCenter: React.FC = () => {
             </h3>
             <p className="text-gray-600">
               {isGreek
-                ? "Υποστηρίζονται ηλεκτρονικές πληρωμές με κάρτα μέσω Viva (όλες οι κύριες χρεωστικές και πιστωτικές κάρτες), καθώς και πληρωμή απευθείας στην κλινική (μετρητά ή κάρτα), ανάλογα με τις διαθέσιμες επιλογές κάθε συνεργαζόμενης κλινικής."
-                : "We accept online card payments via Viva (all major credit and debit cards) as well as payment directly at the clinic (cash or card), depending on the participating clinic's available options."}
+                ? "Η πληρωμή γίνεται απευθείας στην κλινική."
+                : "Payment is made directly at the clinic."}
             </p>
           </div>
         </Card>

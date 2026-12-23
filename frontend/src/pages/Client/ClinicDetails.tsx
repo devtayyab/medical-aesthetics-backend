@@ -16,6 +16,7 @@ import BotoxImg from "@/assets/Botox.jpg";
 import { motion, AnimatePresence } from "framer-motion";
 
 import { getImageUrl } from "@/utils/imageUrl";
+import { foldSearchText } from "@/utils/greekText";
 import { formatDate } from "@/utils/formatters";
 import { setPageMeta, stripHtmlForMeta } from "@/utils/seo";
 import { NotFound } from "@/pages/NotFound/NotFound";
@@ -272,7 +273,7 @@ export const ClinicDetails: React.FC = () => {
                       const categoryServices = serviceData.filter(s => {
                         const matchesCategory = selectedCategory === 'All' ? true : (s.treatment?.category || s.category) === category;
                         const serviceName = s.treatment?.name || s.name || '';
-                        const matchesSearch = serviceName.toLowerCase().includes(searchQuery.toLowerCase());
+                        const matchesSearch = foldSearchText(serviceName).includes(foldSearchText(searchQuery).trim());
 
                         return (selectedCategory === 'All' ? (s.treatment?.category || s.category) === category : matchesCategory) && matchesSearch;
                       });

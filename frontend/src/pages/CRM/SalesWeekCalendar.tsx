@@ -1675,7 +1675,7 @@ export const SalesWeekCalendar: React.FC = () => {
                   </div>
                 )}
 
-                <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
+                <div className={`pt-4 border-t border-gray-100 flex flex-col gap-2 ${String(user?.role || '').toLowerCase() === 'salesperson' ? 'hidden' : ''}`}>
                   <Button
                     variant="outline"
                     className="w-full h-11 border-red-50 text-red-500 hover:bg-red-50 font-black text-[10px] uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2"

@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { Link } from"react-router-dom";
-import { FaFacebookF, FaLinkedinIn, FaApple, FaGooglePlay } from"react-icons/fa";
-import { FaXTwitter } from"react-icons/fa6";
+import { FaFacebookF, FaInstagram, FaApple, FaGooglePlay } from"react-icons/fa";
 import { Phone, Mail } from"lucide-react";
 import toast from "react-hot-toast";
 import SiteLogo from "@/assets/BeautyDoctors_logo_white.svg";
 import { GOOGLE_PLAY_URL, isInsideMobileApp } from "@/constants/appStores";
+import { FACEBOOK_PAGE_URL, INSTAGRAM_PAGE_URL } from "@/constants/socialLinks";
 
 export const Footer: React.FC = () => {
   const [isGreek, setIsGreek] = useState<boolean>(
@@ -97,8 +97,8 @@ export const Footer: React.FC = () => {
         </Link>
       </li>
       <li>
-        <Link to="/search" className="text-white transition hover:text-[#CBFF38]">
-          {isGreek ? 'Ιατροί / Κλινικές' : 'Doctors / Clinics'}
+        <Link to="/treatments" className="text-white transition hover:text-[#CBFF38]">
+          {isGreek ? 'Κατηγορίες' : 'Categories'}
         </Link>
       </li>
       <li>
@@ -226,24 +226,28 @@ export const Footer: React.FC = () => {
 {/* Bottom */}
  <div className="mt-6 flex flex-col md:flex-row justify-center md:justify-between gap-4 items-center border-t border-[#586271] pt-4 w-full">
  <div className="flex space-x-[8px]">
+ {FACEBOOK_PAGE_URL && (
  <a
- href="#"
+ href={FACEBOOK_PAGE_URL}
+ target="_blank"
+ rel="noopener noreferrer"
+ aria-label="Facebook"
  className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-white text-[#2D3748] transition hover:bg-blue-600 hover:text-white"
  >
  <FaFacebookF size={14} />
  </a>
+ )}
+ {INSTAGRAM_PAGE_URL && (
  <a
- href="#"
- className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-white text-[#2D3748] transition hover:bg-black hover:text-white"
+ href={INSTAGRAM_PAGE_URL}
+ target="_blank"
+ rel="noopener noreferrer"
+ aria-label="Instagram"
+ className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-white text-[#2D3748] transition hover:bg-pink-600 hover:text-white"
  >
- <FaXTwitter size={14} />
+ <FaInstagram size={14} />
  </a>
- <a
- href="#"
- className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-white text-[#2D3748] transition hover:bg-blue-700 hover:text-white"
- >
- <FaLinkedinIn size={14} />
- </a>
+ )}
  </div>
  <div className="w-full md:w-auto flex flex-col items-start md:items-end gap-2 mt-2 md:mt-0">
           <form onSubmit={(e) => e.preventDefault()} className="w-full sm:w-auto">

@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from"framer-motion";
 import { css } from"@emotion/css";
 
 import { getImageUrl } from "@/utils/imageUrl";
+import { foldSearchText } from "@/utils/greekText";
 import { getPreferredLanguage } from "@/utils/language";
 
 // Fallback high-fidelity asset
@@ -82,7 +83,7 @@ export const ClinicCard: React.FC<ClinicCardProps> = ({
  const imageUrl = rawImageUrl ? getImageUrl(rawImageUrl) : BotoxImg;
 
  const displayServices = clinic.services?.filter(s =>
- !searchQuery || s.treatment?.name?.toLowerCase().includes(searchQuery.toLowerCase())
+ !searchQuery || foldSearchText(s.treatment?.name).includes(foldSearchText(searchQuery).trim())
  ).slice(0, 3) || [];
 
  return (

@@ -129,6 +129,10 @@ const BookingConfirmation: React.FC = () => {
 
  // Set by the create-appointment response; missing/false = no email is being sent.
  const emailExpected = appointment.confirmationEmailExpected === true;
+ // A customer's online booking waits for our team; only a confirmed one says "confirmed".
+ const isConfirmed = (appointment.status || '').toUpperCase() === 'CONFIRMED';
+ const stepOffset = (isConfirmed ? 0 : 1) + (emailExpected ? 1 : 0);
+ const stepCols = ['grid-cols-2', 'grid-cols-3', 'grid-cols-2 sm:grid-cols-4'][stepOffset];
 
  return (
  <div className="min-h-screen bg-[#F7FAFC]">
@@ -157,8 +161,13 @@ const BookingConfirmation: React.FC = () => {
   <h1 className="text-xl sm:text-2xl font-black uppercase tracking-tighter text-gray-900 mb-2 px-2">
   {(appointment.status || '').toUpperCase() === 'CONFIRMED'
    ? (isGreek ? 'Το ραντεβού επιβεβαιώθηκε' : 'Booking confirmed')
-   : (isGreek ? 'Το αίτημα κράτησης στάλθηκε' : 'Booking request sent')}
+   : (isGreek ? 'Λάβαμε το αίτημά σας' : 'We have received your request')}
   </h1>
+  {!isConfirmed && (
+  <p className="text-xs sm:text-sm font-semibold text-gray-600 mb-3 px-2">
+  {isGreek ? 'Θα σας ενημερώσουμε μόλις επιβεβαιωθεί.' : 'We will notify you as soon as it is confirmed.'}
+  </p>
+  )}
   <div className="flex flex-wrap justify-center gap-2 mb-4 sm:mb-8">
   <p className="text-gray-500 font-bold uppercase text-[8px] sm:text-[9px] tracking-[0.2em] bg-gray-50 px-2.5 py-1 rounded-md">
   {isGreek ? 'Κατάσταση' : 'Status'}: {getStatusLabel(appointment.status, isGreek)}
@@ -218,23 +227,31 @@ const BookingConfirmation: React.FC = () => {
   <h3 className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 sm:mb-4">{getPreferredLanguage() === 'el' ? "Τι ακολουθεί;" : "What happens next?"}</h3>
   {/* The email step appears only when the server reports that an email is really being sent
       (confirmationEmailExpected); otherwise nothing about email is shown. */}
-  <div className={`grid ${emailExpected ? 'grid-cols-3' : 'grid-cols-2'} gap-2 sm:gap-4`}>
- {emailExpected && (
+  <div className={`grid ${stepCols} gap-x-2 gap-y-4 sm:gap-4`}>
+ {!isConfirmed && (
  <div>
  <div className="size-6 rounded-full bg-[#121212] text-[#CBFF38] flex items-center justify-center font-black text-[10px] mx-auto mb-2">1</div>
+ <p className="text-[9px] font-black uppercase tracking-tighter leading-tight text-gray-600">
+ {isGreek ? <>Επιβεβαίωση από <br /> την ομάδα μας</> : <>Confirmation <br /> by our team</>}
+ </p>
+ </div>
+ )}
+ {emailExpected && (
+ <div>
+ <div className="size-6 rounded-full bg-[#121212] text-[#CBFF38] flex items-center justify-center font-black text-[10px] mx-auto mb-2">{isConfirmed ? 1 : 2}</div>
  <p className="text-[9px] font-black uppercase tracking-tighter leading-tight text-gray-600">
  {isGreek ? 'Σας στείλαμε email με το αίτημά σας' : 'An email with your request has been sent'}
  </p>
  </div>
  )}
  <div>
- <div className="size-6 rounded-full bg-[#121212] text-[#CBFF38] flex items-center justify-center font-black text-[10px] mx-auto mb-2">{emailExpected ? 2 : 1}</div>
+ <div className="size-6 rounded-full bg-[#121212] text-[#CBFF38] flex items-center justify-center font-black text-[10px] mx-auto mb-2">{stepOffset + 1}</div>
  <p className="text-[9px] font-black uppercase tracking-tighter leading-tight text-gray-600">
  {isGreek ? <>Προσθήκη στο <br /> ημερολόγιό σας</> : <>Sync to <br /> Your Calendar</>}
  </p>
  </div>
  <div>
- <div className="size-6 rounded-full bg-[#121212] text-[#CBFF38] flex items-center justify-center font-black text-[10px] mx-auto mb-2">{emailExpected ? 3 : 2}</div>
+ <div className="size-6 rounded-full bg-[#121212] text-[#CBFF38] flex items-center justify-center font-black text-[10px] mx-auto mb-2">{stepOffset + 2}</div>
  <p className="text-[9px] font-black uppercase tracking-tighter leading-tight text-gray-600">
  {isGreek ? <>Άφιξη 10 λεπτά <br /> πριν τη θεραπεία</> : <>Arrival 10m <br /> Prior Treatment</>}
  </p>
@@ -248,7 +265,9 @@ const BookingConfirmation: React.FC = () => {
  className="bg-[#121212] text-[#CBFF38] hover:bg-black h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all"
  onClick={() => navigate('/appointments')}
  >
- {isGreek ? 'Το ραντεβού καταχωρίστηκε' : 'Appointment Booked'}
+ {isConfirmed
+ ? (isGreek ? 'Το ραντεβού επιβεβαιώθηκε' : 'Appointment confirmed')
+ : (isGreek ? 'Τα ραντεβού μου' : 'My appointments')}
  </Button>
  <div className="flex gap-3 flex-1">
  <Button variant="outline" className="flex-1 h-12 rounded-xl border-gray-200 hover:border-black hover:text-black transition-all">

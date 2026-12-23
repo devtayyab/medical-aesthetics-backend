@@ -135,14 +135,11 @@ export class DuplicateDetectionService {
         .getOne();
 
       if (phoneLead) {
-        if (nameConflicts(phoneLead)) {
-          matchReasons.push('Lead phone match (different name — not treated as duplicate)');
-          confidence += 0.4;
-        } else {
-          existingLead = phoneLead;
-          matchReasons.push('Lead phone match');
-          confidence += 0.6;
-        }
+        // Same mobile = same CRM card, whatever name was typed ("Tonia" / "ANTONIA"): the new
+        // form goes into the history of the existing lead and never creates a second one.
+        existingLead = phoneLead;
+        matchReasons.push(nameConflicts(phoneLead) ? 'Lead phone match (different name)' : 'Lead phone match');
+        confidence += 0.6;
       }
     }
 
@@ -215,6 +212,8 @@ export class DuplicateDetectionService {
       phone: lead.phone,
       role: UserRole.CLIENT,
       isActive: true,
+      // No password yet: the customer still has to activate the account.
+      accountSetupPending: true,
     });
 
     const savedUser = await this.usersRepository.save(newUser);

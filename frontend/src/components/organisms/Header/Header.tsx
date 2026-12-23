@@ -3,6 +3,7 @@ import { css } from"@emotion/css";
 import { Link, useNavigate, useLocation } from"react-router-dom";
 import { Search, User, Bell, Menu, X, MessageCircle, ChevronLeft, ChevronRight, Phone, ChevronDown } from"lucide-react";
 import { useCategoryTree } from"@/hooks/useCategoryTree";
+import { categoryDisplayName } from "@/utils/greekText";
 import { useSelector, useDispatch } from"react-redux";
 import { Button } from"@/components/atoms/Button/Button";
 import { Input } from"@/components/atoms/Input/Input";
@@ -275,13 +276,7 @@ export const Header: React.FC = () => {
   const activeCategory = navCategories.find((c) => c.id === hoveredCategoryId);
   const activeSubcategories = activeCategory?.children || [];
   const hasActiveSubcategories = activeSubcategories.length > 0;
-  const getCategoryLabel = (name: string) => {
-    const lower = (name || '').toLowerCase().trim();
-    if (lower === 'hair removal' || lower === 'μόνιμη αποτρίχωση' || lower === 'αποτρίχωση') {
-      return isGreek ? 'Αποτρίχωση' : 'Hair Removal';
-    }
-    return name;
-  };
+  const getCategoryLabel = (name: string) => categoryDisplayName(name, isGreek);
 
   const handleLanguageSwitch = (lang: 'en' | 'el') => {
     setCurrentLang(lang);
@@ -367,7 +362,7 @@ export const Header: React.FC = () => {
     return [
       { to: "/", label: isGreek ? "Αρχική" : "Home" },
       { to: "/treatments", label: isGreek ? "Θεραπείες" : "Treatments" },
-      { to: "/search", label: isGreek ? "Ιατροί" : "Doctors" },
+      { to: "/treatments", label: isGreek ? "Κατηγορίες" : "Categories" },
       { to: "/appointments", label: isGreek ? "Τα ραντεβού μου" : "My Appointments" },
       { to: "/my-account", label: isGreek ? "Ο λογαριασμός μου" : "My Account" },
       { to: "/messages", label: isGreek ? "Τα μηνύματά σας" : "Your inbox" },
@@ -991,11 +986,11 @@ export const Header: React.FC = () => {
               {isGreek ? "Θεραπείες" : "Treatments"}
             </Link>
             <Link
-              to="/search"
-              className={`flex items-center px-4 py-3.5 rounded-xl font-black text-[12px] uppercase tracking-wider transition-all ${location.pathname.startsWith('/search') ? 'bg-[#CBFF38] text-black' : 'text-gray-700 hover:bg-gray-100'}`}
+              to="/treatments"
+              className="flex items-center px-4 py-3.5 rounded-xl font-black text-[12px] uppercase tracking-wider transition-all text-gray-700 hover:bg-gray-100"
               onClick={() => setIsMobileMenuOpen(false)}
             >
-              {isGreek ? "Ιατροί" : "Doctors"}
+              {isGreek ? "Κατηγορίες" : "Categories"}
             </Link>
             <Link
               to="/services"

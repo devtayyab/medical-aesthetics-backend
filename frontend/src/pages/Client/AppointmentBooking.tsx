@@ -19,6 +19,7 @@ import {
  fetchClinicById,
 } from"@/store/slices/clientSlice";
 import { RootState, AppDispatch } from"@/store";
+import { bookingAPI } from "@/services/api";
 import { getPreferredLanguage } from "@/utils/language";
 import type { TimeSlot } from"@/types";
 import { css } from"@emotion/css";
@@ -191,7 +192,9 @@ export const AppointmentBooking: React.FC = () => {
 
  // Only a clinic that matches the URL: a previous booking's clinic must never be used.
  const clinic = [selectedClinic, selectedClinicFromClient].find((c) => c?.id === clinicId) || clinics.find((c) => c.id === clinicId);
- const isLoading = bookingLoading || clientLoading || !clinicId;
+ // The page is replaced by the loading screen only until the clinic is known; choosing a date
+ // afterwards loads its times in place, without hiding the calendar.
+ const isLoading = clientLoading || !clinicId || (bookingLoading && !clinic);
 
  useEffect(() => {
  if (clinicId) {
@@ -222,13 +225,59 @@ export const AppointmentBooking: React.FC = () => {
 
  const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
 
+ // Days of the visible month(s) that have at least one free time, from the same availability
+ // check that builds the time list: closed days, blocked days and full days are all false.
+ const [monthDays, setMonthDays] = useState<Record<string, boolean>>({});
+ // Until the customer picks something herself, the first day with free times is chosen for her.
+ const autoPickDone = useRef(false);
+ const autoPickTries = useRef(0);
+ const summaryRef = useRef<HTMLDivElement>(null);
+ const serviceIdsKey = serviceIds.join(",");
+
+ useEffect(() => {
+ if (!clinicId || serviceIds.length === 0) return;
+ let active = true;
+ bookingAPI.getMonthAvailability({
+ clinicId,
+ serviceId: serviceIds,
+ month: format(currentMonth,"yyyy-MM"),
+ providerId: selectedProviderId || undefined,
+ }).then((res: any) => {
+ if (!active) return;
+ const days: Record<string, boolean> = res.data?.days || {};
+ setMonthDays((prev) => ({ ...prev, ...days }));
+ if (autoPickDone.current) return;
+ const first: string | null = res.data?.firstAvailable || null;
+ if (first) {
+ autoPickDone.current = true;
+ if (first !== format(selectedDateState,"yyyy-MM-dd")) {
+ const [y, m, d] = first.split("-").map(Number);
+ const day = new Date(y, m - 1, d);
+ setSelectedDateState(day);
+ setSelectedSlot(null);
+ dispatch(fetchAvailability({ clinicId, serviceId: serviceIds, date: first, providerId: selectedProviderId || undefined }));
+ }
+ } else if (autoPickTries.current < 3) {
+ // Nothing free this month: look at the next one (up to three months ahead).
+ autoPickTries.current += 1;
+ setCurrentMonth(addMonths(currentMonth, 1));
+ } else {
+ autoPickDone.current = true;
+ }
+ }).catch(() => { /* the calendar still works from the clinic's opening days */ });
+ return () => { active = false; };
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [clinicId, serviceIdsKey, currentMonth, selectedProviderId]);
+
  const handleDateClick = (day: Date) => {
  if (isBefore(day, startOfToday())) return;
  // Clinic closed that weekday (business hours): not selectable.
  if (isClinicClosedOn((clinic as any)?.businessHours, day)) return;
+ // No free time that day (blocked, holiday, full): not selectable.
+ if (monthDays[format(day,"yyyy-MM-dd")] === false) return;
+ autoPickDone.current = true;
  setSelectedDateState(day);
  setSelectedSlot(null);
- setShowMobileTimes(true);
  if (clinicId && serviceIds.length > 0) {
  dispatch(fetchAvailability({
  clinicId,
@@ -242,6 +291,8 @@ export const AppointmentBooking: React.FC = () => {
  const handleProviderSelect = (providerId: string | null) => {
  setSelectedProviderId(providerId);
  setSelectedSlot(null);
+ setMonthDays({});
+ autoPickDone.current = true;
  if (clinicId && serviceIds.length > 0) {
  dispatch(fetchAvailability({
  clinicId,
@@ -265,6 +316,10 @@ export const AppointmentBooking: React.FC = () => {
  startTime: slot.startTime,
  endTime: slot.endTime,
  })).unwrap();
+ // Phones: the times are under the calendar, the summary and the button further down.
+ if (window.innerWidth < 1024) {
+ setTimeout(() => summaryRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+ }
  } catch (err) {
  console.error('Failed to hold slot:', err);
  // Someone else holds or booked it: do not let the user continue with this slot.
@@ -298,7 +353,8 @@ export const AppointmentBooking: React.FC = () => {
  while (day <= endDate) {
  for (let i = 0; i < 7; i++) {
  const cloneDay = day;
- const isClosed = isClinicClosedOn((clinic as any)?.businessHours, cloneDay);
+ const hasNoFreeTime = monthDays[format(cloneDay,"yyyy-MM-dd")] === false;
+ const isClosed = isClinicClosedOn((clinic as any)?.businessHours, cloneDay) || hasNoFreeTime;
  const isPast = isBefore(cloneDay, startOfToday()) || isClosed;
  days.push(
  <div
@@ -306,7 +362,7 @@ export const AppointmentBooking: React.FC = () => {
  className={dayStyle(isSameMonth(day, monthStart), isSameDay(day, selectedDateState) && !isClosed, isPast)}
  onClick={() => handleDateClick(cloneDay)}
  aria-disabled={isPast || undefined}
- title={isClosed ? (isGreek ? "Κλειστά" : "Closed") : undefined}
+ title={isClosed && !isBefore(cloneDay, startOfToday()) ? (hasNoFreeTime && !isClinicClosedOn((clinic as any)?.businessHours, cloneDay) ? (isGreek ? "Μη διαθέσιμο" : "Not available") : (isGreek ? "Κλειστά" : "Closed")) : undefined}
  >
  <span>{format(day,"d")}</span>
  </div>
@@ -355,8 +411,8 @@ export const AppointmentBooking: React.FC = () => {
   <h2 className="text-base sm:text-xl font-black uppercase text-gray-900">{isGreek ? `${GREEK_MONTHS_NOMINATIVE[currentMonth.getMonth()]} ${currentMonth.getFullYear()}` : format(currentMonth,"MMMM yyyy")}</h2>
   </div>
   <div className="flex gap-1.5 sm:gap-2">
-  <button onClick={() => setCurrentMonth(subMonths(currentMonth, 1))} className="size-8 sm:size-10 rounded-lg sm:rounded-xl border border-gray-100 flex items-center justify-center hover:bg-[#121212] hover:text-[#CBFF38] hover:border-[#121212] transition-colors"><FaChevronLeft size={10} /></button>
-  <button onClick={() => setCurrentMonth(addMonths(currentMonth, 1))} className="size-8 sm:size-10 rounded-lg sm:rounded-xl border border-gray-100 flex items-center justify-center hover:bg-[#121212] hover:text-[#CBFF38] hover:border-[#121212] transition-colors"><FaChevronRight size={10} /></button>
+  <button onClick={() => { autoPickDone.current = true; setCurrentMonth(subMonths(currentMonth, 1)); }} className="size-8 sm:size-10 rounded-lg sm:rounded-xl border border-gray-100 flex items-center justify-center hover:bg-[#121212] hover:text-[#CBFF38] hover:border-[#121212] transition-colors"><FaChevronLeft size={10} /></button>
+  <button onClick={() => { autoPickDone.current = true; setCurrentMonth(addMonths(currentMonth, 1)); }} className="size-8 sm:size-10 rounded-lg sm:rounded-xl border border-gray-100 flex items-center justify-center hover:bg-[#121212] hover:text-[#CBFF38] hover:border-[#121212] transition-colors"><FaChevronRight size={10} /></button>
   </div>
   </div>
   <div className="grid grid-cols-7 gap-1 mb-4">
@@ -367,7 +423,8 @@ export const AppointmentBooking: React.FC = () => {
  {renderCells()}
  </div>
 
- <div className={`${cardStyle} hidden lg:block`}>
+ {/* The times of the chosen day, on every screen size: they show as soon as the page opens. */}
+ <div className={cardStyle}>
  <div className="flex items-center gap-3 mb-6">
  <div className="size-8 rounded-lg bg-lime-50 flex items-center justify-center">
  <FaClock className="text-lime-500" size={14} />
@@ -413,6 +470,10 @@ export const AppointmentBooking: React.FC = () => {
  </button>
  ))}
  </div>
+ ) : bookingLoading ? (
+ <div className="text-center py-12 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+ <p className="text-sm font-black uppercase text-gray-400 animate-pulse">{isGreek ? 'Φόρτωση διαθέσιμων ωρών...' : 'Loading available times...'}</p>
+ </div>
  ) : (
  <div className="text-center py-12 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
  <p className="text-sm font-black uppercase text-gray-400">{isGreek ? 'Δεν υπάρχει διαθεσιμότητα αυτή τη μέρα. Δοκιμάστε άλλη ημέρα.' : 'No availability for this date. Try another day.'}</p>
@@ -425,7 +486,7 @@ export const AppointmentBooking: React.FC = () => {
  </div>
 
  {/* High Contrast Sidebar Summary */}
- <div className="lg:col-span-4 sticky top-8">
+ <div ref={summaryRef} className="lg:col-span-4 sticky top-8">
  <div className={sidebarCardStyle}>
  <div className="absolute top-0 right-0 w-32 h-32 bg-[#CBFF38]/5 rounded-full blur-2xl" />
  
@@ -477,7 +538,8 @@ export const AppointmentBooking: React.FC = () => {
  {bookingLoading ? (isGreek ? "Αναμονή..." : "Waiting...") : (isGreek ? "Ολοκλήρωση" : "Checkout")}
  </Button>
 
- {holdId && (
+ {/* Only once a time is chosen (a hold left from an earlier choice says nothing about now). */}
+ {holdId && selectedSlot && (
  <div className="mt-4 flex items-center justify-center gap-2 text-[9px] text-[#CBFF38] font-black uppercase tracking-widest relative z-10 bg-[#CBFF38]/10 py-1.5 rounded-md">
  <FaCheckCircle size={10}/> {isGreek ? 'Η ώρα δεσμεύτηκε για 15 λεπτά' : 'Slot Locked For 15m'}
  </div>

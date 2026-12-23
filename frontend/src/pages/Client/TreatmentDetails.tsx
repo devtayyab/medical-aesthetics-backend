@@ -181,7 +181,7 @@ export const TreatmentDetails: React.FC = () => {
  transition={{ duration: 1.5, repeat: Infinity }}
  className="text-[#CBFF38] font-black tracking-[1em] text-[10px] uppercase"
  >
- Analyzing Protocol...
+ {getPreferredLanguage() === 'el' ? 'Φόρτωση...' : 'Loading...'}
  </motion.div>
  </div>
  );

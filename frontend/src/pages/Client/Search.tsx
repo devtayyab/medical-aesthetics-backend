@@ -19,6 +19,9 @@ import { css, injectGlobal } from"@emotion/css";
 // Assets
 import SearchHero from"@/assets/Search_Hero.png";
 import { treatmentPath } from "@/utils/treatmentUrl";
+import { useCategoryTree } from "@/hooks/useCategoryTree";
+import { setPageMeta } from "@/utils/seo";
+import { categoryDisplayName } from "@/utils/greekText";
 import BotoxElite from"@/assets/Treatments/botox_elite.png";
 
 // Clean UI: Hide scrollbars
@@ -133,6 +136,39 @@ export const Search: React.FC = () => {
 
  const isGreek = typeof window === 'undefined' || localStorage.getItem('preferredLang') !== 'en';
 
+ // Tab title: a home-page tile links by category id, so show the category's name, not the id.
+ const { categories: seoCategoryTree } = useCategoryTree();
+ useEffect(() => {
+ if (!category || !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(category)) return;
+ let name = '';
+ for (const top of seoCategoryTree || []) {
+ if (top.id === category) { name = top.name; break; }
+ const child = (top.children || []).find((c) => c.id === category);
+ if (child) { name = child.name; break; }
+ }
+ if (!name) return;
+ setPageMeta({
+ title: isGreek ? `${name} – Θεραπείες | BeautyDoctors` : `${name} – Treatments | BeautyDoctors`,
+ description: isGreek
+ ? `Εξερευνήστε θεραπείες στην κατηγορία ${name} από πιστοποιημένους ιατρούς και κλινικές στο BeautyDoctors.`
+ : `Explore ${name} treatments offered by verified doctors and clinics on BeautyDoctors.`,
+ });
+ }, [category, seoCategoryTree, isGreek]);
+
+ // The filter bar sticks right under the site header; measure the header so the bar is
+ // never tucked behind it (a fixed offset cut the "Treatments (n)" heading on phones).
+ const [siteHeaderHeight, setSiteHeaderHeight] = useState(72);
+ useEffect(() => {
+ const el = document.querySelector('header');
+ if (!el) return;
+ const measure = () => setSiteHeaderHeight(Math.round(el.getBoundingClientRect().height));
+ measure();
+ const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+ ro?.observe(el);
+ window.addEventListener('resize', measure);
+ return () => { ro?.disconnect(); window.removeEventListener('resize', measure); };
+ }, []);
+
  // Filter states: Default per platform rules & lawyer terms is Alphabetical (A-Z) with no paid placement
  const [sortBy, setSortBy] = useState<'alphabetical' | 'distance' | 'price-asc' | 'price-desc' | 'rating'>('alphabetical');
  const [ratingFilter, setRatingFilter] = useState<'any' | '4.5-plus' | '4.0-plus'>('any');
@@ -232,12 +268,11 @@ export const Search: React.FC = () => {
  <div className="min-h-screen bg-[#FDFDFD] relative">
  {/* Premium Search Header - Minimizable */}
  {(activeTab === 'clinics' || activeTab === 'treatments') && (
- <header className={`bg-[#121212] transition-all duration-700 relative z-[70] ${isScrolled ? 'py-4 sm:py-10' : 'pt-12 pb-12 sm:pt-20 sm:pb-20'}`}>
- <div className="absolute inset-0 opacity-50" style={{ backgroundImage: `url(${SearchHero})`, backgroundSize: 'cover', backgroundPosition: 'center' }}></div>
+ <header className={`bg-gradient-to-b from-[#E9E9EB] via-[#F4F4F5] to-[#E4E4E7] transition-all duration-700 relative z-[70] ${isScrolled ? 'py-4 sm:py-10' : 'pt-12 pb-12 sm:pt-20 sm:pb-20'}`}>
  <div className="container mx-auto px-4 sm:px-8 relative z-10 flex flex-col items-center justify-between gap-6 sm:gap-12">
  <div className={`w-full transition-all duration-700 ${isScrolled ? 'flex items-center justify-between gap-4' : 'text-center lg:text-left lg:w-1/2'}`}>
- <h1 className={`text-white font-black tracking-tighter transition-all duration-700 mb-0 whitespace-nowrap ${isScrolled ? 'text-lg sm:text-2xl' : 'text-3xl sm:text-4xl lg:text-5xl mb-4 sm:mb-8'}`}>
- {isGreek ? <>ΑΝΑΖΗΤΗΣΗ <span className="text-[#CBFF38]">ΘΕΡΑΠΕΙΩΝ</span></> : <>SEARCH <span className="text-[#CBFF38]">TREATMENTS</span></>}
+ <h1 className={`text-[#111827] font-black tracking-tighter transition-all duration-700 mb-0 whitespace-nowrap ${isScrolled ? 'text-lg sm:text-2xl' : 'text-3xl sm:text-4xl lg:text-5xl mb-4 sm:mb-8'}`}>
+ {isGreek ? <>ΑΝΑΖΗΤΗΣΗ <span className="inline-block bg-black text-[#CBFF38] px-2.5 py-0.5 rounded-lg">ΘΕΡΑΠΕΙΩΝ</span></> : <>SEARCH <span className="inline-block bg-black text-[#CBFF38] px-2.5 py-0.5 rounded-lg">TREATMENTS</span></>}
  </h1>
  {!isScrolled && <div className="h-1 w-20 bg-[#CBFF38] mx-auto lg:mx-0 mb-8 rounded-full hidden sm:block"></div>}
  <div className={`w-full transition-all ${isScrolled ? 'max-w-[150px] sm:max-w-md' : 'max-w-2xl mx-auto lg:mx-0'}`}>
@@ -253,7 +288,7 @@ export const Search: React.FC = () => {
  )}
 
  {/* Modern Filter Pill Bar */}
- <section className="bg-white py-3 sm:py-6 border-b border-gray-100 sticky top-[72px] sm:top-[88px] z-[60] overflow-visible">
+ <section className="bg-white py-3 sm:py-6 border-b border-gray-100 sticky z-[60] overflow-visible" style={{ top: Math.max(0, siteHeaderHeight - 1) }}>
  <div className="container mx-auto px-4 sm:px-8 relative">
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
  {/* Main Tabs */}
@@ -279,7 +314,12 @@ export const Search: React.FC = () => {
  </button>
  </div>
 
- 
+ {/* Map sits next to Sort (it used to float over the cards) */}
+ <div className="flex-shrink-0 lg:hidden">
+ <button onClick={() => setShowMobileMap(true)} className={filterPill(false)}>
+ <MapIcon size={12} className="text-gray-400" /> {isGreek ? 'Χάρτης' : 'Map'}
+ </button>
+ </div>
 
  </div>
  </div>
@@ -445,13 +485,17 @@ export const Search: React.FC = () => {
  acc[cat].push(t);
  return acc;
  }, {})
- ).map(([category, items]: any) => (
+ )
+ // Categories in the order set in the admin panel (main category, then its subcategories).
+ .sort(([, a]: any, [, b]: any) =>
+ Math.min(...a.map((t: any) => t.categoryOrder ?? 100000)) - Math.min(...b.map((t: any) => t.categoryOrder ?? 100000)))
+ .map(([category, items]: any) => (
  <div key={category} className="mb-10">
  <div className="flex items-center gap-4 mb-6 border-b border-white/10 pb-3">
  <div className="size-10 bg-[#CBFF38]/10 rounded-xl flex items-center justify-center text-[#CBFF38] border border-[#CBFF38]/20">
  <Sparkles size={16} />
  </div>
- <h2 className="text-xl md:text-2xl font-black text-white tracking-tighter">{category}</h2>
+ <h2 className="text-xl md:text-2xl font-black text-white tracking-tighter">{categoryDisplayName(category, isGreek)}</h2>
  </div>
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
  {items.map((t: any) => (
@@ -472,13 +516,6 @@ export const Search: React.FC = () => {
  </div>
  </div>
  </main>
-
- {/* Floating Map Toggle for Mobile */}
- <div className="fixed bottom-10 left-1/2 -translate-x-1/2 lg:hidden z-[100]">
- <button onClick={() => setShowMobileMap(true)} className="bg-black text-[#CBFF38] h-14 px-6 sm:px-8 rounded-full shadow-2xl font-black uppercase tracking-widest text-[10px] flex items-center gap-2 sm:gap-3">
- <MapIcon size={18} /> {isGreek ? 'ΧΑΡΤΗΣ' : 'View map'}
- </button>
- </div>
 
  <AnimatePresence>
  {showMobileMap && (

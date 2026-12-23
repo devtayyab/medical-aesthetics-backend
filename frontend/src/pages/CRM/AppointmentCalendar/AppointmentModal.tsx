@@ -14,6 +14,7 @@ import clinicApi from '@/services/api/clinicApi';
 import { APPOINTMENT_STATUS_OPTIONS, DURATION_OPTIONS, STATUS_CONFIG } from './constants';
 import type { AppointmentFormData, CalendarAppointment, ConflictInfo } from './types';
 import { createClinicUTCDateTime, getClinicLocalTime, getClinicLocalDate } from './useCalendarData';
+import { isClinicClosedByHours } from './calendarRows';
 import { useConflictDetection } from './useConflictDetection';
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
@@ -80,6 +81,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const isAdmin = user?.role === 'admin' || user?.role === 'SUPER_ADMIN';
   // A completed appointment stays locked, except that the Super Admin can still record a payment on it.
   const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  // Salespeople may cancel an appointment but never delete it (also refused by the server)
+  const isSalesperson = String(user?.role || '').toLowerCase() === 'salesperson';
   const paymentsLocked = isCompleted && !isSuperAdmin;
   // ...and can still correct its date, time, treatment, amount and person responsible.
   const detailsLocked = isCompleted && !isSuperAdmin;
@@ -130,7 +133,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     date: format(new Date(), 'yyyy-MM-dd'),
     startTime: '',
     durationMinutes: 0,
-    status: 'PENDING',
+    // A booking made by staff is saved as CONFIRMED by the server: show the same status here
+    status: 'CONFIRMED',
     notes: '',
     disableNotifications: false,
     paymentMethod: '',
@@ -273,7 +277,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         date: format(new Date(), 'yyyy-MM-dd'),
         startTime: '',
         durationMinutes: 0,
-        status: 'PENDING',
+        status: 'CONFIRMED',
         notes: '',
         disableNotifications: false,
         sendInvitation: false,
@@ -780,6 +784,27 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         return;
       }
     }
+    // The clinic is closed that weekday (its working hours): ask before booking there. Asked for
+    // a new appointment and when an existing one is moved to another day.
+    if (!isCancelling && form.date) {
+      const bookingClinic = clinics.find(c => c.id === form.clinicId);
+      const bookingDay = new Date(form.date + 'T00:00:00');
+      const previousDay = mode === 'edit' && existingAppointment?.startTime
+        ? getClinicLocalDate(existingAppointment.startTime, bookingClinic?.timezone || 'Europe/Athens')
+        : '';
+      if (previousDay !== form.date && isClinicClosedByHours(bookingClinic, bookingDay)) {
+        const dayLabel = bookingDay.toLocaleDateString(isGreek ? 'el-GR' : 'en-GB', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+        const proceed = await confirmDialog({
+          message: isGreek
+            ? `Η κλινική «${bookingClinic?.name || ''}» είναι ΚΛΕΙΣΤΗ την ημέρα αυτή (${dayLabel}) σύμφωνα με το ωράριό της. Να καταχωρηθεί το ραντεβού παρ' όλα αυτά;`
+            : `The clinic "${bookingClinic?.name || ''}" is CLOSED on this day (${dayLabel}) according to its working hours. Book the appointment anyway?`,
+          confirmText: isGreek ? 'ΝΑΙ, ΚΑΤΑΧΩΡΗΣΗ' : 'Yes, book it',
+          cancelText: isGreek ? 'ΠΙΣΩ' : 'Back',
+          danger: true,
+        });
+        if (!proceed) return;
+      }
+    }
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setIsSubmitting(true);
@@ -875,7 +900,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
     setIsDeleting(true);
     try {
       await bookingAPI.deleteAppointment(existingAppointment.id);
-      toast.success('Appointment deleted.');
+      toast.success(isGreek ? 'Το ραντεβού διαγράφηκε.' : 'Appointment deleted.');
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -2096,7 +2121,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 bg-slate-50/50">
-          {mode === 'edit' && !detailsLocked && (form.paymentStatus === 'UNPAID' || isAdmin) ? (
+          {mode === 'edit' && !detailsLocked && !isSalesperson && (form.paymentStatus === 'UNPAID' || isAdmin) ? (
             <button
               onClick={handleDelete}
               disabled={isDeleting}

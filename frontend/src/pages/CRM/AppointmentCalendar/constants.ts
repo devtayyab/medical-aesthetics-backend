@@ -157,6 +157,14 @@ export const BLOCK_REASON_OPTIONS = [
   { value: 'OTHER', label: 'Other', labelEl: 'Άλλο' },
 ];
 
+// Whole-day blocks ("Block day") save these English names; shown in the page language.
+const BLOCK_DAY_REASON_LABELS = [
+  { value: 'CLINIC_CLOSED', label: 'Closed', labelEl: 'Κλειστά' },
+  { value: 'PUBLIC_HOLIDAY', label: 'Public Holiday', labelEl: 'Αργία' },
+  { value: 'STAFF_TRAINING', label: 'Staff Training', labelEl: 'Εκπαίδευση προσωπικού' },
+  { value: 'MAINTENANCE', label: 'Maintenance', labelEl: 'Συντήρηση' },
+];
+
 /**
  * A block's reason is saved as the English option name ("MEETING", "LUNCH BREAK - note",
  * "Other"); this shows it in the page language. Free text typed by the user is kept as is.
@@ -166,7 +174,8 @@ export const localizeBlockReason = (reason: string | null | undefined, isGreek: 
   if (!raw) return '';
   const [head, ...rest] = raw.split(' - ');
   const key = head.trim().toUpperCase().replace(/\s+/g, '_');
-  const option = BLOCK_REASON_OPTIONS.find(o => o.value === key);
+  const option = BLOCK_REASON_OPTIONS.find(o => o.value === key)
+    || BLOCK_DAY_REASON_LABELS.find(o => o.value === key);
   if (!option) return raw;
   const label = isGreek ? option.labelEl : option.label;
   return rest.length ? `${label} - ${rest.join(' - ')}` : label;

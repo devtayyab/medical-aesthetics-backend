@@ -63,7 +63,7 @@ import {
 import { openDialer } from '@/store/slices/dialerSlice';
 import type { RootState, AppDispatch } from '@/store';
 import type { Lead } from '@/types/crm.types';
-import { crmAPI, bookingAPI } from '@/services/api';
+import { api, crmAPI, bookingAPI } from '@/services/api';
 import { toast } from 'react-hot-toast';
 
 const LEAD_SOURCE_OPTIONS = [
@@ -437,18 +437,29 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
 
       let exportData: any[] = [];
       let pageIndex = 1;
-      const batchSize = 1000;
+      const batchSize = 2000;
       let hasMore = true;
+      let incomplete = false;
+      // One page of the export, tried up to three times; a request that hangs is cut off
+      // (it used to leave the export stuck on "Fetched 3000 leads..." forever).
+      const fetchPage = async (page: number) => {
+        let lastErr: any;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            return await api.get('/crm/leads', {
+              params: { ...leadFilters, page, limit: batchSize, all: 'true', isExport: 'true' },
+              timeout: 85000,
+            });
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr;
+      };
 
       while (hasMore) {
         try {
-          const res = await crmAPI.getLeads({
-            ...leadFilters,
-            page: pageIndex,
-            limit: batchSize,
-            all: 'true',
-            isExport: 'true',
-          } as any);
+          const res = await fetchPage(pageIndex);
 
           let batch: any[] = [];
           if (Array.isArray(res.data)) {
@@ -469,7 +480,8 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
             }
           }
         } catch (fetchErr) {
-          console.warn('Batch fetch completed or reached boundary', fetchErr);
+          console.warn('Lead export: a page could not be fetched', fetchErr);
+          incomplete = true;
           hasMore = false;
         }
       }
@@ -542,7 +554,19 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      toast.success(`Exported ${exportData.length} leads successfully!`, { id: 'export-leads' });
+      if (incomplete) {
+        toast.error(
+          isGreek
+            ? `Η εξαγωγή δεν ολοκληρώθηκε: κατέβηκαν μόνο ${exportData.length} leads. Δοκιμάστε ξανά.`
+            : `Export incomplete: only ${exportData.length} leads were downloaded. Please try again.`,
+          { id: 'export-leads' },
+        );
+      } else {
+        toast.success(
+          isGreek ? `Εξαγωγή ${exportData.length} leads ολοκληρώθηκε` : `Exported ${exportData.length} leads successfully!`,
+          { id: 'export-leads' },
+        );
+      }
     } catch (error) {
       console.error('Failed to export leads', error);
       toast.error('Failed to export leads. Please try again.', { id: 'export-leads' });
@@ -1731,7 +1755,17 @@ export const LeadsPage: React.FC<LeadsPageProps> = ({ onViewLead, forceShowCreat
  label={isGreek ? 'Υπεύθυνος Lead' : 'Lead Owner'}
  value={editingLead.assignedSalesId || ''}
  onChange={(value) => setEditingLead({ ...editingLead, assignedSalesId: value })}
- options={providers}
+ options={(() => {
+  // The list holds salespeople only. An owner who is an admin / Super Admin (or nobody)
+  // was missing from it, so the box showed the first salesperson instead.
+  const ownerId = editingLead.assignedSalesId || '';
+  const opts = [{ value: '', label: isGreek ? 'Χωρίς υπεύθυνο' : 'No owner' }, ...providers];
+  if (ownerId && !providers.some((p) => p.value === ownerId)) {
+   const owner: any = (salespersons || []).find((s: any) => s.id === ownerId) || (editingLead as any).assignedSales;
+   opts.push({ value: ownerId, label: owner ? `${owner.firstName || ''} ${owner.lastName || ''}`.trim() || ownerId : ownerId });
+  }
+  return opts;
+ })()}
  disabled={user?.role === 'salesperson'}
  className={`bg-slate-50/50 h-12 rounded-xl font-bold border-slate-100 col-span-2 ${user?.role === 'salesperson' ? 'opacity-60' : ''}`}
  />

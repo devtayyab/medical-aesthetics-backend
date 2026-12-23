@@ -15,6 +15,8 @@ import {
   CLINIC_ROW_LABEL,
   CLINIC_ROW_LABEL_EL,
   STRIPED_BACKGROUND,
+  CLOSED_DAY_BACKGROUND,
+  isClinicClosedByHours,
   buildCalendarRows,
   calendarRowLabel,
   pad2,
@@ -61,7 +63,6 @@ interface CalendarGridProps {
 const TOTAL_HOURS = 24;
 const HOURS = Array.from({ length: TOTAL_HOURS }, (_, i) => i);
 const GRID_TOTAL_HEIGHT = TOTAL_HOURS * HOUR_HEIGHT_PX;
-const WEEKDAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 /** Time prefilled when a week-view cell (which has no time axis) is clicked. */
 const WEEK_CELL_DEFAULT_TIME = '10:00';
 const ROW_LABEL_WIDTH = 132;
@@ -171,8 +172,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
   const isClosedDay = (day: Date): boolean => {
     if (selectedClinicId === 'all') return false;
     const clinic = clinics.find(c => c.id === selectedClinicId);
-    const hours = clinic?.businessHours?.[WEEKDAY_KEYS[day.getDay()]];
-    if (hours && hours.isOpen === false) return true;
+    if (isClinicClosedByHours(clinic, day)) return true;
     return dayBlocks(day).some(b => b.isFullDay && !b.slot.providerId);
   };
 
@@ -367,7 +367,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                     >
                       {format(day, 'd')}
                     </span>
-                    {closed && <span className="text-[9px] font-black uppercase text-slate-400">{t('Κλειστά', 'Closed')}</span>}
+                    {closed && <span className="px-1.5 py-0.5 rounded bg-slate-600 text-white text-[9px] font-black uppercase tracking-wider">{t('ΚΛΕΙΣΤΑ', 'CLOSED')}</span>}
                   </div>
                 </div>
               );
@@ -404,7 +404,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                         className={`group relative min-w-0 border-r border-slate-100 p-1 min-h-[76px] flex flex-col gap-1 cursor-pointer ${divider} ${
                           isToday(day) ? 'bg-indigo-50/20' : 'bg-white'
                         }`}
-                        style={closed ? STRIPED_BACKGROUND : undefined}
+                        style={closed ? CLOSED_DAY_BACKGROUND : undefined}
                         onClick={() => onSlotClick({ date: day, timeStr: WEEK_CELL_DEFAULT_TIME, salesPersonId: slotSalesPersonId(row) })}
                       >
                         {items.map(item =>
@@ -485,7 +485,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 className="flex-1 min-w-[170px] border-r-4 border-r-slate-200 last:border-r px-2 py-2 flex items-center justify-center text-center bg-slate-50"
               >
                 {rowLabelCell(row)}
-                {closed && row === rows[0] && <span className="ml-2 text-[9px] font-black uppercase text-slate-400">{t('Κλειστά', 'Closed')}</span>}
+                {closed && <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-600 text-white text-[9px] font-black uppercase tracking-wider">{t('ΚΛΕΙΣΤΑ', 'CLOSED')}</span>}
               </div>
             ))}
           </div>
@@ -514,7 +514,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 <div
                   key={row.key}
                   className="flex-1 min-w-[170px] relative border-r-4 border-r-slate-200 last:border-r cursor-pointer"
-                  style={{ height: GRID_TOTAL_HEIGHT, ...(closed ? STRIPED_BACKGROUND : {}) }}
+                  style={{ height: GRID_TOTAL_HEIGHT, ...(closed ? CLOSED_DAY_BACKGROUND : {}) }}
                   onClick={e => handleColumnClick(e, row)}
                 >
                   {HOURS.map(hour => (

@@ -28,6 +28,7 @@ import { AgentClinicAccess } from '../crm/entities/agent-clinic-access.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CLINIC_BANK_FIELDS, stripUserPersonalData, publicDisplayName } from '../../common/utils/privacy.util';
 import { AccountLinksService } from '../users/account-links.service';
+import { foldSql, foldText } from '../../common/utils/name-search.util';
 import { assertPasswordPolicy } from '../../common/utils/password-policy.util';
 
 @Injectable()
@@ -131,25 +132,11 @@ export class ClinicsService {
       clinicQb.leftJoin('categoryRef.parent', 'categoryParent');
     }
 
-    const normalizeGreek = (str: string) => {
-      if (!str) return '';
-      return str.toLowerCase()
-        .replace(/ά/g, 'α')
-        .replace(/έ/g, 'ε')
-        .replace(/ή/g, 'η')
-        .replace(/ί/g, 'ι')
-        .replace(/ό/g, 'ο')
-        .replace(/ύ/g, 'υ')
-        .replace(/ώ/g, 'ω')
-        .replace(/ϊ/g, 'ι')
-        .replace(/ϋ/g, 'υ')
-        .replace(/ΐ/g, 'ι')
-        .replace(/ΰ/g, 'υ')
-        .replace(/ς/g, 'σ');
-    };
+    // Accents and case never decide a match: «αποτρίχωση» finds «ΑΠΟΤΡΙΧΩΣΗ» and the reverse.
+    // Both sides go through the same folding (lower case, no accents, final sigma as sigma).
+    const normalizeGreek = (str: string) => foldText(str).trim();
 
-    const sqlTranslate = (field: string) => 
-      `TRANSLATE(LOWER(${field}), 'άέήίόύώϊϋΐΰς', 'αεηιουωιυιυσ')`;
+    const sqlTranslate = (field: string) => foldSql(field);
 
     // Category filter. A category ID (home page tiles) matches that category and its
     // subcategories exactly; a name keeps the older "contains" match on the category names.
@@ -456,6 +443,24 @@ export class ClinicsService {
         processedTreatments.sort((a, b) =>
           String(a.name || '').localeCompare(String(b.name || ''), 'el', { sensitivity: 'base' }),
         );
+      }
+
+      // Category order set in the admin panel: main categories by their order, each followed by
+      // its subcategories. The page groups the results by category in this order, whatever the
+      // sort inside a group is.
+      const orderedCategories = this.orderCategoriesFlat(await this.categoryRepository.find());
+      const categoryRank = new Map<string, number>();
+      orderedCategories.forEach((c, i) => categoryRank.set(c.id, i));
+      const rankByName = new Map<string, number>();
+      orderedCategories.forEach((c, i) => rankByName.set(foldText(c.name).trim(), i));
+      for (const t of processedTreatments) {
+        const byId = t.categoryId ? categoryRank.get(t.categoryId) : undefined;
+        const byName = rankByName.get(foldText(t.category).trim());
+        t.categoryOrder = byId ?? byName ?? 100000;
+      }
+      if (params.sortBy === 'alphabetical' || !params.sortBy) {
+        // Array.sort is stable, so names stay alphabetical inside each category.
+        processedTreatments.sort((a, b) => a.categoryOrder - b.categoryOrder);
       }
 
       const totalDeduplicatedTreatments = processedTreatments.length;
@@ -2128,10 +2133,27 @@ export class ClinicsService {
 
   // Treatment Predefined Management
   async getCategories(): Promise<TreatmentCategory[]> {
-    return this.categoryRepository.find({
-      where: { isActive: true },
-      order: { name: 'ASC' },
-    });
+    return this.orderCategoriesFlat(await this.categoryRepository.find({ where: { isActive: true } }));
+  }
+
+  /**
+   * One flat list in display order: main categories by their admin-set order (then name), each
+   * followed by its own subcategories in the same way. Used wherever categories are listed
+   * without the tree, so every list and dropdown shows the same order.
+   */
+  private orderCategoriesFlat<T extends { id: string; name: string; parentId?: string | null; sortOrder?: number }>(list: T[]): T[] {
+    const cmp = (a: T, b: T) =>
+      (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) ||
+      String(a.name || '').localeCompare(String(b.name || ''), 'el', { sensitivity: 'base' });
+    const ids = new Set(list.map((c) => c.id));
+    // A subcategory whose parent is not in the list is placed like a main category.
+    const roots = list.filter((c) => !c.parentId || !ids.has(c.parentId)).sort(cmp);
+    const out: T[] = [];
+    for (const root of roots) {
+      out.push(root);
+      out.push(...list.filter((c) => c.parentId === root.id).sort(cmp));
+    }
+    return out;
   }
 
   async createManualCategory(data: { name: string; description?: string }): Promise<TreatmentCategory> {
@@ -2290,13 +2312,12 @@ export class ClinicsService {
   async getAllCategories(query?: { search?: string; status?: TreatmentStatus }): Promise<TreatmentCategory[]> {
     const qb = this.categoryRepository.createQueryBuilder('category');
     if (query?.search) {
-      qb.andWhere('category.name ILIKE :search', { search: `%${query.search}%` });
+      qb.andWhere(`${foldSql('category.name')} LIKE :search`, { search: `%${foldText(query.search).trim()}%` });
     }
     if (query?.status) {
       qb.andWhere('category.status = :status', { status: query.status });
     }
-    qb.orderBy('category.name', 'ASC');
-    return qb.getMany();
+    return this.orderCategoriesFlat(await qb.getMany());
   }
 
   /**
@@ -2653,7 +2674,9 @@ export class ClinicsService {
   async getSuggestions(query: string): Promise<string[]> {
     if (!query || query.length < 1) return [];
 
-    const searchTerm = `%${query}%`;
+    // Accent- and case-insensitive: «αποτρίχωση» must suggest «ΑΠΟΤΡΙΧΩΣΗ».
+    const searchTerm = `%${foldText(query).trim()}%`;
+    const suggestionMatch = `(${foldSql('t.name')} LIKE :term OR ${foldSql('t.category')} LIKE :term OR ${foldSql('c.name')} LIKE :term)`;
 
     try {
       // 1. Search in treatments that have active services
@@ -2662,7 +2685,7 @@ export class ClinicsService {
         .innerJoinAndSelect('s.treatment', 't')
         .leftJoinAndSelect('t.categoryRef', 'c')
         .where('s.isActive = :isActive', { isActive: true })
-        .andWhere('(t.name ILIKE :term OR t.category ILIKE :term OR c.name ILIKE :term)', { term: searchTerm })
+        .andWhere(suggestionMatch, { term: searchTerm })
         .limit(20)
         .getMany();
 
@@ -2679,7 +2702,7 @@ export class ClinicsService {
         .createQueryBuilder('t')
         .leftJoinAndSelect('t.categoryRef', 'c')
         .where('t.status = :status', { status: TreatmentStatus.APPROVED })
-        .andWhere('(t.name ILIKE :term OR t.category ILIKE :term OR c.name ILIKE :term)', { term: searchTerm })
+        .andWhere(suggestionMatch, { term: searchTerm })
         .limit(10)
         .getMany();
 

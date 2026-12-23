@@ -123,9 +123,9 @@ export const Blog: React.FC = () => {
             className="text-2xl sm:text-4xl md:text-5xl font-black uppercase tracking-tight leading-tight text-gray-900 drop-shadow-sm"
           >
             {isGreek ? (
-              <>Ενημέρωση για θεραπείες, <br /><span className="text-[#84cc16] sm:text-[#a3e635]">την υγεία του δέρματος και την αισθητική φροντίδα.</span></>
+              <>Ενημέρωση για θεραπείες, <br /><span className="bg-black text-[#CBFF38] px-2 py-0.5 rounded-lg box-decoration-clone">την υγεία του δέρματος και την αισθητική φροντίδα.</span></>
             ) : (
-              <>Information about treatments, <br /><span className="text-[#84cc16] sm:text-[#a3e635]">skin health and aesthetic care.</span></>
+              <>Information about treatments, <br /><span className="bg-black text-[#CBFF38] px-2 py-0.5 rounded-lg box-decoration-clone">skin health and aesthetic care.</span></>
             )}
           </motion.h1>
 

@@ -412,9 +412,10 @@ export const OneCustomerDetail: React.FC<OneCustomerDetailProps> = ({
  await dispatch(updateLead({ id: effectiveId, updates })).unwrap();
  dispatch(fetchCustomerRecord({ customerId: effectiveId, salespersonId: user?.id }));
  setIsEditingCore(false);
+ toast.success(t('Οι αλλαγές αποθηκεύτηκαν', 'Changes saved'));
  } catch (e: any) {
  const reason = e?.message && !/status code/i.test(e.message) ? e.message : '';
- toast.error(reason || "Failed to update properties");
+ toast.error(reason || t('Η αποθήκευση απέτυχε', 'Failed to update properties'));
  }
  };
 

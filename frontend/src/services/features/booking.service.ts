@@ -1,6 +1,19 @@
 import { api } from '../client';
 
 export const bookingService = {
+  /** Days of a month (YYYY-MM) that have at least one free slot: { days: { 'YYYY-MM-DD': boolean }, firstAvailable }. */
+  getMonthAvailability: (params: {
+    clinicId: string;
+    serviceId: string | string[];
+    month: string;
+    providerId?: string;
+  }) => api.get('/availability/month', {
+    params,
+    paramsSerializer: {
+      indexes: null,
+    },
+  }),
+
   getAvailability: (params: {
     clinicId: string;
     serviceId: string | string[];

@@ -130,6 +130,26 @@ export const STRIPED_BACKGROUND: React.CSSProperties = {
     'repeating-linear-gradient(135deg, rgba(100,116,139,0.16) 0px, rgba(100,116,139,0.16) 6px, transparent 6px, transparent 12px)',
 };
 
+/** A day the clinic is closed: clearly grey, with the stripes on top. */
+export const CLOSED_DAY_BACKGROUND: React.CSSProperties = {
+  backgroundColor: 'rgba(148,163,184,0.28)',
+  backgroundImage:
+    'repeating-linear-gradient(135deg, rgba(100,116,139,0.22) 0px, rgba(100,116,139,0.22) 6px, transparent 6px, transparent 12px)',
+};
+
+const CLINIC_WEEKDAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/**
+ * True when the clinic's working hours say it is closed on that weekday (marked closed, or no
+ * opening and closing time). A clinic without any working hours saved is never "closed" here.
+ */
+export function isClinicClosedByHours(clinic: any, day: Date): boolean {
+  const businessHours = clinic?.businessHours;
+  if (!businessHours || typeof businessHours !== 'object' || Object.keys(businessHours).length === 0) return false;
+  const cfg = businessHours[CLINIC_WEEKDAY_KEYS[day.getDay()]];
+  return !(cfg && cfg.isOpen !== false && cfg.open && cfg.close);
+}
+
 export const BUSY_LABEL = 'Busy';
 export const BUSY_LABEL_EL = 'Κατειλημμένο';
 export const UNKNOWN_CLIENT_LABEL = 'Unknown';

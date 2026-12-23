@@ -107,14 +107,16 @@ export class CrmListener {
                 let passwordToEmail: string | undefined = undefined;
 
                 try {
-                    const result = await this.crmService.createCustomer(customerData, lead.assignedSalesId);
+                    const result = await this.crmService.createCustomer(customerData, lead.assignedSalesId, { leadId: lead.id });
                     convertedUser = result.user;
                     passwordToEmail = result.password;
                     this.logger.log(`Customer created for lead ${lead.id}: ${convertedUser.id}`);
                 } catch (error) {
                     if (error.message && error.message.includes('already exists')) {
                         this.logger.warn(`User already exists for lead ${lead.id}. Linking...`);
-                        convertedUser = await this.crmService.findUserByEmail(lead.email);
+                        // By the stored link, then email or full phone (a lead without an email
+                        // must never be linked to an arbitrary account)
+                        convertedUser = await this.crmService.findLinkedClientUser(lead);
                     } else {
                         throw error;
                     }
@@ -152,6 +154,13 @@ export class CrmListener {
         // Emitted as { appointment, performedBy }; completion notifications are sent once by
         // AppointmentNotificationsListener, so only the confirmation task is closed here.
         const appointmentId = payload?.appointment?.id ?? payload?.id;
+        // This clinic-side path does not emit 'appointment.status.changed', so the completed
+        // visit must turn the lead into a Customer here.
+        try {
+            await this.crmService.convertClientAfterCompletedVisit(payload?.appointment ?? payload);
+        } catch (err: any) {
+            this.logger.error(`Lead conversion after executed appointment ${appointmentId} failed: ${err?.message || err}`);
+        }
         await this.taskAutomationService.syncConfirmationTask(appointmentId);
     }
 }

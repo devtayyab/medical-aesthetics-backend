@@ -90,3 +90,27 @@ export const installGreekUppercaseFix = () => {
   if (document.body) start();
   else window.addEventListener('DOMContentLoaded', start, { once: true });
 };
+
+/**
+ * Text prepared for searching: lower case, no accents, final sigma as sigma, so that
+ * "αποτρίχωση", "ΑΠΟΤΡΙΧΩΣΗ" and "αποτριχωση" all match each other.
+ */
+export const foldSearchText = (text: string | null | undefined): string =>
+  String(text ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/ς/g, 'σ');
+
+/**
+ * The name a treatment category is shown with, the same on every page. Categories are shown
+ * with the name saved in the admin panel; the one exception is the hair removal category, whose
+ * older saved names ("Hair Removal", "Μόνιμη Αποτρίχωση", "Αποτρίχωση") all read "Αποτρίχωση Laser".
+ */
+export const categoryDisplayName = (name: string | null | undefined, isGreek: boolean): string => {
+  const folded = foldSearchText(name).trim();
+  if (folded === 'hair removal' || folded === 'μονιμη αποτριχωση' || folded === 'αποτριχωση' || folded === 'permanent hair removal') {
+    return isGreek ? 'Αποτρίχωση Laser' : 'Laser Hair Removal';
+  }
+  return String(name ?? '');
+};

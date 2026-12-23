@@ -92,7 +92,10 @@ export function applyRouteMeta(pathname: string, search: string) {
   const params = new URLSearchParams(search);
 
   if (cleanPath === "/search") {
-    const category = params.get("category")?.trim();
+    const rawCategory = params.get("category")?.trim();
+    // A home-page tile links by category id; never show that code as the tab title.
+    // The Search page sets the real category name once the category list has loaded.
+    const category = rawCategory && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(rawCategory) ? "" : rawCategory;
     const q = (params.get("q") || params.get("query"))?.trim();
     if (category) {
       setPageMeta({

@@ -19,6 +19,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
 import { useCategoryTree, PublicCategory, PublicTreatment } from "@/hooks/useCategoryTree";
 import { getImageUrl } from "@/utils/imageUrl";
+import { categoryDisplayName } from "@/utils/greekText";
 
 // Clinical visual assets
 import HeroBg from "@/assets/Treatments_Hero.png";
@@ -153,13 +154,7 @@ const getFallbackProcedures = (name: string, isGreek: boolean): PublicTreatment[
   ];
 };
 
-const getCategoryLabel = (name: string, isGreek: boolean) => {
-  const lower = (name || "").toLowerCase().trim();
-  if (lower === "hair removal" || lower === "μόνιμη αποτρίχωση" || lower === "αποτρίχωση") {
-    return isGreek ? "ΑΠΟΤΡΙΧΩΣΗ LASER" : "LASER HAIR REMOVAL";
-  }
-  return name;
-};
+const getCategoryLabel = (name: string, isGreek: boolean) => categoryDisplayName(name, isGreek);
 
 // Rich fallback categories representing the design mockup
 const DEFAULT_MOCKUP_CATEGORIES: PublicCategory[] = [
@@ -217,8 +212,11 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
     return out;
   }, [category]);
 
+  // The treatments starred in the admin panel; while none is starred in this category,
+  // the first ones of the category are shown so the card is not empty.
+  const starredTreatments = rawTreatments.filter((t) => t.isFeatured);
   const procedures = rawTreatments.length > 0 
-    ? rawTreatments.slice(0, 4) 
+    ? (starredTreatments.length > 0 ? starredTreatments : rawTreatments).slice(0, 4) 
     : getFallbackProcedures(category.name, isGreek);
 
   return (
@@ -239,9 +237,6 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
               <h3 className="text-base sm:text-lg md:text-xl font-black uppercase text-gray-900 tracking-tight leading-snug group-hover:text-black">
                 <span className="notranslate" translate="no">{getCategoryLabel(category.name, isGreek)}</span>
               </h3>
-              <p className="text-[10px] sm:text-[11px] font-bold text-gray-600 uppercase tracking-widest mt-0.5">
-                {isGreek ? "ΕΞΕΙΔΙΚΕΥΜΕΝΗ ΚΛΙΝΙΚΗ ΕΙΔΙΚΟΤΗΤΑ" : "ELITE CLINICAL SPECIALTY"}
-              </p>
             </div>
           </div>
           <div
@@ -267,7 +262,7 @@ const CategoryCard: React.FC<{ category: PublicCategory; idx: number; isGreek: b
                   onClick={() => navigate(`/search?category=${encodeURIComponent(sub.name)}`)}
                   className="px-3 py-1 bg-white hover:bg-[#CBFF38] hover:text-black border border-gray-150 rounded-full text-[10px] font-bold tracking-wider text-gray-700 transition-all cursor-pointer shadow-2xs"
                 >
-                  {sub.icon ? `${sub.icon} ` : ""}{sub.name}
+                  {sub.icon ? `${sub.icon} ` : ""}{categoryDisplayName(sub.name, isGreek)}
                 </button>
               ))}
             </div>
@@ -428,11 +423,11 @@ export const Treatments: React.FC = () => {
           >
             {isGreek ? (
               <>
-                ΑΝΑΚΑΛΥΨΤΕ <span className="text-[#84cc16] sm:text-[#CBFF38]">ΘΕΡΑΠΕΙΕΣ ΚΑΙ ΥΠΗΡΕΣΙΕΣ</span>
+                ΑΝΑΚΑΛΥΨΤΕ <span className="bg-black text-[#CBFF38] px-2 py-0.5 rounded-lg box-decoration-clone">ΘΕΡΑΠΕΙΕΣ ΚΑΙ ΥΠΗΡΕΣΙΕΣ</span>
               </>
             ) : (
               <>
-                DISCOVER <span className="text-[#84cc16] sm:text-[#CBFF38]">TREATMENTS AND SERVICES</span>
+                DISCOVER <span className="bg-black text-[#CBFF38] px-2 py-0.5 rounded-lg box-decoration-clone">TREATMENTS AND SERVICES</span>
               </>
             )}
           </motion.h1>

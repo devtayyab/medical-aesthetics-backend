@@ -8,6 +8,7 @@ import { Card } from"@/components/atoms/Card/Card";
 import type { RootState, AppDispatch } from"@/store";
 import { css } from"@emotion/css";
 import { KeyRound, ArrowLeft, Mail, ChevronRight } from"lucide-react";
+import { getPreferredLanguage } from "@/utils/language";
 
 const containerStyle = css`
  display: flex;
@@ -137,20 +138,24 @@ const ForgotPassword: React.FC = () => {
  const [email, setEmail] = useState("");
  const [message, setMessage] = useState("");
  const [isSuccess, setIsSuccess] = useState(false);
+ const isGreek = getPreferredLanguage() === "el";
+ const t = (el: string, en: string) => (isGreek ? el : en);
 
  const handleSubmit = async (e: React.FormEvent) => {
  e.preventDefault();
  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
- setMessage("Please enter a valid email address.");
+ setMessage(t("Παρακαλώ εισάγετε ένα έγκυρο email.", "Please enter a valid email address."));
  return;
  }
 
  try {
  await dispatch(forgotPassword({ email })).unwrap();
  setIsSuccess(true);
- setMessage("Recovery link has been dispatched to your email address.");
+ setMessage(t("Ο σύνδεσμος επαναφοράς στάλθηκε στο email σας.", "Recovery link has been dispatched to your email address."));
  } catch (err: any) {
- setMessage(err ||"Failed to initiate recovery. Please verify your email.");
+ setMessage(isGreek
+ ? "Δεν ήταν δυνατή η αποστολή. Ελέγξτε το email σας και δοκιμάστε ξανά."
+ : (err || "Failed to initiate recovery. Please verify your email."));
  }
  };
 
@@ -162,15 +167,15 @@ const ForgotPassword: React.FC = () => {
  <div className={iconContainerStyle} style={{ background: '#dcfce7' }}>
  <Mail className="h-8 w-8 text-emerald-600" />
  </div>
- <h2 className={titleStyle}>Check your inbox</h2>
+ <h2 className={titleStyle}>{t("Ελέγξτε το email σας", "Check your inbox")}</h2>
  <p className={subtitleStyle}>
- We've sent a password reset link to <br/>
+ {t("Στείλαμε σύνδεσμο επαναφοράς κωδικού στο", "We've sent a password reset link to")} <br/>
  <span className="font-bold text-slate-800">{email}</span>
  </p>
  </div>
  
  <div className={successStyle}>
- Email sent successfully!
+ {t("Το email στάλθηκε!", "Email sent successfully!")}
  </div>
 
  <Button
@@ -178,7 +183,7 @@ const ForgotPassword: React.FC = () => {
  fullWidth
  className="mt-8 h-12 rounded-[16px] bg-slate-900 text-white hover:bg-slate-800 font-bold uppercase tracking-widest text-[11px]"
  >
- Return to Login
+ {t("Επιστροφή στη σύνδεση", "Return to Login")}
  </Button>
  </Card>
  </div>
@@ -194,7 +199,7 @@ const ForgotPassword: React.FC = () => {
  <div className="size-8 bg-white rounded-full flex items-center justify-center shadow-sm group-hover:-translate-x-1 transition-transform">
  <ArrowLeft size={14} />
  </div>
- Back to Login
+ {t("Πίσω στη σύνδεση", "Back to Login")}
  </Link>
 
  <Card className={cardStyle}>
@@ -202,22 +207,21 @@ const ForgotPassword: React.FC = () => {
  <div className={iconContainerStyle}>
  <KeyRound className="h-8 w-8 text-slate-900" />
  </div>
- <h2 className={titleStyle}>Forgot Password?</h2>
+ <h2 className={titleStyle}>{t("Ξεχάσατε τον κωδικό;", "Forgot Password?")}</h2>
  <p className={subtitleStyle}>
- Enter the email associated with your account <br/>
- and we'll send you instructions to reset.
+ {t("Εισάγετε το email του λογαριασμού σας και θα σας στείλουμε οδηγίες επαναφοράς.", "Enter the email associated with your account and we'll send you instructions to reset.")}
  </p>
  </div>
 
  {message && !isSuccess && <div className={errorStyle}>{message}</div>}
- {error && <div className={errorStyle}>{error}</div>}
+ {error && !message && <div className={errorStyle}>{isGreek ? "Δεν ήταν δυνατή η αποστολή. Δοκιμάστε ξανά." : error}</div>}
 
  <form onSubmit={handleSubmit} className={formStyle}>
  <div className="space-y-2">
- <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
+ <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">{t("Email", "Email Address")}</label>
  <Input
  type="email"
- placeholder="e.g. alex@example.com"
+ placeholder={t("π.χ. maria@example.com", "e.g. alex@example.com")}
  value={email}
  onChange={(e) => setEmail(e.target.value)}
  fullWidth
@@ -234,19 +238,19 @@ const ForgotPassword: React.FC = () => {
  className="mt-4 h-14 rounded-[16px] bg-[#CBFF38] text-slate-900 hover:bg-[#b0e625] transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2"
  >
  <span className="font-black uppercase tracking-widest text-[12px]">
- {isLoading ?"Processing..." :"Reset Password"}
+ {isLoading ? t("Αποστολή...", "Processing...") : t("Επαναφορά κωδικού", "Reset Password")}
  </span>
  {!isLoading && <ChevronRight size={18} className="translate-y-[1px]" />}
  </Button>
  </form>
 
  <p className="text-center mt-8 text-sm text-slate-500 font-medium">
- Remembered your password?{""}
+ {t("Θυμηθήκατε τον κωδικό σας;", "Remembered your password?")}{" "}
  <Link
  to="/login"
  className="text-blue-600 font-bold hover:underline"
  >
- Log in
+ {t("Σύνδεση", "Log in")}
  </Link>
  </p>
  </Card>

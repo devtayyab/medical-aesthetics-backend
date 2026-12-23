@@ -397,6 +397,87 @@ export class AvailabilityService {
     }
   }
 
+  /**
+   * Which days of a month can be booked for the given services: one answer per day, taken from
+   * getAvailableSlots itself, so a day is "available" here exactly when the slot list of that
+   * day shows at least one free time (business hours, whole-clinic and room blocks, bookings,
+   * holds and past times all count). Days before today (clinic time) are not available.
+   */
+  // Public and heavy (one slot calculation per day): identical requests share one short-lived answer.
+  private monthAvailabilityCache = new Map<string, { at: number; value: Promise<{ month: string; days: Record<string, boolean>; firstAvailable: string | null }> }>();
+
+  async getMonthAvailability(
+    clinicId: string,
+    serviceId: string | string[],
+    month: string,
+    providerId?: string | null,
+  ): Promise<{ month: string; days: Record<string, boolean>; firstAvailable: string | null }> {
+    if (!clinicId || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ''))) {
+      throw new BadRequestException('clinicId and month (YYYY-MM) are required');
+    }
+    // Only this month up to a year ahead is ever shown by the booking calendar.
+    const nowMonth = new Date().toISOString().slice(0, 7);
+    const maxDate = new Date();
+    maxDate.setUTCMonth(maxDate.getUTCMonth() + 13);
+    if (month < nowMonth || month > maxDate.toISOString().slice(0, 7)) {
+      return { month, days: {}, firstAvailable: null };
+    }
+    const key = [clinicId, ([] as string[]).concat(serviceId || []).join(','), month, providerId || ''].join('|');
+    const now = Date.now();
+    const hit = this.monthAvailabilityCache.get(key);
+    if (hit && now - hit.at < 45_000) return hit.value;
+    if (this.monthAvailabilityCache.size > 500) this.monthAvailabilityCache.clear();
+    const value = this.computeMonthAvailability(clinicId, serviceId, month, providerId);
+    this.monthAvailabilityCache.set(key, { at: now, value });
+    value.catch(() => this.monthAvailabilityCache.delete(key));
+    return value;
+  }
+
+  private async computeMonthAvailability(
+    clinicId: string,
+    serviceId: string | string[],
+    month: string,
+    providerId?: string | null,
+  ): Promise<{ month: string; days: Record<string, boolean>; firstAvailable: string | null }> {
+    const clinic = await this.clinicsService.findById(clinicId);
+    if (!clinic) throw new NotFoundException('Clinic not found');
+    const rawTz = clinic.timezone;
+    const timezone = (rawTz && rawTz !== 'null' && rawTz.trim() !== '') ? rawTz : 'Europe/Athens';
+    let today: string;
+    try {
+      today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    } catch {
+      today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    }
+
+    const [year, monthNumber] = month.split('-').map(Number);
+    const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const days: Record<string, boolean> = {};
+    const toCheck: string[] = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = `${month}-${String(d).padStart(2, '0')}`;
+      if (date < today) days[date] = false;
+      else toCheck.push(date);
+    }
+
+    // A few days at a time: quick enough for the calendar, without a burst of queries.
+    const CHUNK = 6;
+    for (let i = 0; i < toCheck.length; i += CHUNK) {
+      const chunk = toCheck.slice(i, i + CHUNK);
+      const results = await Promise.all(
+        chunk.map((date) =>
+          this.getAvailableSlots(clinicId, serviceId, providerId || null, date)
+            .then((r) => (r.slots || []).some((s: any) => s.available))
+            .catch(() => false),
+        ),
+      );
+      chunk.forEach((date, idx) => { days[date] = results[idx]; });
+    }
+
+    const firstAvailable = Object.keys(days).sort().find((date) => days[date]) || null;
+    return { month, days, firstAvailable };
+  }
+
   async getClinicAvailability(
     userId: string,
     userRole: string,

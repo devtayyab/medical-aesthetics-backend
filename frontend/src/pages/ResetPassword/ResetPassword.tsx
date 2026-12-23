@@ -89,7 +89,7 @@ const ResetPassword: React.FC = () => {
  const { pathname } = useLocation();
  const isSetup = pathname ==="/set-password" || searchParams.get("setup") ==="1";
  const isGreek = (localStorage.getItem("preferredLang") ||"el") ==="el";
- const t = (en: string, el: string) => (isSetup && isGreek ? el : en);
+ const t = (en: string, el: string) => (isGreek ? el : en);
  const [renewState, setRenewState] = useState<"idle" |"sending" |"sent">("idle");
  const [renewError, setRenewError] = useState("");
 
@@ -143,7 +143,7 @@ const ResetPassword: React.FC = () => {
  await dispatch(resetPassword({ password, resetToken: token })).unwrap();
  setIsSuccess(true);
  } catch (err: any) {
- setPasswordError(err ||"Failed to reset password. Link may be expired.");
+ setPasswordError(isGreek ? "Δεν ήταν δυνατή η αλλαγή κωδικού. Ο σύνδεσμος ίσως έχει λήξει." : (err || "Failed to reset password. Link may be expired."));
  }
  };
 
@@ -155,9 +155,9 @@ const ResetPassword: React.FC = () => {
  <div className={iconContainerStyle} style={{ background: '#dcfce7' }}>
  <CheckCircle2 className="h-8 w-8 text-emerald-600" />
  </div>
- <h2 className={titleStyle}>{isSetup ? t("Your password is set!","Ο κωδικός σας ορίστηκε!") :"Password Reset!"}</h2>
+ <h2 className={titleStyle}>{isSetup ? t("Your password is set!","Ο κωδικός σας ορίστηκε!") : t("Password Reset!","Ο κωδικός άλλαξε!")}</h2>
  <p className={subtitleStyle}>
- {isSetup ? t("Log in with your email to see all your appointments.","Συνδεθείτε με το email σας για να δείτε όλα τα ραντεβού σας.") :"Your security credentials have been updated successfully."}
+ {isSetup ? t("Log in with your email to see all your appointments.","Συνδεθείτε με το email σας για να δείτε όλα τα ραντεβού σας.") : t("Your security credentials have been updated successfully.","Ο κωδικός σας ενημερώθηκε με επιτυχία.")}
  </p>
  </div>
  <Button
@@ -179,8 +179,8 @@ const ResetPassword: React.FC = () => {
  <div className={iconContainerStyle}>
  <Lock className="h-8 w-8 text-slate-900" />
  </div>
- <h2 className={titleStyle}>{isSetup ? t("Set Your Password","Ορισμός κωδικού") :"New Password"}</h2>
- <p className={subtitleStyle}>{isSetup ? t("Choose a password (at least 8 characters) to activate your account.","Επιλέξτε κωδικό (τουλάχιστον 8 χαρακτήρες) για να ενεργοποιήσετε τον λογαριασμό σας.") :"Please enter a strong new password below."}</p>
+ <h2 className={titleStyle}>{isSetup ? t("Set Your Password","Ορισμός κωδικού") : t("New Password","Νέος κωδικός")}</h2>
+ <p className={subtitleStyle}>{isSetup ? t("Choose a password (at least 8 characters) to activate your account.","Επιλέξτε κωδικό (τουλάχιστον 8 χαρακτήρες) για να ενεργοποιήσετε τον λογαριασμό σας.") : t("Please enter a strong new password below.","Εισάγετε παρακάτω έναν ισχυρό νέο κωδικό.")}</p>
  </div>
 
  {(passwordError || error) && (
@@ -244,7 +244,7 @@ const ResetPassword: React.FC = () => {
  disabled={isLoading || !token}
  className="mt-4 h-14 rounded-[16px] bg-[#CBFF38] text-slate-900 hover:bg-[#b0e625] font-black uppercase tracking-widest text-[12px]"
  >
- {isLoading ? t("Saving...","Αποθήκευση...") : isSetup ? t("Set Password","Ορισμός κωδικού") :"Secure Account"}
+ {isLoading ? t("Saving...","Αποθήκευση...") : isSetup ? t("Set Password","Ορισμός κωδικού") : t("Secure Account","Αποθήκευση κωδικού")}
  </Button>
  </form>
  </Card>

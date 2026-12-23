@@ -131,6 +131,7 @@ export const TherapyCatalog: React.FC = () => {
  description:"",
  icon:"",
  parentId:"",
+ sortOrder: 0,
  isActive: true
  });
 
@@ -166,7 +167,7 @@ export const TherapyCatalog: React.FC = () => {
  setClinicPricingMap({});
  setBulkPriceInput("");
  setBulkDurationInput("");
- setCategoryForm({ name:"", description:"", icon:"", parentId:"", isActive: true });
+ setCategoryForm({ name:"", description:"", icon:"", parentId:"", sortOrder: 0, isActive: true });
  };
 
  const handleCreateTreatment = async (e: React.FormEvent) => {
@@ -208,7 +209,7 @@ export const TherapyCatalog: React.FC = () => {
  setIsSaving(true);
  try {
  // Send parentId only when a parent is chosen; null on edit clears it to top-level.
- const payload: any = { ...categoryForm };
+ const payload: any = { ...categoryForm, sortOrder: Number(categoryForm.sortOrder) || 0 };
  if (!payload.parentId) payload.parentId = editingItem ? null : undefined;
  if (editingItem) {
  await adminAPI.updateMasterCategory(editingItem.id, payload);
@@ -373,7 +374,7 @@ export const TherapyCatalog: React.FC = () => {
  <Plus size={16} /> {isEl ? 'Νέα Θεραπεία' : 'New Therapy'}
  </button>
  <button
- onClick={() => { setEditingItem(null); setCategoryForm({ name:"", description:"", icon:"", parentId:"", isActive: true }); setIsCategoryModalOpen(true); }}
+ onClick={() => { setEditingItem(null); setCategoryForm({ name:"", description:"", icon:"", parentId:"", sortOrder: 0, isActive: true }); setIsCategoryModalOpen(true); }}
  className="flex items-center gap-2 px-4 md:px-6 py-3 bg-[#0B1120] text-white font-black rounded-2xl hover:bg-gray-800 transition-all shadow-lg shadow-gray-200 uppercase text-xs tracking-widest"
  >
  <Plus size={16} /> {isEl ? 'Νέα Κατηγορία' : 'New Category'}
@@ -500,7 +501,7 @@ export const TherapyCatalog: React.FC = () => {
  <div className="space-y-6">
  {topLevelCategories.map(cat => {
  const subs = subcategoriesOf(cat.id);
- const editCat = (c: masterCategory) => { setEditingItem(c); setCategoryForm({ name: c.name, description: c.description ||"", icon: c.icon ||"", parentId: c.parentId ||"", isActive: c.isActive }); setIsCategoryModalOpen(true); };
+ const editCat = (c: masterCategory) => { setEditingItem(c); setCategoryForm({ name: c.name, description: c.description ||"", icon: c.icon ||"", parentId: c.parentId ||"", sortOrder: Number(c.sortOrder) || 0, isActive: c.isActive }); setIsCategoryModalOpen(true); };
  return (
  <div key={cat.id} className="bg-white rounded-[28px] p-6 border border-gray-100 shadow-sm">
  <div className="flex justify-between items-start mb-2">
@@ -510,6 +511,7 @@ export const TherapyCatalog: React.FC = () => {
  </div>
  <div>
  <h4 className="font-black text-gray-900 uppercase tracking-tight">{cat.name}</h4>
+ <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{isEl ? 'Σειρά εμφάνισης' : 'Display order'}: {Number(cat.sortOrder) || 0}</p>
  <p className="text-xs text-gray-500 line-clamp-1">{cat.description ||"No description."}</p>
  </div>
  </div>
@@ -950,6 +952,18 @@ export const TherapyCatalog: React.FC = () => {
  .map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
  </select>
  <p className="text-[10px] text-gray-400 ml-1">Pick a parent to make this a subcategory. Leave as top-level otherwise.</p>
+ </div>
+ <div className="space-y-2">
+ <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">{isEl ? 'Σειρά εμφάνισης' : 'Display order'}</label>
+ <input
+ type="number"
+ min={0}
+ step={1}
+ className="w-full px-5 py-4 bg-gray-50 border border-gray-100 rounded-2xl outline-none focus:ring-2 focus:ring-[#CBFF38] font-bold"
+ value={categoryForm.sortOrder}
+ onChange={e => setCategoryForm({ ...categoryForm, sortOrder: Number(e.target.value) || 0 })}
+ />
+ <p className="text-[10px] text-gray-400 ml-1">{isEl ? 'Μικρότερος αριθμός = εμφανίζεται πρώτη (π.χ. 10, 20, 30). Ίδιος αριθμός = αλφαβητικά. Για υποκατηγορία, η σειρά ισχύει μέσα στην κύρια κατηγορία της.' : 'Lower number = shown first (e.g. 10, 20, 30). Same number = alphabetical. For a subcategory the order applies inside its main category.'}</p>
  </div>
  <div className="space-y-2">
  <label className="text-[10px] font-black uppercase text-gray-500 tracking-widest ml-1">Description</label>

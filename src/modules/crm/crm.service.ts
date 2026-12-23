@@ -49,7 +49,7 @@ import { Task } from '../tasks/entities/task.entity';
 import { BookingsService } from '../bookings/bookings.service';
 import { HubspotService } from '../hubspot/hubspot.service';
 import { PlatformSettings } from '../admin/entities/platform-settings.entity';
-import { phoneMatchKey, phoneKeySql, PHONE_MATCH_DIGITS } from '../../common/utils/phone.util';
+import { phoneMatchKey, phoneKeySql, phoneDigits, PHONE_MATCH_DIGITS } from '../../common/utils/phone.util';
 import { EmailSuppressionService } from '../notifications/services/email-suppression.service';
 
 /** Roles a lead, customer or CRM task may be assigned to. */
@@ -299,9 +299,10 @@ export class CrmService implements OnModuleInit {
     }
 
     const { multiOwnerIds, clinicAffiliations, lostReason, treatmentInterest, ...baseDto } = createLeadDto;
-    // "Converted" is reached only through a completed visit, never on creation
-    if (baseDto.status === LeadStatus.CONVERTED) {
-      baseDto.status = LeadStatus.NEW;
+    // Staff may enter somebody who already is a customer directly as "Customer" (Converted)
+    const createdAsCustomer = baseDto.status === LeadStatus.CONVERTED;
+    if (createdAsCustomer) {
+      (baseDto as any).convertedAt = new Date();
     }
     if (treatmentInterest || lostReason) {
       baseDto.metadata = {
@@ -320,6 +321,11 @@ export class CrmService implements OnModuleInit {
 
     // Emit event for notifications and task creation
     this.eventEmitter.emit('lead.created', finalLead);
+    if (createdAsCustomer) {
+      // Same side effects as a status change to Customer (customer account + record)
+      this.eventEmitter.emit('lead.status.changed', { lead: finalLead, oldStatus: LeadStatus.NEW, newStatus: LeadStatus.CONVERTED });
+      this.leadStatsCache = null;
+    }
 
     return finalLead;
   }
@@ -371,18 +377,18 @@ export class CrmService implements OnModuleInit {
     const phone = text(dto.phone);
 
     if (firstName !== undefined && !firstName) {
-      throw new BadRequestException('The first name cannot be empty.');
+      throw new BadRequestException('Το όνομα δεν μπορεί να είναι κενό. / The first name cannot be empty.');
     }
     if (phone !== undefined && phone !== (user.phone || '')) {
       const digits = phone.replace(/[^0-9]/g, '');
       const hadNumber = String(user.phone || '').replace(/[^0-9]/g, '').length >= 8;
       if (digits.length < 8 && (hadNumber || phone.length > 0)) {
-        throw new BadRequestException('The mobile phone number is mandatory and cannot be removed.');
+        throw new BadRequestException('Το κινητό τηλέφωνο είναι υποχρεωτικό και δεν μπορεί να αφαιρεθεί. / The mobile phone number is mandatory and cannot be removed.');
       }
     }
     if (email && email.toLowerCase() !== String(user.email || '').toLowerCase()) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        throw new BadRequestException('The email address is not valid.');
+        throw new BadRequestException('Η διεύθυνση email δεν είναι έγκυρη. / The email address is not valid.');
       }
       const taken = await this.usersRepository
         .createQueryBuilder('u')
@@ -391,7 +397,7 @@ export class CrmService implements OnModuleInit {
         .andWhere('u.id != :id', { id: user.id })
         .getCount();
       if (taken) {
-        throw new BadRequestException('This email address is already used by another account.');
+        throw new BadRequestException('Αυτό το email χρησιμοποιείται ήδη από άλλον λογαριασμό. / This email address is already used by another account.');
       }
     }
 
@@ -472,19 +478,8 @@ export class CrmService implements OnModuleInit {
 
     const { multiOwnerIds, clinicAffiliations, lostReason, treatmentInterest, ...baseUpdates } = updateLeadDto;
 
-    // "Converted" only after a completed visit. Booking an appointment makes the
-    // lead "Appointment booked" (APPOINTMENT_SCHEDULED) instead.
-    if (baseUpdates.status === LeadStatus.CONVERTED && lead.status !== LeadStatus.CONVERTED) {
-      const linkedUser = await this.findLinkedClientUser(lead);
-      const visits = linkedUser ? await this.countClientAppointments(linkedUser.id) : { completed: 0, active: 0 };
-      if (visits.completed === 0) {
-        if (visits.active > 0) {
-          baseUpdates.status = LeadStatus.APPOINTMENT_SCHEDULED;
-        } else {
-          throw new BadRequestException('A lead becomes Converted only after a completed visit. Book an appointment first.');
-        }
-      }
-    }
+    // Admin and salespeople may set "Customer" (Converted) by hand for anybody who already is a
+    // customer; a completed visit still sets it automatically (handleAppointmentStatusChanged).
 
     // A lead with a booked or completed visit never drops back to "Contacted" (screens that log a
     // call after the booking used to overwrite "Appointment booked" this way).
@@ -608,7 +603,7 @@ export class CrmService implements OnModuleInit {
     }
     const assignee = await this.usersRepository.findOne({ where: { id: userId }, select: ['id', 'role', 'isActive'] });
     if (!assignee || !CRM_ASSIGNEE_ROLES.includes(assignee.role as UserRole)) {
-      throw new BadRequestException('Leads can only be assigned to salespeople or admins');
+      throw new BadRequestException('Τα leads ανατίθενται μόνο σε πωλητές ή διαχειριστές. / Leads can only be assigned to salespeople or admins.');
     }
   }
 
@@ -1706,6 +1701,20 @@ export class CrmService implements OnModuleInit {
    * Lists leads. Returns an array (legacy shape) unless `withTotal=true`, in which case it
    * returns { data, total, page, limit, totalPages, summary } for server-side paging.
    */
+  /**
+   * Phone part of a list search: digits only and without the +30 / 0030 prefix, so
+   * "694 123 4567" or "+306941234567" finds the number however it was typed in.
+   * Returns '' (no condition) when the search text is not a phone number.
+   */
+  private phoneSearchSql(column: string, search: string, params: Record<string, string>): string {
+    if (!/^[\d\s+\-().\/]+$/.test(search)) return '';
+    let digits = phoneDigits(search);
+    if (digits.length > PHONE_MATCH_DIGITS && digits.startsWith('30')) digits = digits.slice(2);
+    if (digits.length < 4) return '';
+    params.phoneDigits = `%${digits}%`;
+    return ` OR regexp_replace(COALESCE(${column}, ''), '[^0-9]', '', 'g') LIKE :phoneDigits`;
+  }
+
   async findAll(filters: any = {}): Promise<any> {
     // NOTE: we do NOT leftJoinAndSelect tags here because TypeORM generates
     // SELECT DISTINCT for pagination whenever there is a LEFT JOIN to a *Many
@@ -1753,6 +1762,7 @@ export class CrmService implements OnModuleInit {
           return `(lead.firstName ILIKE :w_${idx} OR lead.lastName ILIKE :w_${idx} OR lead.email ILIKE :w_${idx} OR lead.phone ILIKE :w_${idx} OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':w_' + idx)})`;
         }).join(' AND ') + ')';
       }
+      tokenConditions += this.phoneSearchSql('lead.phone', searchTrimmed, params);
 
       qb.andWhere(
         `(lead.firstName ILIKE :search OR lead.lastName ILIKE :search OR CONCAT(COALESCE(lead.firstName, ''), ' ', COALESCE(lead.lastName, '')) ILIKE :search OR CONCAT(COALESCE(lead.lastName, ''), ' ', COALESCE(lead.firstName, '')) ILIKE :search OR lead.email ILIKE :search OR lead.phone ILIKE :search OR CAST(lead.id AS TEXT) ILIKE :search OR lead.lastMetaFormName ILIKE :search OR lead.facebookAdName ILIKE :search OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':search')}${tokenConditions})`,
@@ -1809,13 +1819,25 @@ export class CrmService implements OnModuleInit {
     // Count/summary run on the same filters before paging is applied.
     const countQb = withTotal ? qb.clone().orderBy() : null;
 
+    // Stable order between pages (many rows share the same timestamp after an import)
+    qb.addOrderBy('lead.id', 'ASC');
+    if (isAdminExport) {
+      // The CSV export reads the whole database page by page: only the exported columns,
+      // without the metadata (form history) and tags that made each page very heavy.
+      qb.select([
+        'lead.id', 'lead.firstName', 'lead.lastName', 'lead.email', 'lead.phone', 'lead.status', 'lead.source',
+        'lead.lastMetaFormName', 'lead.assignedSalesId', 'lead.estimatedValue', 'lead.createdAt', 'lead.lastContactedAt', 'lead.notes',
+        'sales.id', 'sales.firstName', 'sales.lastName',
+      ]);
+    }
+
     qb.limit(limit);
     qb.offset((page - 1) * limit);
 
     const leads = await qb.getMany();
 
     // Load tags separately to avoid SELECT DISTINCT pagination issues
-    if (leads.length > 0) {
+    if (leads.length > 0 && !isAdminExport) {
       const leadIds = leads.map((l) => l.id);
       const rawTags = await this.leadsRepository.manager.query(
         `SELECT lt."leadId", t.id, t.name, t.color, t.description, t."isActive", t."createdAt", t."updatedAt"
@@ -1900,6 +1922,7 @@ export class CrmService implements OnModuleInit {
           return `(lead.firstName ILIKE :w_${idx} OR lead.lastName ILIKE :w_${idx} OR lead.email ILIKE :w_${idx} OR lead.phone ILIKE :w_${idx} OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':w_' + idx)})`;
         }).join(' AND ') + ')';
       }
+      tokenConditions += this.phoneSearchSql('lead.phone', searchTrimmed, params);
 
       qb.andWhere(
         `(lead.firstName ILIKE :search OR lead.lastName ILIKE :search OR CONCAT(COALESCE(lead.firstName, ''), ' ', COALESCE(lead.lastName, '')) ILIKE :search OR CONCAT(COALESCE(lead.lastName, ''), ' ', COALESCE(lead.firstName, '')) ILIKE :search OR lead.email ILIKE :search OR lead.phone ILIKE :search OR CAST(lead.id AS TEXT) ILIKE :search OR lead.lastMetaFormName ILIKE :search OR lead.facebookAdName ILIKE :search OR ${foldedNameMatch('lead.firstName', 'lead.lastName', ':search')}${tokenConditions})`,
@@ -2375,7 +2398,7 @@ export class CrmService implements OnModuleInit {
     }
   }
 
-  async createCustomer(data: any, salespersonId?: string): Promise<{ user: User; password?: string }> {
+  async createCustomer(data: any, salespersonId?: string, opts?: { leadId?: string }): Promise<{ user: User; password?: string }> {
     // Keep the client's REAL email (lowercase); never store noemail/placeholder addresses.
     const realEmail = typeof data.email === 'string' && !isPlaceholderEmail(data.email)
       ? data.email.trim().toLowerCase()
@@ -2385,15 +2408,18 @@ export class CrmService implements OnModuleInit {
     // Check existing client account using normalized mobile phone OR case-insensitive email
     const existingUser = await this.findClientUserByContact(realEmail, data.phone);
     if (existingUser) {
-      throw new BadRequestException('Customer with this email or phone already exists');
+      // The English part ("already exists") is matched by crm.listener; keep it in the text.
+      throw new BadRequestException('Υπάρχει ήδη πελάτης με αυτό το email ή το κινητό. / A customer with this email or phone already exists.');
     }
 
     // Check if an existing CRM lead matches this mobile or email and already links to a user
-    const existingLead = await this.findLeadByContact(realEmail, data.phone);
+    const existingLead = opts?.leadId
+      ? await this.leadsRepository.findOne({ where: { id: opts.leadId } })
+      : await this.findLeadByContact(realEmail, data.phone);
     if (existingLead) {
       const linkedUser = await this.findLinkedClientUser(existingLead);
       if (linkedUser) {
-        throw new BadRequestException('Customer with this email or phone already exists');
+        throw new BadRequestException('Υπάρχει ήδη πελάτης με αυτό το email ή το κινητό. / A customer with this email or phone already exists.');
       }
     }
 
@@ -2429,6 +2455,14 @@ export class CrmService implements OnModuleInit {
           convertedToCustomerId: savedUser.id,
         },
       } as any);
+    } else {
+      // Entered by hand with no CRM card yet: the Leads / Customers lists are lists of cards,
+      // so without one this person could not be found by name, mobile or email.
+      await this.createCardForClient(savedUser.id, LeadStatus.CONTACTED, {
+        source: 'manual',
+        assignedSalesId: salespersonId || null,
+        meta: { createdFromManualEntry: true },
+      }).catch((err) => this.logger.error(`Could not create the CRM card of customer ${savedUser.id}: ${err?.message || err}`));
     }
 
     return { user: savedUser };
@@ -2533,6 +2567,7 @@ export class CrmService implements OnModuleInit {
           return `(customer.firstName ILIKE :w_${idx} OR customer.lastName ILIKE :w_${idx} OR customer.email ILIKE :w_${idx} OR customer.phone ILIKE :w_${idx} OR ${foldedNameMatch('customer.firstName', 'customer.lastName', ':w_' + idx)})`;
         }).join(' AND ') + ')';
       }
+      tokenConditions += this.phoneSearchSql('customer.phone', searchTrimmed, params);
 
       query.andWhere(
         `(customer.firstName ILIKE :search OR customer.lastName ILIKE :search OR CONCAT(COALESCE(customer.firstName, ''), ' ', COALESCE(customer.lastName, '')) ILIKE :search OR CONCAT(COALESCE(customer.lastName, ''), ' ', COALESCE(customer.firstName, '')) ILIKE :search OR customer.email ILIKE :search OR customer.phone ILIKE :search OR CAST(record.id AS TEXT) ILIKE :search OR ${foldedNameMatch('customer.firstName', 'customer.lastName', ':search')}${tokenConditions})`,
@@ -5775,7 +5810,7 @@ export class CrmService implements OnModuleInit {
         // Admins and Global Sales see all active clinics
         return this.clinicsRepository.find({
           where: { isActive: true },
-          select: ['id', 'name', 'address', 'phone', 'email', 'timezone', 'treatmentRooms', 'slotIntervalMinutes']
+          select: ['id', 'name', 'address', 'phone', 'email', 'timezone', 'treatmentRooms', 'slotIntervalMinutes', 'businessHours']
         });
       }
 
@@ -5818,7 +5853,7 @@ export class CrmService implements OnModuleInit {
 
       const clinics = await this.clinicsRepository.find({
         where: { id: In(Array.from(accessibleClinicIds)), isActive: true },
-        select: ['id', 'name', 'address', 'phone', 'email', 'timezone', 'treatmentRooms', 'slotIntervalMinutes']
+        select: ['id', 'name', 'address', 'phone', 'email', 'timezone', 'treatmentRooms', 'slotIntervalMinutes', 'businessHours']
       });
 
       return clinics.sort((a, b) =>
@@ -5981,6 +6016,21 @@ export class CrmService implements OnModuleInit {
       lead = await this.findLeadByContact(clientEmail, clientPhone);
     }
 
+    // 1b. No card at all (registered and booked online, or booked by staff as a new person):
+    //     create one now, so the client can be found in Leads / Customers from the first
+    //     booking and not only after a completed visit. Never for a clinic's own patient.
+    if (!lead && appointment.appointmentSource !== 'clinic_own') {
+      try {
+        const rec = await this.customerRecordsRepository.findOne({ where: { customerId: appointment.clientId } });
+        await this.createCardForClient(appointment.clientId, LeadStatus.APPOINTMENT_SCHEDULED, {
+          assignedSalesId: rec?.assignedSalespersonId || null,
+          meta: { createdFromBooking: true, appointmentId: appointment.id },
+        });
+      } catch (cardError: any) {
+        this.logger.error(`Could not create the CRM card of client ${appointment.clientId}: ${cardError?.message || cardError}`);
+      }
+    }
+
     // 2. Booking => "Appointment booked". "Converted" only after a completed visit.
     if (lead) {
       const oldStatus = lead.status;
@@ -6118,27 +6168,103 @@ export class CrmService implements OnModuleInit {
     }
   }
 
-  /** Converted CRM card for a client account that has a completed visit but no card yet. */
-  private async createConvertedCardForClient(clientId: string, appointmentId?: string): Promise<Lead | null> {
+  /**
+   * CRM card (lead row) for a client account that has none yet. The Leads and Customers lists
+   * are lists of cards, so every client who books, is entered by hand or completes a visit gets one.
+   */
+  private async createCardForClient(
+    clientId: string,
+    status: LeadStatus,
+    opts: { source?: string; assignedSalesId?: string | null; meta?: Record<string, any> } = {},
+  ): Promise<Lead | null> {
     const client = await this.usersRepository.findOne({ where: { id: clientId } });
     if (!client || String(client.role || '').toLowerCase() !== UserRole.CLIENT) return null;
     const record = await this.customerRecordsRepository.findOne({ where: { customerId: clientId } });
+    // leads.email is unique in the database (deleted and merged cards included): an address
+    // already on another card is kept in the metadata instead of failing the insert.
+    let email = client.email && !isPlaceholderEmail(client.email) ? client.email.trim().toLowerCase() : null;
+    let contactEmail: string | null = null;
+    if (email) {
+      const taken = await this.leadsRepository
+        .createQueryBuilder('l')
+        .withDeleted()
+        .where('LOWER(l.email) = :email', { email })
+        .getCount();
+      if (taken) {
+        contactEmail = email;
+        email = null;
+      }
+    }
     const lead = await this.leadsRepository.save(
       this.leadsRepository.create({
-        source: 'platform',
+        source: opts.source || 'platform',
         firstName: client.firstName || 'Client',
         lastName: client.lastName || null,
-        email: client.email && !isPlaceholderEmail(client.email) ? client.email : null,
+        email,
         phone: client.phone || null,
-        status: LeadStatus.CONVERTED,
-        convertedAt: new Date(),
-        assignedSalesId: record?.assignedSalespersonId || null,
-        metadata: { convertedToUserId: clientId, createdFromCompletedVisit: true, appointmentId: appointmentId || null },
+        status,
+        convertedAt: status === LeadStatus.CONVERTED ? new Date() : null,
+        assignedSalesId: opts.assignedSalesId || record?.assignedSalespersonId || null,
+        metadata: { convertedToUserId: clientId, ...(contactEmail ? { contactEmail } : {}), ...(opts.meta || {}) },
       } as Partial<Lead>),
     );
     this.leadStatsCache = null;
-    this.logger.log(`Created converted CRM card ${lead.id} for client ${clientId} (completed visit)`);
+    this.logger.log(`Created CRM card ${lead.id} (${status}) for client ${clientId}`);
     return lead;
+  }
+
+  /** Converted CRM card for a client account that has a completed visit but no card yet. */
+  private async createConvertedCardForClient(clientId: string, appointmentId?: string): Promise<Lead | null> {
+    return this.createCardForClient(clientId, LeadStatus.CONVERTED, {
+      meta: { createdFromCompletedVisit: true, appointmentId: appointmentId || null },
+    });
+  }
+
+  /**
+   * A completed visit makes the client a Customer: their card becomes Converted, and a client
+   * with no card gets one. Called for every way an appointment is completed (status change,
+   * completion with payment, the clinic "executed" path). Safe to call more than once.
+   */
+  async convertClientAfterCompletedVisit(appointment: any): Promise<void> {
+    if (!appointment?.clientId) return;
+    let email = appointment.client?.email || appointment.clientDetails?.email;
+    let phone = appointment.client?.phone || appointment.clientDetails?.phone;
+    if (!email && !phone) {
+      const client = await this.usersRepository.findOne({ where: { id: appointment.clientId }, select: ['id', 'email', 'phone'] });
+      email = client?.email;
+      phone = client?.phone;
+    }
+    let lead = await this.leadsRepository.findOne({ where: { id: appointment.clientId } });
+    if (!lead) {
+      lead = await this.leadsRepository
+        .createQueryBuilder('l')
+        .where(
+          `(l.metadata::jsonb ->> 'convertedToUserId' = :uid OR l.metadata::jsonb ->> 'convertedToCustomerId' = :uid OR l.metadata::jsonb ->> 'existingCustomerId' = :uid)`,
+          { uid: appointment.clientId },
+        )
+        .andWhere('l.status != :merged', { merged: LeadStatus.Merged })
+        .orderBy('COALESCE(l.lastMetaFormSubmittedAt, l.createdAt)', 'DESC')
+        .getOne();
+    }
+    if (!lead) {
+      lead = await this.findLeadByContact(email, phone);
+    }
+    if (lead && lead.status !== LeadStatus.CONVERTED && lead.status !== LeadStatus.Merged) {
+      const meta: any = lead.metadata || {};
+      const patch: any = { status: LeadStatus.CONVERTED, convertedAt: new Date() };
+      if (!meta.convertedToUserId && lead.id !== appointment.clientId) {
+        patch.metadata = { ...meta, convertedToUserId: appointment.clientId };
+      }
+      await this.leadsRepository.update(lead.id, patch);
+      this.leadStatsCache = null;
+      this.logger.log(`Lead ${lead.id}: ${lead.status} -> converted (completed visit ${appointment.id})`);
+    }
+    // A client who never had a CRM card (registered and booked on their own, or was booked
+    // directly) still becomes a customer after a completed visit: the Customers list is the
+    // list of Converted cards, so they get one now. Never for a clinic's own patient.
+    if (!lead && appointment.appointmentSource !== 'clinic_own') {
+      await this.createConvertedCardForClient(appointment.clientId, appointment.id);
+    }
   }
 
   @OnEvent('appointment.status.changed')
@@ -6149,36 +6275,13 @@ export class CrmService implements OnModuleInit {
     // Ignore no-op events and avoid double-counting when an appointment is re-saved as COMPLETED.
     if (newStatus === oldStatus) return;
 
-    if (newStatus === AppointmentStatus.COMPLETED && oldStatus !== AppointmentStatus.COMPLETED) {
+    const DONE: string[] = [AppointmentStatus.COMPLETED, AppointmentStatus.EXECUTED];
+    if (DONE.includes(newStatus) && !DONE.includes(oldStatus)) {
       // 1. Completed visit => the lead becomes Converted
-      let lead = await this.leadsRepository.findOne({ where: { id: appointment.clientId } });
-      if (!lead) {
-        lead = await this.leadsRepository
-          .createQueryBuilder('l')
-          .where(
-            `(l.metadata::jsonb ->> 'convertedToUserId' = :uid OR l.metadata::jsonb ->> 'convertedToCustomerId' = :uid OR l.metadata::jsonb ->> 'existingCustomerId' = :uid)`,
-            { uid: appointment.clientId },
-          )
-          .getOne();
-      }
-      if (!lead) {
-        lead = await this.findLeadByContact(appointment.client?.email || appointment.clientDetails?.email, appointment.client?.phone || appointment.clientDetails?.phone);
-      }
-      if (lead && lead.status !== LeadStatus.CONVERTED) {
-        lead.status = LeadStatus.CONVERTED;
-        lead.convertedAt = new Date();
-        await this.leadsRepository.save(lead);
-        this.leadStatsCache = null;
-      }
-      // A client who never had a CRM card (registered and booked on their own, or was booked
-      // directly) still becomes a customer after a completed visit: the Customers list is the
-      // list of Converted cards, so they get one now. Never for a clinic's own patient.
-      if (!lead && appointment.appointmentSource !== 'clinic_own') {
-        try {
-          await this.createConvertedCardForClient(appointment.clientId, appointment.id);
-        } catch (cardError: any) {
-          this.logger.error(`Could not create the customer card of client ${appointment.clientId}: ${cardError?.message || cardError}`);
-        }
+      try {
+        await this.convertClientAfterCompletedVisit(appointment);
+      } catch (convError: any) {
+        this.logger.error(`Could not convert the card of client ${appointment.clientId} after a completed visit: ${convError?.message || convError}`, convError?.stack);
       }
 
       // 2. Update Customer Record execution stats
@@ -6217,7 +6320,7 @@ export class CrmService implements OnModuleInit {
         record.cancelledAppointments = (record.cancelledAppointments || 0) + 1;
         // If this appointment was previously counted as completed, reverse those aggregates
         // so lifetimeValue / completedAppointments don't stay inflated after a cancellation.
-        if (oldStatus === AppointmentStatus.COMPLETED) {
+        if (oldStatus === AppointmentStatus.COMPLETED || oldStatus === AppointmentStatus.EXECUTED) {
           record.completedAppointments = Math.max(0, (record.completedAppointments || 0) - 1);
           record.lifetimeValue = Math.max(0, Number(record.lifetimeValue || 0) - Number(appointment.totalAmount || 0));
           record.isRepeatCustomer = record.completedAppointments > 1;

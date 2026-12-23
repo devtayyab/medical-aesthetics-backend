@@ -2422,6 +2422,10 @@ export class BookingsService {
   ): Promise<Appointment> {
     // Normalize status input so only the canonical enum ('COMPLETED', never 'completed') is stored.
     const status = this.normalizeStatus(rawStatus);
+    // Salespeople may cancel but never delete an appointment (every route ends up here or in softDeleteAppointment)
+    if (status === AppointmentStatus.DELETED && String(userRole || '').toLowerCase() === UserRole.SALESPERSON) {
+      throw new ForbiddenException('Οι πωλητές δεν μπορούν να διαγράψουν ραντεβού, μόνο να το ακυρώσουν. / Salespeople cannot delete appointments, only cancel them.');
+    }
     const appointment = await this.findAppointmentForClinic(appointmentId, userId, userRole);
     const oldStatus = appointment.status;
 
@@ -2931,6 +2935,9 @@ export class BookingsService {
 
   // RULE 7: Soft-delete an appointment (sets status = DELETED, voids revenue)
   async softDeleteAppointment(appointmentId: string, userId: string, userRole: string): Promise<Appointment> {
+    if (String(userRole || '').toLowerCase() === UserRole.SALESPERSON) {
+      throw new ForbiddenException('Οι πωλητές δεν μπορούν να διαγράψουν ραντεβού, μόνο να το ακυρώσουν. / Salespeople cannot delete appointments, only cancel them.');
+    }
     const appointment = await this.findAppointmentForClinic(appointmentId, userId, userRole);
 
     // Only the Super Admin may delete a completed appointment (its revenue is voided below).

@@ -15,6 +15,15 @@ const FOLD_PAIRS: Array<[string, string]> = [
 const FOLD_FROM = FOLD_PAIRS.map(([from]) => from).join('');
 const FOLD_TO = FOLD_PAIRS.map(([from, to]) => to.repeat(Array.from(from).length)).join('');
 
+/** The same folding in JavaScript, for values compared with a foldSql() expression. */
+export function foldText(value: string): string {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/ς/g, 'σ');
+}
+
 /** SQL expression: the folded (lower-case, accent-free) form of a text expression. */
 export function foldSql(expr: string): string {
   return `translate(lower(${expr}), '${FOLD_FROM}', '${FOLD_TO}')`;

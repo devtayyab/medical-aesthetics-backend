@@ -18,7 +18,7 @@ interface BlockDayModalProps {
 }
 
 const BLOCK_DAY_REASONS = [
-  { value: 'CLINIC_CLOSED', label: 'Clinic Closed', labelEl: 'Κλινική κλειστή' },
+  { value: 'CLINIC_CLOSED', label: 'Clinic Closed', labelEl: 'Κλειστά' },
   { value: 'PUBLIC_HOLIDAY', label: 'Public Holiday', labelEl: 'Αργία' },
   { value: 'STAFF_TRAINING', label: 'Staff Training', labelEl: 'Εκπαίδευση προσωπικού' },
   { value: 'MAINTENANCE', label: 'Maintenance', labelEl: 'Συντήρηση' },
@@ -88,7 +88,7 @@ export const BlockDayModal: React.FC<BlockDayModalProps> = ({
       });
       toast.success(
         isGreek
-          ? `Η ημερομηνία ${form.date} αποκλείστηκε — Κλινική κλειστή`
+          ? `Η ημερομηνία ${form.date} αποκλείστηκε — Κλειστά`
           : `${form.date} has been blocked — Clinic Closed`,
       );
       onSuccess();

@@ -450,6 +450,16 @@ export class NotificationsService implements OnModuleInit, OnApplicationBootstra
     } catch {
       // Table may not exist in older databases
     }
+    // Every secretary of the clinic gets the email too, not only the doctor / owner
+    try {
+      const secretaries = await this.userRepository.find({
+        select: ['id'],
+        where: { assignedClinicId: clinicId, isActive: true, role: UserRole.SECRETARIAT as any },
+      });
+      ownerIds = [...ownerIds, ...secretaries.map((u) => u.id)];
+    } catch (err: any) {
+      this.logger.warn(`Could not load the secretaries of clinic ${clinicId}: ${err?.message || err}`);
+    }
     const exclude = new Set(excludeIds.filter(Boolean));
     const owners = ownerIds.length
       ? await this.userRepository.find({ where: { id: In([...new Set(ownerIds)]) }, select: ['id', 'email', 'isActive', 'emailBounced'] })

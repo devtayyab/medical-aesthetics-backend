@@ -81,7 +81,7 @@ export const Customers: React.FC = () => {
  lastName:"",
  email:"",
  phone:"",
- status:"new",
+ status:"converted",
  notes:"",
  assignedSalesId: user?.id || null,
  metadata: {},
@@ -133,7 +133,7 @@ export const Customers: React.FC = () => {
 
  const handleCreateCustomer = async () => {
  if (!formData.firstName || !formData.lastName || !formData.phone) {
- toast.error("First Name, Last Name, and Phone Number are required");
+ toast.error(isGreek ? 'Το όνομα, το επώνυμο και το κινητό είναι υποχρεωτικά' : 'First Name, Last Name, and Phone Number are required');
  return;
  }
  try {
@@ -144,10 +144,11 @@ export const Customers: React.FC = () => {
  await dispatch(createLead(payload)).unwrap();
  setShowCreateForm(false);
  setFormData(initialFormState);
- toast.success('Contact added. It becomes a Converted customer after its first completed visit.');
+ toast.success(isGreek ? 'Ο πελάτης προστέθηκε' : 'Customer added');
+ reloadCustomers();
  } catch (error: any) {
  console.error('Failed to create customer:', error);
- toast.error(error?.response?.data?.message || error?.message || 'Failed to add customer');
+ toast.error(error?.response?.data?.message || error?.message || (isGreek ? 'Η προσθήκη πελάτη απέτυχε' : 'Failed to add customer'));
  }
  };
 
@@ -171,8 +172,10 @@ export const Customers: React.FC = () => {
  setShowModal(false);
  setEditingLead(null);
  reloadCustomers();
- } catch (error) {
+ toast.success(isGreek ? 'Οι αλλαγές αποθηκεύτηκαν' : 'Changes saved');
+ } catch (error: any) {
  console.error("Update failed:", error);
+ toast.error(error?.response?.data?.message || (error?.message && !/status code/i.test(error.message) ? error.message : '') || (isGreek ? 'Η αποθήκευση απέτυχε' : 'Failed to save changes'));
  }
  };
 
